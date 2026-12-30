@@ -3866,17 +3866,17 @@ changelog/                      one `<version>.md` per release, the notes a
                                 the notes. It is committed before the run, so
                                 the commit the workflow makes is the version
                                 bump and nothing else (§9).
-.github/workflows/              three files, all run by hand from the Actions
-                                tab. `release.yml` is the release: with the
-                                version as its input it commits the bump, calls
-                                the two build workflows for the commit it made,
-                                and opens the GitHub Release with the two files
-                                they produced as its assets. The other two are
-                                the builds, and each can also be run by itself;
-                                neither publishes anything, so what a build
-                                produces is left as a build artifact named for
-                                the version the tree at the commit it builds
-                                carries (§9).
+.github/workflows/              three files. `release.yml` and the Windows
+                                build are run by hand from the Actions tab.
+                                `release.yml` commits the bump, calls the two
+                                build workflows for the commit it made, and
+                                opens the GitHub Release with their artifacts.
+                                The Linux build also runs for pull requests
+                                targeting `main` and pushes to `main`, including
+                                the tests for those events (§9). Neither build
+                                publishes anything, so what a build produces is
+                                left as a build artifact named for the version
+                                the tree at the commit it builds carries (§9).
 .widget_preview/                generated `flutter widget-preview` scaffold (gitignored)
 ```
 
@@ -6053,15 +6053,21 @@ user unzips is the app. The version the executable reports in its own properties
 is not the released one: `Runner.rc` defines `FileVersion` from
 `FLUTTER_VERSION`, so it is the SDK the build used.
 
-The three files under `.github/workflows/` are the CI config, and all three are
-started by hand from the Actions tab. The two build workflows publish nothing:
-what a build produces is uploaded as a build artifact, named
-`release_prepper_windows_x64_<version>.zip` and
+The three files under `.github/workflows/` are the CI config. The release and
+Windows build are started by hand from the Actions tab; the Linux build also
+runs for pull requests targeting `main` and pushes to `main`. Pull-request and
+push runs install ffmpeg from RPM Fusion, build the pinned mtn v3.5.0 from
+source in the Fedora 39 container, and run `flutter test`; manual and reusable
+runs keep the build-only behavior. The source build avoids the COPR project's
+missing Fedora 39 repository and preserves the glibc 2.38 build pin. The build
+workflows publish nothing: what a build produces is uploaded as a build
+artifact, named `release_prepper_windows_x64_<version>.zip` and
 `release_prepper_linux_x64_<version>.AppImage`, for the version the tree at the
 commit it builds carries, read from the `appVersion` const. Each takes the
 commit to build from as an input and is called by the release workflow for the
 commit that records the version; a run from the Actions tab leaves the input
-empty and builds the branch tip, and neither run writes anything back.
+empty and the checkout takes the branch tip, and neither run writes anything
+back.
 
 `.github/workflows/release.yml` is the release. Its input is the version, which
 is the name of a file under `changelog/`, because a dispatch input is one line
@@ -6962,12 +6968,17 @@ as the point the widget is at when it is over — the progress row is no longer
 drawn, or a button that only works after a run gains its action — and a wait on
 that is what the tests use. The end of a run is one synchronous block in the
 widget, so once it is observable, everything the run did at its end is there
-too. `dart_test.yaml` sets a 30s per-test timeout so a hang is reported instead
+too. The video pack generation helper and the poster paste test use those
+bounded waits instead of a fixed delay, because the full suite can run under
+load (`test/video_pack_test.dart`, `test/release_editor_test.dart`). `dart_test.yaml`
+sets a 30s per-test timeout so a hang is reported instead
 of blocking the run for the default ten minutes, and caps the runner at
 `concurrency: 2` so a full run leaves headroom for the desktop instead of
 freezing it. The CI config is the three files under `.github/workflows/`, the
-two builds and the release (§9). The suite is not run by CI, so the tool
-preconditions the tests state are met by the machine the tests are run on.
+two builds and the release (§9). The suite is run by the Linux workflow for
+pull requests targeting `main` and pushes to `main`. Its CI-only setup installs
+`ffmpeg`, `ffprobe` and the source-built `mtn`, so those test preconditions are
+met in the test process. Manual and reusable builds do not run the suite.
 `analysis_options.yaml` includes `package:flutter_lints/flutter.yaml` and
 excludes `build/`, `windows/`, `macos/`, `linux/` from analysis. The video
 pack's test for the rows appearing while its scan runs is the same shape with

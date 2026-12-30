@@ -712,11 +712,12 @@ void main() {
     });
   }
 
+  // The Generate label returns when the run ends, so waiting for it keeps a
+  // second run from starting while the first is still active (`ai/doc.md` §9).
   Future<void> generate(WidgetTester tester) async {
     await tester.runAsync(() async {
       await tester.tap(find.text('Generate'));
-      await Future.delayed(const Duration(milliseconds: 100));
-      await tester.pump();
+      await waitUntil(tester, find.text('Generate'));
     });
   }
 

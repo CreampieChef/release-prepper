@@ -1475,11 +1475,18 @@ void main() {
 
       final keyBefore = tester.widget<Image>(boxImage()).key;
 
-      // The fake tool writes a different image at the same path.
+      // The paste button returns when the write ends, so the cache and
+      // generation assertions below run after the write (`ai/doc.md` §9).
       await tester.tap(find.byTooltip('Paste from URL'));
-      await Future.delayed(const Duration(milliseconds: 100));
-      await tester.pump();
+      expect(
+        await waitUntil(
+          tester,
+          () => find.byTooltip('Paste from URL').evaluate().isNotEmpty,
+        ),
+        isTrue,
+      );
 
+      // The fake tool writes a different image at the same path.
       expect(
         cache.putIfAbsent(provider, () => sentinel),
         isNot(same(first)),
