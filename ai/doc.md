@@ -6968,7 +6968,10 @@ as the point the widget is at when it is over — the progress row is no longer
 drawn, or a button that only works after a run gains its action — and a wait on
 that is what the tests use. The end of a run is one synchronous block in the
 widget, so once it is observable, everything the run did at its end is there
-too. `dart_test.yaml` sets a 30s per-test timeout so a hang is reported instead
+too. The video pack generation helper and the poster paste test use those
+bounded waits instead of a fixed delay, because the full suite can run under
+load (`test/video_pack_test.dart`, `test/release_editor_test.dart`). `dart_test.yaml`
+sets a 30s per-test timeout so a hang is reported instead
 of blocking the run for the default ten minutes, and caps the runner at
 `concurrency: 2` so a full run leaves headroom for the desktop instead of
 freezing it. The CI config is the three files under `.github/workflows/`, the
