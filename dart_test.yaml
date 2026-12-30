@@ -7,6 +7,6 @@ timeout: 30s
 tags:
   heavy:
 
-# The non-heavy suite uses four workers. Agents run heavy media tests separately
-# with --concurrency=1; CI's unfiltered full suite uses this configured value.
+# The non-heavy suite uses four workers by default. Agents run heavy media tests
+# separately with --concurrency=1; CI overrides the full suite to two workers.
 concurrency: 4

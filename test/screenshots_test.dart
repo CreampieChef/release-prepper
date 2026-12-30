@@ -985,7 +985,7 @@ class _FakeMtn implements Mtn {
   final bool writesFile;
 
   final screenlistCalls =
-      <({String inputPath, String outputDirectory, int rows})>[];
+      <({String inputPath, String outputDirectory, int rows, bool nonSeek})>[];
 
   @override
   ToolRunner get runner => testRunner();
@@ -1001,11 +1001,13 @@ class _FakeMtn implements Mtn {
     required String outputDirectory,
     required int rows,
     required String fontPath,
+    bool nonSeek = false,
   }) async {
     screenlistCalls.add((
       inputPath: inputPath,
       outputDirectory: outputDirectory,
       rows: rows,
+      nonSeek: nonSeek,
     ));
 
     if (writesFile) {

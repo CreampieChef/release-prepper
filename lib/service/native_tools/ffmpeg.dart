@@ -49,12 +49,12 @@ class Ffmpeg {
     outputPath,
   ], releaseDirectory: releaseDirectory);
 
-  /// One key frame of a video file, written as a JPEG at the source resolution
+  /// One frame of a video file, written as a JPEG at the source resolution
   /// (`ai/doc.md` §2). This is the call both the Screenshots
   /// section and the video thumbnail use: the picture keeps the source
   /// resolution, so the file is the full frame rather than a scaled-down copy.
-  /// `-skip_frame nokey` is an input option, so ffmpeg decodes only key frames
-  /// and the frame it writes is the key frame at or before [seekSeconds].
+  /// Input seeking decodes up to [seekSeconds]; key-frame-only decoding is not
+  /// used, because a short video can have no later key frame before EOF.
   Future<ToolRunResult> screenshot({
     required String releaseDirectory,
     required String inputPath,
@@ -66,8 +66,6 @@ class Ffmpeg {
     'error',
     '-nostdin',
     '-y',
-    '-skip_frame',
-    'nokey',
     '-ss',
     seekSeconds.toStringAsFixed(3),
     '-i',

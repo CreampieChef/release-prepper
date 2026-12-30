@@ -6,18 +6,20 @@ import 'package:path/path.dart' as p;
 
 import 'package:release_prepper/service/logging/tool_log.dart';
 import 'package:release_prepper/service/native_tools/ffmpeg.dart';
+import 'package:release_prepper/service/native_tools/ffprobe.dart';
 import 'package:release_prepper/service/native_tools/mtn.dart';
 import 'package:release_prepper/service/native_tools/tool_locator.dart';
 import 'package:release_prepper/service/native_tools/tool_runner.dart';
 import 'package:release_prepper/service/native_tools/uptooda.dart';
+import 'package:release_prepper/service/videos/image_generator.dart';
 
 import 'test_font_store.dart';
 import 'test_runner.dart';
 
 void main() {
   // Plain tests, not widget tests: the body does not run in a fake-async zone,
-  // so a real process call completes normally. The preconditions are ffmpeg and
-  // mtn on PATH (`ai/environment.md`).
+  // so a real process call completes normally. The preconditions are ffmpeg,
+  // ffprobe and mtn on PATH (`ai/environment.md`).
   test('ffmpeg -version runs through the tool runner', () async {
     final directory = Directory.systemTemp.createTempSync(
       'release_prepper_test',
@@ -314,6 +316,63 @@ void main() {
       isA<ToolRunSuccess>(),
       reason: 'a shot in the black part would have been skipped',
     );
+
+    directory.deleteSync(recursive: true);
+  });
+
+  // The real generation service against short videos with normal key-frame
+  // spacing. The 30 s case asks for the maximum 20 screenshots: key-frame-only
+  // decoding used to lose the last frames when no later key frame existed.
+  test('generation handles short videos and 20 screenshots', () async {
+    final directory = Directory.systemTemp.createTempSync(
+      'release_prepper_test',
+    );
+    final runner = testRunner();
+    final generator = ImageGenerator(
+      ffmpeg: Ffmpeg(runner: runner),
+      ffprobe: Ffprobe(runner: runner),
+      mtn: Mtn(runner: runner),
+      fonts: testFontStore(),
+    );
+
+    for (final seconds in [1, 30, 60, 180]) {
+      final itemPath = 'movie-$seconds.mp4';
+      final videoPath = p.join(directory.path, itemPath);
+
+      final generated = await runner.run(Ffmpeg.tool, [
+        '-hide_banner',
+        '-loglevel',
+        'error',
+        '-y',
+        '-f',
+        'lavfi',
+        '-i',
+        'testsrc=duration=$seconds:size=320x180:rate=30',
+        videoPath,
+      ], releaseDirectory: directory.path);
+
+      expect(generated, isA<ToolRunSuccess>());
+
+      final count = seconds == 30 ? 20 : 3;
+      final result = await generator.generate(
+        releaseDirectory: directory.path,
+        itemPath: itemPath,
+        videoPath: videoPath,
+        count: count,
+        onWritten: (_) {},
+      );
+
+      expect(result.failure, isNull, reason: '$seconds-second video');
+      expect(result.screenshots, hasLength(count));
+
+      for (final path in result.screenshots) {
+        expect(File(p.join(directory.path, path)).existsSync(), isTrue);
+      }
+
+      final screenlist = result.screenlist;
+      expect(screenlist, isNotNull);
+      expect(File(p.join(directory.path, screenlist!)).existsSync(), isTrue);
+    }
 
     directory.deleteSync(recursive: true);
   });
