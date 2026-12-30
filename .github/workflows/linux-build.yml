@@ -94,16 +94,22 @@ jobs:
 
       # The full suite calls the real media tools. They are installed only for
       # the test process on pull-request and push runs, not added to the AppImage.
-      # RPM Fusion supplies ffmpeg (including ffprobe), and its mtn COPR supplies
-      # Movie Thumbnailer. Manual and reusable runs keep the build-only setup.
+      # RPM Fusion supplies ffmpeg (including ffprobe). The pinned mtn source is
+      # built in the same Fedora 39 container: its COPR project no longer has a
+      # Fedora 39 repository, and using another release could raise the libc
+      # floor. Manual and reusable runs keep the build-only setup.
       - name: Install the test tools
         if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
         run: |
-          dnf install -y dnf-plugins-core
           dnf install -y \
             "https://download1.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora).noarch.rpm"
-          dnf copr enable -y wahibre/mtn
-          dnf install -y --allowerasing ffmpeg mtn
+          dnf install -y --allowerasing \
+            ffmpeg ffmpeg-devel gd-devel make gcc-c++
+          git clone --depth 1 --branch v3.5.0 \
+            https://gitlab.com/movie_thumbnailer/mtn.git "$RUNNER_TEMP/mtn"
+          cd "$RUNNER_TEMP/mtn/src"
+          make
+          make install PREFIX=/usr/local
 
       - uses: actions/checkout@v7
         with:
