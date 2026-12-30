@@ -50,7 +50,7 @@ class ImageGenerator {
   /// by `-x` with the extension from `-o`.
   static String screenlistFileName() => '${Mtn.screenlistName}.jpg';
 
-  /// The key frame times, evenly spread along the duration: the centre of each
+  /// The screenshot times, evenly spread along the duration: the centre of each
   /// of [count] equal segments, so every frame lands inside the video. With 0
   /// there are no frames, which is what a run that writes only the screenlist
   /// asks for.
@@ -181,24 +181,43 @@ class ImageGenerator {
 
     if (failure == null) {
       final name = screenlistFileName();
+      final outputPath = p.join(directory, name);
+      final fontPath = await fonts.fontPath();
 
-      switch (await mtn.screenlist(
+      Future<ToolRunResult> runScreenlist(bool nonSeek) => mtn.screenlist(
         releaseDirectory: releaseDirectory,
         inputPath: videoPath,
         outputDirectory: directory,
         rows: screenlistRows(durationSeconds),
-        fontPath: await fonts.fontPath(),
-      )) {
+        fontPath: fontPath,
+        nonSeek: nonSeek,
+      );
+
+      var result = await runScreenlist(false);
+      final fileExists = File(outputPath).existsSync();
+
+      // A failed seek-mode run can be retried with non-seek decoding. Do not
+      // retry a tool that is missing or a call that timed out.
+      if ((result is ToolRunFailure || result is ToolRunSuccess) &&
+          !fileExists) {
+        result = await runScreenlist(true);
+      }
+
+      switch (result) {
         case ToolRunNotAvailable():
           failure = ImageGenerationFailureKind.mtnNotAvailable;
         case ToolRunSuccess():
-          screenlist = '$relativeDirectory/$name';
+          if (File(outputPath).existsSync()) {
+            screenlist = '$relativeDirectory/$name';
+          } else {
+            failure = ImageGenerationFailureKind.screenlistFailed;
+          }
         case ToolRunFailure():
         case ToolRunTimeout():
           // mtn exits with a non-zero code when it prints a warning, including
           // for a skipped shot, even when it wrote the file, so the file is
           // what decides.
-          if (File(p.join(directory, name)).existsSync()) {
+          if (File(outputPath).existsSync()) {
             screenlist = '$relativeDirectory/$name';
           } else {
             failure = ImageGenerationFailureKind.screenlistFailed;

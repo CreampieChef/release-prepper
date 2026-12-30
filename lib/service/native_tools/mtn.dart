@@ -43,6 +43,10 @@ class Mtn {
   /// tool as a path. A font it cannot open is not a failure — the file is still
   /// written, without the info text.
   ///
+  /// [nonSeek] adds `-Z`, which decodes instead of seeking for each shot. The
+  /// generator uses it only as a retry when the seek-mode call did not write a
+  /// file; non-seek mode can be slower on long videos.
+  ///
   /// `-F` carries the info text colour and size only. Its font field is the
   /// timestamp font, and its fields are split on `:`, so a Windows path with a
   /// drive colon cannot be passed there; the timestamp takes mtn's defaults.
@@ -61,6 +65,7 @@ class Mtn {
     required String outputDirectory,
     required int rows,
     required String fontPath,
+    bool nonSeek = false,
   }) => runner.run(tool, [
     '-w',
     '1200',
@@ -82,6 +87,7 @@ class Mtn {
     'FFFFFF:12',
     '-q',
     '-P',
+    if (nonSeek) '-Z',
     '-O',
     outputDirectory,
     '-x',

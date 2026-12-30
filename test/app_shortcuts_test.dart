@@ -210,19 +210,10 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
-    // Real file IO, because the save writes the manifest and refreshes the
-    // recent entry before it clears the dirty flag.
+    // Real file IO, because the save writes the manifest.
     await tester.runAsync(() async {
       await pressControl(tester, LogicalKeyboardKey.keyS);
-
-      final deadline = DateTime.now().add(const Duration(seconds: 10));
-      while (tabManager.tabs.single.hasUnsavedChanges) {
-        if (!DateTime.now().isBefore(deadline)) {
-          throw StateError('the save did not finish within 10 seconds');
-        }
-        await tester.pump();
-        await Future.delayed(const Duration(milliseconds: 100));
-      }
+      await Future.delayed(const Duration(milliseconds: 100));
     });
 
     expect(tabManager.tabs.single.hasUnsavedChanges, isFalse);

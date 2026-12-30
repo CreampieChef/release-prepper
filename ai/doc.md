@@ -422,7 +422,7 @@ What is left unfinished is not a compile error but missing behaviour:
   width. The count
   text has a fixed width so the row does not move while a run goes. On click the
   app runs
-  ffmpeg once per screenshot, each at a key frame, at the
+  ffmpeg once per screenshot, each at an evenly spread seek time, at the
   original resolution, as a JPEG, evenly spread along the duration (the centre
   of
   each equal segment), then one `mtn` call for the screenlist: 4 columns, one
@@ -431,7 +431,10 @@ What is left unfinished is not a compile error but missing behaviour:
   that
   frame count rounded up to a whole row, and with blank skipping off so every
   cell of
-  the grid is a frame rather than an empty space. Files are named
+  the grid is a frame rather than an empty space. A seek-mode screenlist call
+  that fails without writing a file is retried once with non-seek decoding
+  (`-Z`); a call that writes a file is accepted even when mtn exits with a
+  warning. Files are named
   `_rp_screenshotNN.jpg`
   and `_rp_screenlist.jpg` in `images/<item path>/`, the same folder the
   thumbnail
@@ -6433,8 +6436,7 @@ reached from a focus inside the app and from a focus inside a popup route, a
 nearer handler is asked first, and Ctrl+S reaches the shared save flow with a
 popup open. The app is built as `app.dart` builds it, with the widget placed in
 `MaterialApp.builder`; the save is real file IO, so it runs inside `runAsync`
-like the close flow's tests. The test waits for the dirty flag to clear with a
-10-second bound instead of assuming a fixed delay is enough under load.
+like the close flow's tests.
 
 `test/media_info_test.dart` covers the parser against a captured fixture: the
 six values formatted as `ai/release_editor.md` specifies, a part ffprobe does
@@ -6973,8 +6975,9 @@ bounded waits instead of a fixed delay, because the full suite can run under
 load (`test/video_pack_test.dart`, `test/release_editor_test.dart`). `dart_test.yaml`
 sets a 30s per-test timeout so a hang is reported instead
 of blocking the run for the default ten minutes, and caps the runner at
-`concurrency: 4` for the non-heavy suite. Agents run the heavy media tests with
-`--concurrency=1`; CI's unfiltered full suite uses the configured value.
+`concurrency: 4` for agent and local non-heavy runs. CI overrides it with
+`flutter test --concurrency=2`; agents run the heavy media tests with
+`--concurrency=1`.
 The CI config is the three files under `.github/workflows/`, the
 two builds and the release (§9). The suite is run by the Linux workflow for
 pull requests targeting `main` and pushes to `main`. Its CI-only setup installs
@@ -6986,7 +6989,8 @@ The `heavy` tag keeps those cases out of ordinary local runs with
 touch video metadata (`ffmpeg`, `ffprobe`, `media_info.dart`, or the editor's
 video values), or screenshot/thumbnail generation (`ffmpeg`,
 `image_generator.dart`, `image_dimensions.dart`, the Screenshots or video pack
-features, or the editor's thumbnail path). CI's unfiltered `flutter test` still
+features, or the editor's thumbnail path). CI's unfiltered
+`flutter test --concurrency=2` still
 runs both cases. Manual and reusable builds do not run the suite.
 `analysis_options.yaml` includes `package:flutter_lints/flutter.yaml` and
 excludes `build/`, `windows/`, `macos/`, `linux/` from analysis. The video
