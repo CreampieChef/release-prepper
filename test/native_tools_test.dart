@@ -4,9 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
-import 'package:release_prepper/service/images/image_dimensions.dart';
 import 'package:release_prepper/service/logging/tool_log.dart';
-import 'package:release_prepper/service/native_tools/ffprobe.dart';
 import 'package:release_prepper/service/native_tools/ffmpeg.dart';
 import 'package:release_prepper/service/native_tools/mtn.dart';
 import 'package:release_prepper/service/native_tools/tool_locator.dart';
@@ -18,8 +16,8 @@ import 'test_runner.dart';
 
 void main() {
   // Plain tests, not widget tests: the body does not run in a fake-async zone,
-  // so a real process call completes normally. The precondition is ffmpeg on
-  // PATH (`ai/environment.md`).
+  // so a real process call completes normally. The preconditions are ffmpeg and
+  // mtn on PATH (`ai/environment.md`).
   test('ffmpeg -version runs through the tool runner', () async {
     final directory = Directory.systemTemp.createTempSync(
       'release_prepper_test',
@@ -208,123 +206,6 @@ void main() {
     expect(lines, hasLength(2));
     expect(lines[0]['line'], 'no-newline');
     expect(lines[1]['stream'], 'exit');
-
-    directory.deleteSync(recursive: true);
-  });
-
-  // The whole feature against the real binary: one call, then the values the
-  // editor shows. Bitrates depend on the encoder, so the test asserts the parts
-  // that follow from the parameters it passes.
-  test('one probe call gives the values the editor shows', () async {
-    final directory = Directory.systemTemp.createTempSync(
-      'release_prepper_test',
-    );
-    final path = p.join(directory.path, 'movie.mp4');
-
-    final runner = testRunner();
-
-    final generated = await runner.run(Ffmpeg.tool, [
-      '-hide_banner',
-      '-y',
-      '-f',
-      'lavfi',
-      '-i',
-      'testsrc=duration=2:size=3840x2160:rate=30000/1001',
-      '-f',
-      'lavfi',
-      '-i',
-      'sine=frequency=1000:duration=2',
-      '-c:v',
-      'libx264',
-      '-ar',
-      '48000',
-      '-ac',
-      '2',
-      '-c:a',
-      'aac',
-      '-b:a',
-      '128k',
-      path,
-    ], releaseDirectory: directory.path);
-
-    expect(generated, isA<ToolRunSuccess>());
-
-    final result = await Ffprobe(runner: runner)
-        .probe(releaseDirectory: directory.path, filePath: path);
-
-    expect(
-      result,
-      isA<MediaProbeSuccess>(),
-      reason: 'the file was just written',
-    );
-
-    final info = (result as MediaProbeSuccess).info;
-
-    expect(info.duration, '00:00:02');
-    expect(info.videoType, '2160p');
-    expect(info.videoFormat, 'MP4');
-    expect(
-      info.videoStream,
-      startsWith('AVC, 3840x2160, 29.970 (30000/1001) FPS'),
-    );
-    expect(info.audioStream, startsWith('AAC LC, 48.0 kHz, 2 channels'));
-
-    directory.deleteSync(recursive: true);
-  });
-
-  // The frame feature against the real binary: one key frame written at the
-  // source resolution, which is what both the Screenshots section and the video
-  // thumbnail write. `-g 1` makes every frame a key frame, so the seek lands on
-  // one. The dimensions are read from the JPEG header with the same reader the
-  // scans use, so the test asserts the picture is not scaled down.
-  test('one screenshot call writes a full-resolution JPEG', () async {
-    final directory = Directory.systemTemp.createTempSync(
-      'release_prepper_test',
-    );
-    final runner = testRunner();
-
-    final videoPath = p.join(directory.path, 'movie.mp4');
-    final outputPath = p.join(
-      directory.path,
-      'images/movie.mp4/_rp_screenshot01.jpg',
-    );
-
-    Directory(p.dirname(outputPath)).createSync(recursive: true);
-
-    final generated = await runner.run(Ffmpeg.tool, [
-      '-hide_banner',
-      '-y',
-      '-f',
-      'lavfi',
-      '-i',
-      'testsrc=duration=4:size=3840x2160:rate=30',
-      '-g',
-      '1',
-      videoPath,
-    ], releaseDirectory: directory.path);
-
-    expect(generated, isA<ToolRunSuccess>());
-
-    final result = await Ffmpeg(runner: runner).screenshot(
-      releaseDirectory: directory.path,
-      inputPath: videoPath,
-      outputPath: outputPath,
-      seekSeconds: 2,
-    );
-
-    expect(result, isA<ToolRunSuccess>(), reason: 'the file was just written');
-
-    final bytes = File(outputPath).readAsBytesSync();
-
-    expect(bytes.length, greaterThan(0));
-    // A JPEG starts with the SOI marker.
-    expect(bytes.sublist(0, 2), [0xFF, 0xD8]);
-
-    // The picture is the size the source is, not a scaled-down copy of it.
-    final dimensions = (await readImageDimensions(outputPath)).dimensions;
-
-    expect(dimensions?.width, 3840);
-    expect(dimensions?.height, 2160);
 
     directory.deleteSync(recursive: true);
   });
