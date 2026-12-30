@@ -3697,6 +3697,10 @@ test/                           tests (§10): widget tests + native tool tests
                                   one case per file; a case that is the same shape as another is
                                   not kept twice, so the files are the set the rule is guarded
                                   against, and they grow as users report more incorrect cases.
+  heavy/                        the two 4K media cases, tagged `heavy`; ordinary
+                                  local runs exclude the tag, CI runs all tests
+    video_metadata_test.dart       real ffmpeg/ffprobe probe and editor values
+    screenshot_generation_test.dart real ffmpeg frame and image dimensions
 testing-tools/                    the tools that are run by hand and are not part of the
                                 app; what each one produces while it is used is
                                 gitignored, and the `README.md` next to each says how to
@@ -6444,23 +6448,18 @@ cases through it. `test/native_tools_test.dart` runs the real binaries through
 code and output, and a call given a shorter window than the default is stopped
 at it: `sleep` on PATH with a 1s window reports `ToolRunTimeout`, and its exit
 entry records no code, which is what shows the window is the one the call was
-given rather than the constant. One real `ffprobe` call on a generated file
-produces the values the editor shows, and one real `ffmpeg` call writes a full-
-resolution screenshot JPEG — the frame the Screenshots section and the video
-thumbnail both write — (`-g 1` makes every frame a key frame so the seek lands
-on one), and its dimensions are read from the JPEG header with the same reader
-the scans use, so the test shows the picture is not scaled down, and one real
-`mtn` call writes the screenlist JPEG — the generated video is long enough that
-mtn does not warn, because a warning makes it exit non-zero even when it wrote
-the file. Another real `mtn` call runs on a video that ends with a black section
-and succeeds, which is what shows the flags keep blank frames in the grid: with
-the default `-b 0.80` mtn would skip a shot there and exit non-zero. The same
-file covers the log the runner writes: a call that writes one line produces a
-line entry and then an exit entry with its code, the input is repeated on every
-entry so an entry stands on its own, and a last line with no newline is still
-recorded. Another test shows the environment reaching the child — `sh` on PATH
-echoes the variable the call was given — and that the recorded input holds no
-copy of it, which is why a credential is passed this way. The tests build the
+given rather than the constant. The two 4K cases are separated into
+`test/heavy/video_metadata_test.dart` (a real ffprobe call and the editor's
+values) and `test/heavy/screenshot_generation_test.dart` (a full-resolution
+screenshot and its dimensions); both are tagged `heavy`. The remaining real
+`mtn` calls write a screenlist JPEG and check that blank frames stay in the
+grid. The same file covers the log the runner writes: a call that writes one
+line produces a line entry and then an exit entry with its code, the input is
+repeated on every entry so an entry stands on its own, and a last line with no
+newline is still recorded. Another test shows the environment reaching the
+child — `sh` on PATH echoes the variable the call was given — and that the
+recorded input holds no copy of it, which is why a credential is passed this
+way. The tests build the
 runner through `test/test_runner.dart`, which has an empty bundle directory, so
 every tool is read from PATH: one the app does not ship, and one that prefers
 the bundle but has nothing in it. `test/tool_locator_test.dart` covers the
@@ -6973,12 +6972,21 @@ bounded waits instead of a fixed delay, because the full suite can run under
 load (`test/video_pack_test.dart`, `test/release_editor_test.dart`). `dart_test.yaml`
 sets a 30s per-test timeout so a hang is reported instead
 of blocking the run for the default ten minutes, and caps the runner at
-`concurrency: 2` so a full run leaves headroom for the desktop instead of
-freezing it. The CI config is the three files under `.github/workflows/`, the
+`concurrency: 4` for the non-heavy suite. Agents run the heavy media tests with
+`--concurrency=1`; CI's unfiltered full suite uses the configured value.
+The CI config is the three files under `.github/workflows/`, the
 two builds and the release (§9). The suite is run by the Linux workflow for
 pull requests targeting `main` and pushes to `main`. Its CI-only setup installs
 `ffmpeg`, `ffprobe` and the source-built `mtn`, so those test preconditions are
-met in the test process. Manual and reusable builds do not run the suite.
+met in the test process.
+The `heavy` tag keeps those cases out of ordinary local runs with
+`flutter test --exclude-tags=heavy --concurrency=4`. Run
+`flutter test test/heavy --concurrency=1` when changes
+touch video metadata (`ffmpeg`, `ffprobe`, `media_info.dart`, or the editor's
+video values), or screenshot/thumbnail generation (`ffmpeg`,
+`image_generator.dart`, `image_dimensions.dart`, the Screenshots or video pack
+features, or the editor's thumbnail path). CI's unfiltered `flutter test` still
+runs both cases. Manual and reusable builds do not run the suite.
 `analysis_options.yaml` includes `package:flutter_lints/flutter.yaml` and
 excludes `build/`, `windows/`, `macos/`, `linux/` from analysis. The video
 pack's test for the rows appearing while its scan runs is the same shape with

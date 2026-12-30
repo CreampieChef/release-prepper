@@ -2,9 +2,11 @@
 # reported instead of blocking the run for the default ten minutes.
 timeout: 30s
 
-# Some tests are heavy: the native tool tests spawn real ffmpeg, ffprobe and mtn
-# processes, and every test file runs in its own isolate. The runner's default
-# parallelism is a share of the cores available to it, so a full run would start
-# more of these at once than is sensible. Cap it so a run behaves the same
-# whatever it runs on.
-concurrency: 2
+# The real 4K media cases are isolated in test/heavy/ and tagged `heavy`.
+# Ordinary local runs use --exclude-tags=heavy; CI runs the full suite.
+tags:
+  heavy:
+
+# The non-heavy suite uses four workers. Agents run heavy media tests separately
+# with --concurrency=1; CI's unfiltered full suite uses this configured value.
+concurrency: 4
