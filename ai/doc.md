@@ -6056,9 +6056,11 @@ is not the released one: `Runner.rc` defines `FileVersion` from
 The three files under `.github/workflows/` are the CI config. The release and
 Windows build are started by hand from the Actions tab; the Linux build also
 runs for pull requests targeting `main` and pushes to `main`. Pull-request and
-push runs install the media tools needed by the full suite and run
-`flutter test`; manual and reusable runs keep the build-only behavior. The
-build workflows publish nothing: what a build produces is uploaded as a build
+push runs install ffmpeg from RPM Fusion, build the pinned mtn v3.5.0 from
+source in the Fedora 39 container, and run `flutter test`; manual and reusable
+runs keep the build-only behavior. The source build avoids the COPR project's
+missing Fedora 39 repository and preserves the glibc 2.38 build pin. The build
+workflows publish nothing: what a build produces is uploaded as a build
 artifact, named `release_prepper_windows_x64_<version>.zip` and
 `release_prepper_linux_x64_<version>.AppImage`, for the version the tree at the
 commit it builds carries, read from the `appVersion` const. Each takes the
@@ -6972,8 +6974,8 @@ of blocking the run for the default ten minutes, and caps the runner at
 freezing it. The CI config is the three files under `.github/workflows/`, the
 two builds and the release (§9). The suite is run by the Linux workflow for
 pull requests targeting `main` and pushes to `main`. Its CI-only setup installs
-`ffmpeg`, `ffprobe` and `mtn`, so those test preconditions are met in the test
-process. Manual and reusable builds do not run the suite.
+`ffmpeg`, `ffprobe` and the source-built `mtn`, so those test preconditions are
+met in the test process. Manual and reusable builds do not run the suite.
 `analysis_options.yaml` includes `package:flutter_lints/flutter.yaml` and
 excludes `build/`, `windows/`, `macos/`, `linux/` from analysis. The video
 pack's test for the rows appearing while its scan runs is the same shape with
