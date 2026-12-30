@@ -1697,7 +1697,7 @@ var form_token = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
 
       // The cookie as its value, and the user agent, each as one header line.
       expect(text, contains('Cookie: session=abc'));
-      expect(text, contains('User-Agent: ReleasePrepper/0.1.0'));
+      expect(text, contains('User-Agent: ReleasePrepper/$appVersion'));
       expect(text, contains(page));
 
       // A file is not text, so its part is recorded as its name and its size,

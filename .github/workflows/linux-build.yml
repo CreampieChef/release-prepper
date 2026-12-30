@@ -5,12 +5,14 @@
 # truth, so the artifact is named for what the tree at the commit this run
 # builds says, and the run changes nothing on the branch (`ai/doc.md` §9).
 #
-# It is started from the Actions tab, and `.github/workflows/release.yml` calls
-# it. The commit to build from is an input because `github.sha` is the commit a
-# run started at, which for a release run is the one before the version bump:
-# the commit that records the version has to be named for the binaries to be
-# built from it. A run from the Actions tab leaves the input empty, and the
-# checkout takes the branch tip.
+# It is started from the Actions tab, by pull requests targeting `main`, and by
+# pushes to `main`, and `.github/workflows/release.yml` calls it. The commit to
+# build from is an input because `github.sha` is the commit a run started at,
+# which for a release run is the one before the version bump: the commit that
+# records the version has to be named for the binaries to be built from it. A
+# run from the Actions tab leaves the input empty, and the checkout takes the
+# branch tip. Pull-request and push runs also run the tests; manual and reusable
+# runs keep the build-only behavior.
 #
 # The build is pinned to glibc 2.38. That is the highest symbol version the
 # committed `native/uptooda/linux/uptooda-cli` references, so it is the version
@@ -32,6 +34,14 @@
 name: linux-build
 
 on:
+  pull_request:
+    branches:
+      - main
+
+  push:
+    branches:
+      - main
+
   workflow_dispatch:
 
   workflow_call:
@@ -82,6 +92,19 @@ jobs:
             cmake ninja-build pkgconf-pkg-config gtk3-devel clang \
             libsecret-devel binutils squashfs-tools desktop-file-utils
 
+      # The full suite calls the real media tools. They are installed only for
+      # the test process on pull-request and push runs, not added to the AppImage.
+      # RPM Fusion supplies ffmpeg (including ffprobe), and its mtn COPR supplies
+      # Movie Thumbnailer. Manual and reusable runs keep the build-only setup.
+      - name: Install the test tools
+        if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+        run: |
+          dnf install -y dnf-plugins-core
+          dnf install -y \
+            "https://download1.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora).noarch.rpm"
+          dnf copr enable -y wahibre/mtn
+          dnf install -y --allowerasing ffmpeg mtn
+
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.sha || github.sha }}
@@ -122,6 +145,10 @@ jobs:
 
       - name: Get the packages
         run: flutter pub get
+
+      - name: Test
+        if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+        run: flutter test
 
       # The version the tree carries, read from the single source of truth, in
       # the same three numeric components the project writes. Nothing is written
