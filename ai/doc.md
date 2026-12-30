@@ -6433,7 +6433,8 @@ reached from a focus inside the app and from a focus inside a popup route, a
 nearer handler is asked first, and Ctrl+S reaches the shared save flow with a
 popup open. The app is built as `app.dart` builds it, with the widget placed in
 `MaterialApp.builder`; the save is real file IO, so it runs inside `runAsync`
-like the close flow's tests.
+like the close flow's tests. The test waits for the dirty flag to clear with a
+10-second bound instead of assuming a fixed delay is enough under load.
 
 `test/media_info_test.dart` covers the parser against a captured fixture: the
 six values formatted as `ai/release_editor.md` specifies, a part ffprobe does
