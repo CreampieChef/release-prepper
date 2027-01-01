@@ -5,6 +5,9 @@ import '../../l10n/app_localizations.dart';
 import '../../service/launcher/path_opener.dart';
 import '../../service/native_tools/mkbrr.dart';
 import '../../service/torrent/torrent_file.dart';
+import '../../service/tracker/tracker_config.dart';
+import '../../service/tracker/tracker_config_store.dart';
+import '../release/file_size.dart';
 import '../release/release.dart';
 import '../release/release_fields.dart';
 import '../section_layout.dart';
@@ -74,7 +77,11 @@ import 'torrent_controller.dart';
 ///
 /// The outcome is said here rather than in a snackbar, because this section is
 /// already the thing that shows the run, and a message that disappears is worse
-/// than one that stays next to the bar it belongs to.
+/// than one that stays next to the bar it belongs to. A config problem is the
+/// exception, because there is no bar it belongs to: no run happened, and what
+/// is wrong is a change the user has to make to a file, which is what a popup
+/// is for. It is the same popup shape the Open Release flow uses, and the
+/// section keeps nothing after it is closed, because the popup is the answer.
 ///
 /// The widget owns the progress, the outcomes and the flag being asked about as
 /// widget state; the controller owns the side effects. It resolves its
@@ -130,13 +137,16 @@ class TorrentSection extends StatefulWidget {
 class _TorrentSectionState extends State<TorrentSection> {
   late final TorrentController _controller;
 
-  /// What the last run answered with — a create or a flag change. Widget state,
-  /// for the bar and the message: the app records nothing for the torrent file,
-  /// so the section is the only place a run's outcome exists, and it is not
-  /// read back from the release.
+  /// What the last run answered with — a create, or a flag change. Widget
+  /// state, for the bar and the message: the app records nothing for the
+  /// torrent file, so the section is the only place a run's outcome exists, and
+  /// it is not read back from the release. A create the configuration refused
+  /// is recorded too, because the gate and the notice read what was answered;
+  /// the words for it are the popup's, so nothing about it is shown after the
+  /// popup is closed.
   MkbrrProgress? _progress;
 
-  MkbrrResult? _result;
+  TorrentRunResult? _result;
 
   /// The flag the row shows while the popup is open. Widget state, because the
   /// change is not applied until the popup is answered: the row shows what the
@@ -158,6 +168,7 @@ class _TorrentSectionState extends State<TorrentSection> {
       release: widget.release,
       mkbrr: context.read<Mkbrr>(),
       pathOpener: context.read<PathOpener>(),
+      trackerConfigStore: context.read<TrackerConfigStore>(),
     );
 
     widget.subscribeSourceChanged(_rebuild);
@@ -192,8 +203,9 @@ class _TorrentSectionState extends State<TorrentSection> {
     if (!mounted) return;
 
     // Only a run that wrote the file is reported, because the notice says what
-    // a run wrote rather than that one happened.
-    if (result is MkbrrCreated) {
+    // a run wrote rather than that one happened. A run the configuration
+    // refused never started, so it wrote nothing.
+    if (result case RunCompleted(result: MkbrrCreated())) {
       widget.onFileWritten();
     }
 
@@ -201,6 +213,14 @@ class _TorrentSectionState extends State<TorrentSection> {
       _busy = false;
       _result = result;
     });
+
+    // A config problem is shown as a popup, not as a line in the section,
+    // because no run happened and there is no bar a line would belong to, and
+    // because what is wrong is something the user has to change in a file. The
+    // section keeps no label for it afterwards: the popup is the answer.
+    if (result case RunConfigRejected rejected) {
+      await _showConfigError(l10n, rejected);
+    }
   }
 
   /// Change the flag. With no file there is nothing to run, so the value is
@@ -233,6 +253,12 @@ class _TorrentSectionState extends State<TorrentSection> {
 
     if (!mounted) return;
 
+    // A flag change is a run the tool answered with, so it is recorded as one
+    // was answered: the same shape as a create, with the tool's answer inside.
+    // The configuration gate is not part of a flag change, because the change
+    // does not build a run's arguments.
+    final outcome = RunCompleted(result);
+
     if (result is MkbrrModified) {
       // The record has to agree with the file the run changed, so this is the
       // save path rather than the change path: the value is written there and
@@ -249,7 +275,7 @@ class _TorrentSectionState extends State<TorrentSection> {
     setState(() {
       _busy = false;
       _pending = null;
-      _result = result;
+      _result = outcome;
     });
   }
 
@@ -289,23 +315,92 @@ class _TorrentSectionState extends State<TorrentSection> {
     setState(() => _openFailed = result is PathOpenFailed);
   }
 
+  /// The popup a config problem shows. A config the user has to change is what
+  /// a popup is for, not a line in the section, and this is the shape the house
+  /// uses for a failure the user has to act on: `release_open_flow.dart`'s
+  /// error popup with the reason and Close, capped at the shared popup width
+  /// because the list of values one case names is longer than the cap. The
+  /// content is the words for the case, which are in `_configProblemText`.
+  Future<void> _showConfigError(
+    AppLocalizations l10n,
+    RunConfigRejected rejected,
+  ) async {
+    await showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        // Capped at the shared popup width (`ai/doc.md` §2), because the values
+        // this case lists are text longer than the cap.
+        constraints: const BoxConstraints(maxWidth: popupMaxWidth),
+        title: Text(l10n.configErrorTitle),
+        content: Text(
+          _configProblemText(l10n, rejected.problem, rejected.detail),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(l10n.close),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The words for the case the reader states, which is what the reader states
+  /// rather than a string this section can know on its own (rule 13). Each case
+  /// has its own words, so this is the mapping, and the only place the words
+  /// for a config problem are.
+  ///
+  /// The case that names the values the rule allows lists them as the file
+  /// writes them — the byte count and the same size in the human form, so one
+  /// of them can be written into the file as it is read. They are the ones
+  /// [isExpressiblePieceLength] accepts, so the words cannot state a list the
+  /// reader would refuse.
+  String _configProblemText(
+    AppLocalizations l10n,
+    TrackerConfigProblem problem,
+    String key,
+  ) {
+    return switch (problem) {
+      TrackerConfigProblem.notReadable => l10n.configNotReadable,
+      TrackerConfigProblem.notJson => l10n.configNotJson,
+      TrackerConfigProblem.missingKey => l10n.configMissingKey(key),
+      TrackerConfigProblem.wrongShape => l10n.configWrongShape(key),
+      TrackerConfigProblem.notExpressible => l10n.configNotExpressible(
+        key,
+        expressiblePieceLengths()
+            .map((bytes) => '$bytes (${humanFileSize(bytes.toString())})')
+            .join(', '),
+      ),
+      TrackerConfigProblem.unknownTracker => l10n.configUnknownTracker(key),
+      TrackerConfigProblem.writeFailed => l10n.configWriteFailed,
+    };
+  }
+
   /// What the section says about the file: what a run wrote, what a flag change
   /// answered with, or what was already there when the release was opened. The
   /// tool name is in the strings, as the other tool messages are, and the
   /// reason a flag change gives is what the tool printed, because a modify that
   /// cannot process the file still exits 0.
   ///
+  /// A run the configuration refused has not run, so there is nothing here for
+  /// it: the popup is what says what is wrong, and the section keeps no label
+  /// for it after the popup is closed.
+  ///
   /// A flag change that worked has nothing to say for itself: the row showing
   /// the new flag is the answer, and the line naming the file is the same as
   /// before it.
   String? _message(AppLocalizations l10n, String? path) {
     final outcome = switch (_result) {
-      MkbrrCreated(path: final created) => l10n.torrentCreated(created),
-      MkbrrModifyFailed(reason: final reason) => l10n.mkbrrModifyFailed(reason),
-      MkbrrNotPresent() => l10n.mkbrrNotAvailable,
-      MkbrrRunFailed(exitCode: final exitCode) => l10n.mkbrrRunFailed(exitCode),
-      MkbrrRunTimeout() => l10n.mkbrrRunTimeout,
-      MkbrrModified() => null,
+      RunConfigRejected() => null,
+      RunCompleted(result: MkbrrCreated(path: final created)) =>
+        l10n.torrentCreated(created),
+      RunCompleted(result: MkbrrModifyFailed(reason: final reason)) =>
+        l10n.mkbrrModifyFailed(reason),
+      RunCompleted(result: MkbrrNotPresent()) => l10n.mkbrrNotAvailable,
+      RunCompleted(result: MkbrrRunFailed(exitCode: final exitCode)) =>
+        l10n.mkbrrRunFailed(exitCode),
+      RunCompleted(result: MkbrrRunTimeout()) => l10n.mkbrrRunTimeout,
+      RunCompleted(result: MkbrrModified()) => null,
       null => null,
     };
 
@@ -324,8 +419,8 @@ class _TorrentSectionState extends State<TorrentSection> {
     // the link points at, so the link is shown only when there is a path to be
     // next to.
     final path = switch (_result) {
-      MkbrrCreated(path: final created) => created,
-      MkbrrModified(path: final modified) => modified,
+      RunCompleted(result: MkbrrCreated(path: final created)) => created,
+      RunCompleted(result: MkbrrModified(path: final modified)) => modified,
       null => _controller.existingTorrent(),
       _ => null,
     };

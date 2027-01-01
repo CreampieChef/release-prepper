@@ -24,6 +24,7 @@ import 'package:release_prepper/service/template/template_renderer.dart';
 import 'package:release_prepper/service/template/template_store.dart';
 
 import 'test_fields.dart';
+import 'test_waits.dart';
 
 // The editor registers this section's rebuild. A test that does not look at the
 // gate does not need it, so it ignores it. A default parameter must be a
@@ -73,6 +74,21 @@ void main() {
 
   String storePath(String fileName) =>
       MessageStore().filePath(directory.path, fileName);
+
+  // A message file is written by real IO, so a test that asserts one waits for
+  // the file to be there with what the write put in it, which is the end of the
+  // write, rather than for a time. Both of these are called inside `runAsync`,
+  // where the event loop is real.
+  bool written(String fileName, String contents) {
+    final file = File(storePath(fileName));
+
+    return file.existsSync() && file.readAsStringSync() == contents;
+  }
+
+  // The other direction: the file a clear took away. The section shows the
+  // placeholder for a message that is not there, so the frame the wait pumps is
+  // what shows the box without it.
+  bool cleared(String fileName) => !File(storePath(fileName)).existsSync();
 
   Release release({
     FieldValues? fields,
@@ -274,11 +290,15 @@ void main() {
     await pump(tester, template: 'a\n{{blank}}\nb');
 
     await tester.runAsync(() async {
-      await tester.tap(find.widgetWithText(FilledButton, 'Generate'));
+      await tapInView(tester, find.widgetWithText(FilledButton, 'Generate'));
 
-      // The write is real file IO, so the chain needs a real turn of the event
-      // loop rather than a zero-length delay.
-      await Future.delayed(const Duration(milliseconds: 200));
+      // The write is real file IO, so the test waits for the file the render
+      // wrote rather than for a turn of the event loop.
+      await waitUntil(
+        tester,
+        () => written(MessageStore.messageFile, 'a\n\nb'),
+        'the message file the generation wrote',
+      );
     });
     await tester.pump();
 
@@ -305,8 +325,13 @@ void main() {
     );
 
     await tester.runAsync(() async {
-      await tester.tap(find.widgetWithText(FilledButton, 'Generate'));
-      await Future.delayed(const Duration(milliseconds: 200));
+      await tapInView(tester, find.widgetWithText(FilledButton, 'Generate'));
+
+      await waitUntil(
+        tester,
+        () => written(MessageStore.titleFile, 'the generated title'),
+        'the title file the generation wrote',
+      );
     });
     await tester.pump();
 
@@ -334,8 +359,13 @@ void main() {
       expect(find.text('a title this type does not have'), findsNothing);
 
       await tester.runAsync(() async {
-        await tester.tap(find.widgetWithText(FilledButton, 'Generate'));
-        await Future.delayed(const Duration(milliseconds: 200));
+        await tapInView(tester, find.widgetWithText(FilledButton, 'Generate'));
+
+        await waitUntil(
+          tester,
+          () => written(MessageStore.messageFile, 'the post text'),
+          'the message file the generation wrote',
+        );
       });
       await tester.pump();
 
@@ -607,7 +637,15 @@ void main() {
       await tester.runAsync(() async {
         fields.setValue('cast', 'changed');
         rebuild!();
-        await Future.delayed(const Duration(milliseconds: 200));
+
+        // The clear is a write, so the files going is the end of it.
+        await waitUntil(
+          tester,
+          () =>
+              cleared(MessageStore.messageFile) &&
+              cleared(MessageStore.titleFile),
+          'the files the clear removed',
+        );
       });
       await tester.pump();
 
@@ -646,7 +684,13 @@ void main() {
 
     await tester.runAsync(() async {
       rebuild!();
-      await Future.delayed(const Duration(milliseconds: 200));
+
+      // The clear is a write, so the file going is the end of it.
+      await waitUntil(
+        tester,
+        () => cleared(MessageStore.messageFile),
+        'the message file the clear removed',
+      );
     });
     await tester.pump();
 
@@ -678,6 +722,10 @@ void main() {
 
       await tester.runAsync(() async {
         rebuild!();
+
+        // Nothing here changes what the render reads, so there is no state to
+        // wait for: the test shows a frame and asserts that nothing happened. A
+        // bounded period is the honest form for an absence.
         await Future.delayed(const Duration(milliseconds: 200));
       });
       await tester.pump();
@@ -827,10 +875,18 @@ void main() {
       onScreenshotLayoutChanged: (layout) => rebuild!(),
     );
 
-    await tester.tap(find.byKey(const ValueKey('screenshotLayout-byItem')));
-
     await tester.runAsync(() async {
-      await Future.delayed(const Duration(milliseconds: 200));
+      await tapInView(
+        tester,
+        find.byKey(const ValueKey('screenshotLayout-byItem')),
+      );
+
+      // The shape change writes the record, which is real IO.
+      await waitUntil(
+        tester,
+        () => cleared(MessageStore.messageFile),
+        'the message file the shape change cleared',
+      );
     });
     await tester.pump();
 
@@ -936,10 +992,15 @@ void main() {
       onAppSignatureChanged: (include) => rebuild!(),
     );
 
-    await tester.tap(signatureCheckbox());
-
     await tester.runAsync(() async {
-      await Future.delayed(const Duration(milliseconds: 200));
+      await tapInView(tester, signatureCheckbox());
+
+      // Turning the flag off writes the record, which is real IO.
+      await waitUntil(
+        tester,
+        () => cleared(MessageStore.messageFile),
+        'the message file the change cleared',
+      );
     });
     await tester.pump();
 
@@ -959,10 +1020,14 @@ void main() {
     );
 
     await tester.runAsync(() async {
-      await tester.tap(find.widgetWithText(FilledButton, 'Generate'));
-      await Future.delayed(const Duration(milliseconds: 200));
+      await tapInView(tester, find.widgetWithText(FilledButton, 'Generate'));
+
+      await waitUntil(
+        tester,
+        () => written(MessageStore.messageFile, 'a\n\nthe signature'),
+        'the message file with the signature the template places',
+      );
     });
-    await tester.pump();
 
     expect(
       File(storePath(MessageStore.messageFile)).readAsStringSync(),
@@ -981,10 +1046,14 @@ void main() {
     );
 
     await tester.runAsync(() async {
-      await tester.tap(find.widgetWithText(FilledButton, 'Generate'));
-      await Future.delayed(const Duration(milliseconds: 200));
+      await tapInView(tester, find.widgetWithText(FilledButton, 'Generate'));
+
+      await waitUntil(
+        tester,
+        () => written(MessageStore.messageFile, 'a'),
+        'the message file without a signature',
+      );
     });
-    await tester.pump();
 
     expect(File(storePath(MessageStore.messageFile)).readAsStringSync(), 'a');
   });
@@ -1001,10 +1070,12 @@ void main() {
     expect(find.byKey(const ValueKey('copyTitle')), findsNothing);
 
     await tester.runAsync(() async {
-      await tester.tap(find.widgetWithText(FilledButton, 'Generate'));
-      await Future.delayed(const Duration(milliseconds: 200));
+      await tapInView(tester, find.widgetWithText(FilledButton, 'Generate'));
+
+      // The title line is drawn only when there is a title, so the line itself
+      // is the end of the generation.
+      await waitUntilFound(tester, find.text('a title'));
     });
-    await tester.pump();
 
     expect(find.text('a title'), findsOneWidget);
     expect(find.byKey(const ValueKey('copyTitle')), findsOneWidget);
@@ -1051,20 +1122,21 @@ void main() {
 
     await pump(tester, template: '{{videoTitle}}', fields: fields);
 
-    await tester.runAsync(() async {
-      await tester.tap(find.widgetWithText(FilledButton, 'Generate'));
-      await Future.delayed(const Duration(milliseconds: 200));
-    });
-    await tester.pump();
-
-    expect(
-      find.text(
-        'Cannot generate the message:\n'
-        'Cast is required.\n'
-        'Production date must be YYYY-MM-DD, YYYY-MM or YYYY.',
-      ),
-      findsOneWidget,
+    final refused = find.text(
+      'Cannot generate the message:\n'
+      'Cast is required.\n'
+      'Production date must be YYYY-MM-DD, YYYY-MM or YYYY.',
     );
+
+    await tester.runAsync(() async {
+      await tapInView(tester, find.widgetWithText(FilledButton, 'Generate'));
+
+      // The row for what the generation refused is what the section draws at
+      // the end of the run, so the row appearing is the end.
+      await waitUntilFound(tester, refused);
+    });
+
+    expect(refused, findsOneWidget);
 
     // Nothing was generated, so nothing was written.
     expect(File(storePath(MessageStore.messageFile)).existsSync(), isFalse);
@@ -1089,10 +1161,16 @@ void main() {
     );
 
     await tester.runAsync(() async {
-      await tester.tap(find.widgetWithText(FilledButton, 'Generate'));
-      await Future.delayed(const Duration(milliseconds: 200));
+      await tapInView(tester, find.widgetWithText(FilledButton, 'Generate'));
+
+      // The problems are reported at the end of the run, so the callback being
+      // called is the end.
+      await waitUntil(
+        tester,
+        () => refused.isNotEmpty,
+        'the problems the generation refused',
+      );
     });
-    await tester.pump();
 
     expect(refused.map((problem) => problem.field), ['cast']);
   });

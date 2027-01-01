@@ -548,6 +548,45 @@
             }
         }
     },
+    "configErrorTitle": "Файл tracker_config.json некорректный.",
+    "configNotReadable": "Приложение не смогло прочитать файл tracker_config.json, поэтому mkbrr не был запущен. Сделайте файл читаемым и перезапустите приложение.",
+    "configNotJson": "Файл tracker_config.json не является файлом JSON, поэтому mkbrr не был запущен. Измените файл и перезапустите приложение.",
+    "configMissingKey": "В файле tracker_config.json нет поля {key}, которое формат требует, поэтому mkbrr не был запущен. Измените файл и перезапустите приложение.",
+    "@configMissingKey": {
+        "placeholders": {
+            "key": {
+                "type": "String"
+            }
+        }
+    },
+    "configWrongShape": "Значение {key} в файле tracker_config.json не имеет формы, которую описывает формат, поэтому mkbrr не был запущен. Измените его и перезапустите приложение.",
+    "@configWrongShape": {
+        "placeholders": {
+            "key": {
+                "type": "String"
+            }
+        }
+    },
+    "configNotExpressible": "Значение {key} в файле tracker_config.json не входит в тот набор значений, который может принять mkbrr: {values}, поэтому mkbrr не был запущен. Измените его и перезапустите приложение.",
+    "@configNotExpressible": {
+        "placeholders": {
+            "key": {
+                "type": "String"
+            },
+            "values": {
+                "type": "String"
+            }
+        }
+    },
+    "configUnknownTracker": "{key} в файле tracker_config.json — не трекер, который знает эта версия приложения, поэтому mkbrr не был запущен. Измените файл и перезапустите приложение.",
+    "@configUnknownTracker": {
+        "placeholders": {
+            "key": {
+                "type": "String"
+            }
+        }
+    },
+    "configWriteFailed": "Приложение не смогло записать файл tracker_config.json, поэтому mkbrr не был запущен. Измените файл и перезапустите приложение.",
     "folderOpenFailed": "Не удалось открыть папку.",
     "fileOpenFailed": "Не удалось открыть файл.",
     "draftSectionTitle": "Загрузка черновика на трекер",

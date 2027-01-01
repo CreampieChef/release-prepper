@@ -29,6 +29,7 @@ import 'package:release_prepper/service/videos/video_scanner.dart';
 
 import 'test_font_store.dart';
 import 'test_runner.dart';
+import 'test_waits.dart';
 
 // The callbacks the sections pass. A test that does not display a run does not
 // need the records, and a test that does not look at the upload counters does
@@ -663,54 +664,26 @@ void main() {
   // that the state between two reports is what the test sees rather than what
   // it races. A test that needs a run to be over waits for the end of the run,
   // not for the first thing the run draws, because the fixture is removed at
-  // teardown and a run still reading it throws afterwards. Both only work
-  // inside `runAsync`, because a probe is a real call and the event loop is
-  // only real there (`ai/picking.md` §7).
-  Future<void> waitUntil(WidgetTester tester, Finder until) async {
-    final deadline = DateTime.now().add(const Duration(seconds: 10));
-
-    while (DateTime.now().isBefore(deadline)) {
-      await tester.pump();
-
-      if (until.evaluate().isNotEmpty) {
-        return;
-      }
-
-      await Future.delayed(const Duration(milliseconds: 10));
-    }
-
-    throw StateError(
-      '${until.describeMatch(Plurality.one)} did not appear within 10 seconds',
-    );
-  }
-
-  // A test that needs a run to be over waits for the end of the run, not for
-  // the first thing the run draws, because a run draws its progress row before
-  // it ends. The end here is the point the values the run counted are handed to
-  // the write path, which is what the section does at its end and not while it
-  // goes.
+  // teardown and a run still reading it throws afterwards. The waits are the
+  // shared ones in `test/test_waits.dart`, and all of this only works inside
+  // `runAsync`, because a probe is a real call and the event loop is only real
+  // there (`ai/picking.md` §7).
   Future<void> waitUntilRunEnd(
     WidgetTester tester,
     List<Map<String, String>> applied,
   ) async {
-    final deadline = DateTime.now().add(const Duration(seconds: 10));
-
-    while (DateTime.now().isBefore(deadline)) {
-      await tester.pump();
-
-      if (applied.isNotEmpty) {
-        return;
-      }
-
-      await Future.delayed(const Duration(milliseconds: 10));
-    }
-
-    throw StateError('the scan did not end within 10 seconds');
+    await waitUntil(tester, () => applied.isNotEmpty, 'the end of the scan');
   }
 
+  // A shared trigger cannot know what each test asserts, so it cannot name a
+  // state to wait for: it gives the event loop a turn, which is what lets the
+  // run finish. A test that can name the state — the row a run draws while it
+  // goes, or the values it hands to the write path at its end — waits for that,
+  // as the tests that use `waitUntilRunEnd` do.
   Future<void> scan(WidgetTester tester) async {
     await tester.runAsync(() async {
-      await tester.tap(find.text('Scan'));
+      await tapInView(tester, find.text('Scan'));
+
       await Future.delayed(const Duration(milliseconds: 100));
       await tester.pump();
     });
@@ -720,8 +693,9 @@ void main() {
   // second run from starting while the first is still active (`ai/doc.md` §9).
   Future<void> generate(WidgetTester tester) async {
     await tester.runAsync(() async {
-      await tester.tap(find.text('Generate'));
-      await waitUntil(tester, find.text('Generate'));
+      await tapInView(tester, find.text('Generate'));
+
+      await waitUntilFound(tester, find.text('Generate'));
     });
   }
 
@@ -745,6 +719,7 @@ void main() {
     Directory(p.join(directory.path, 'empty')).createSync();
 
     final release = testRelease(directory.path);
+
     final applied = <Map<String, String>>[];
 
     await pumpSection(tester, release, applied);
@@ -902,18 +877,23 @@ void main() {
     probe.slow = 'second.mp4';
 
     final release = testRelease(directory.path);
+
     final applied = <Map<String, String>>[];
 
     await pumpSection(tester, release, applied);
 
     await tester.runAsync(() async {
-      await tester.tap(find.text('Scan'));
+      await tapInView(tester, find.text('Scan'));
 
       // The first report is the one that only gives the total, so the widget is
       // built with a run going and nothing read yet: the row is what the
-      // section shows then, and the placeholder for an empty pack is not.
-      await Future.delayed(const Duration(milliseconds: 200));
-      await tester.pump();
+      // section shows then, and the placeholder for an empty pack is not. The
+      // row is the observable state that report produces, so the test waits for
+      // it.
+      await waitUntilFound(
+        tester,
+        find.byKey(const ValueKey('videoScanProgress')),
+      );
 
       expect(find.byKey(const ValueKey('videoScanProgress')), findsOneWidget);
       expect(
@@ -921,7 +901,7 @@ void main() {
         findsNothing,
       );
 
-      await waitUntil(tester, find.text('first.mp4'));
+      await waitUntilFound(tester, find.text('first.mp4'));
 
       // The row for the first item is there; the row for the second is not,
       // because the probe still holds on it.

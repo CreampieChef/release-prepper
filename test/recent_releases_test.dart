@@ -25,6 +25,7 @@ import 'package:release_prepper/l10n/app_localizations.dart';
 
 import 'fake_pornolab_client.dart';
 import 'fake_secret_store.dart';
+import 'test_waits.dart';
 
 void main() {
   late Directory directory;
@@ -156,8 +157,10 @@ void main() {
 
   // The page asks the controller to drop the entries whose folders are not
   // there, and to scan the default directory when it opens, and both are real
-  // IO, so the test runs in runAsync and gives the event loop a turn for it to
-  // finish inside the test rather than after it.
+  // IO, so the test runs in runAsync. What the scan produces is different for
+  // every test, so this shared setup has no state to wait for and gives the
+  // event loop a turn; a test that needs the result waits for the state it
+  // asserts, which is what `test/test_waits.dart` is for.
   Future<void> pumpPage(
     WidgetTester tester,
     RecentReleasesController recent,
@@ -661,10 +664,13 @@ void main() {
         find.byKey(ValueKey('recentRow-${created.directoryPath}')),
       );
 
-      // The open is real IO, so the event loop needs a turn for it to finish
-      // inside the test.
-      await Future.delayed(const Duration(milliseconds: 100));
-      await tester.pump();
+      // The open is real IO, so the test waits for the tab the open adds, which
+      // is what it asserts, rather than for a turn of the event loop.
+      await waitUntil(
+        tester,
+        () => tabManager.tabs.length == 1,
+        'the tab the open added',
+      );
     });
 
     expect(tabManager.tabs.length, 1);

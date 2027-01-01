@@ -28,6 +28,7 @@ import 'package:release_prepper/service/videos/image_generator.dart';
 
 import 'test_font_store.dart';
 import 'test_runner.dart';
+import 'test_waits.dart';
 
 // The callbacks the sections pass. A test that does not display a run does not
 // need the records, and a test that does not look at the upload counters does
@@ -590,10 +591,18 @@ void main() {
       // Nothing is on disk yet, so the section shows no images.
       expect(find.byType(Image), findsNothing);
 
+      // The button is disabled while a run runs, so its action coming back is
+      // the end of the run. The tiles are not: a tile appears when its file is
+      // written, so a wait on them is satisfied while the run is still going,
+      // and the next tap then hits a disabled button and starts nothing.
+      bool runEnded() =>
+          tester.widget<FilledButton>(find.byType(FilledButton)).onPressed !=
+          null;
+
       await tester.runAsync(() async {
-        await tester.tap(find.text('Generate'));
-        await Future.delayed(const Duration(milliseconds: 100));
-        await tester.pump();
+        await tapInView(tester, find.text('Generate'));
+
+        await waitUntil(tester, runEnded, 'the end of the run');
       });
 
       // The screenshots the fake tool wrote, plus the screenlist.
@@ -676,9 +685,13 @@ void main() {
       final firstFrameKey = keyOf(ImageGenerator.screenshotFileName(1));
 
       await tester.runAsync(() async {
-        await tester.tap(find.text('Regenerate'));
-        await Future.delayed(const Duration(milliseconds: 100));
-        await tester.pump();
+        await tapInView(tester, find.text('Regenerate'));
+
+        await waitUntil(
+          tester,
+          runEnded,
+          'the end of the run that rewrote them',
+        );
       });
 
       expect(
@@ -747,9 +760,13 @@ void main() {
       );
 
       await tester.runAsync(() async {
-        await tester.tap(find.text('Generate'));
-        await Future.delayed(const Duration(milliseconds: 100));
-        await tester.pump();
+        await tapInView(tester, find.text('Generate'));
+
+        // The failure the run reports is its end, so the wait is on that.
+        await waitUntilFound(
+          tester,
+          find.text('Could not create the screenlist.'),
+        );
       });
 
       // The run failed, but the frames it wrote are recorded and shown, and the
@@ -814,9 +831,13 @@ void main() {
     );
 
     await tester.runAsync(() async {
-      await tester.tap(find.text('Generate'));
-      await Future.delayed(const Duration(milliseconds: 100));
-      await tester.pump();
+      await tapInView(tester, find.text('Generate'));
+
+      // The failure the run reports is its end.
+      await waitUntilFound(
+        tester,
+        find.text('Could not create the screenlist.'),
+      );
     });
 
     expect(find.byType(Image), findsNWidgets(5));
@@ -872,18 +893,24 @@ void main() {
     );
 
     await tester.runAsync(() async {
-      await tester.tap(find.text('Generate'));
+      await tapInView(tester, find.text('Generate'));
 
       // The run does real IO before it calls the tool, so the test waits for
       // the first frame to reach the fake. It is on disk, and the run is
       // waiting here for the test to let it continue.
-      while (ffmpeg.steps.isEmpty) {
-        await Future.delayed(const Duration(milliseconds: 10));
-      }
+      await waitUntil(
+        tester,
+        () => ffmpeg.steps.isNotEmpty,
+        'the first frame reaching the fake',
+      );
 
       ffmpeg.steps.first.complete();
-      await Future.delayed(const Duration(milliseconds: 10));
-      await tester.pump();
+
+      await waitUntil(
+        tester,
+        () => tester.widgetList(find.byType(Image)).length == 1,
+        'the tile for the frame the run has reached',
+      );
 
       // The section shows the frame it has been told about, and nothing of the
       // rest of the run.
@@ -899,8 +926,13 @@ void main() {
         if (!step.isCompleted) step.complete();
       }
 
-      await Future.delayed(const Duration(milliseconds: 100));
-      await tester.pump();
+      // The run's end is the values it hands to the record, which is what the
+      // callback reports; the tiles show what the run wrote by then.
+      await waitUntil(
+        tester,
+        () => changed.isNotEmpty,
+        'the end of the run, which is the record it wrote',
+      );
 
       // The five frames the fake writes, plus the screenlist.
       expect(find.byType(Image), findsNWidgets(6));

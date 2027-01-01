@@ -950,6 +950,41 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get configErrorTitle => 'Файл tracker_config.json некорректный.';
+
+  @override
+  String get configNotReadable =>
+      'Приложение не смогло прочитать файл tracker_config.json, поэтому mkbrr не был запущен. Сделайте файл читаемым и перезапустите приложение.';
+
+  @override
+  String get configNotJson =>
+      'Файл tracker_config.json не является файлом JSON, поэтому mkbrr не был запущен. Измените файл и перезапустите приложение.';
+
+  @override
+  String configMissingKey(String key) {
+    return 'В файле tracker_config.json нет поля $key, которое формат требует, поэтому mkbrr не был запущен. Измените файл и перезапустите приложение.';
+  }
+
+  @override
+  String configWrongShape(String key) {
+    return 'Значение $key в файле tracker_config.json не имеет формы, которую описывает формат, поэтому mkbrr не был запущен. Измените его и перезапустите приложение.';
+  }
+
+  @override
+  String configNotExpressible(String key, String values) {
+    return 'Значение $key в файле tracker_config.json не входит в тот набор значений, который может принять mkbrr: $values, поэтому mkbrr не был запущен. Измените его и перезапустите приложение.';
+  }
+
+  @override
+  String configUnknownTracker(String key) {
+    return '$key в файле tracker_config.json — не трекер, который знает эта версия приложения, поэтому mkbrr не был запущен. Измените файл и перезапустите приложение.';
+  }
+
+  @override
+  String get configWriteFailed =>
+      'Приложение не смогло записать файл tracker_config.json, поэтому mkbrr не был запущен. Измените файл и перезапустите приложение.';
+
+  @override
   String get folderOpenFailed => 'Не удалось открыть папку.';
 
   @override

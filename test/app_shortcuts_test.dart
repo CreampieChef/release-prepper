@@ -25,6 +25,7 @@ import 'package:release_prepper/l10n/app_localizations.dart';
 import 'fake_pornolab_client.dart';
 import 'fake_secret_store.dart';
 import 'test_fields.dart';
+import 'test_waits.dart';
 
 void main() {
   late Directory directory;
@@ -210,10 +211,17 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
-    // Real file IO, because the save writes the manifest.
+    // Real file IO, because the save writes the manifest. The save is what
+    // clears the flag, so the test waits for the flag being cleared rather than
+    // for a time.
     await tester.runAsync(() async {
       await pressControl(tester, LogicalKeyboardKey.keyS);
-      await Future.delayed(const Duration(milliseconds: 100));
+
+      await waitUntil(
+        tester,
+        () => !tabManager.tabs.single.hasUnsavedChanges,
+        'the save clearing the tab flag',
+      );
     });
 
     expect(tabManager.tabs.single.hasUnsavedChanges, isFalse);

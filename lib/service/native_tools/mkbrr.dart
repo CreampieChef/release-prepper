@@ -43,12 +43,31 @@ class Mkbrr {
   /// The tool does not say which file it is on: it hashes pieces from every
   /// file at once, and the names it prints are the list before the first
   /// segment. So there is no current file to read here.
+  ///
+  /// [maxPieceLength] is the tracker's maximum, in bytes, or null when the
+  /// tracker has no rule for it, which is the tool's unlimited and what the
+  /// app passed before the rules existed. The tool takes the piece length as
+  /// 2^n, so a value is asked for as its exponent (`ai/torrents.md` §The rules
+  /// a tracker has), which `bitLength - 1` is for a power of two.
+  ///
+  /// A value reaching here is one the reader accepted, and the reader only
+  /// accepts powers of two whose exponent is in the range the tool accepts —
+  /// 16 to 27, observed as exit 1 with `Error: max piece length exponent must
+  /// be between 16 (64 KiB) and 27 (128 MiB)` for anything outside it — so the
+  /// exponent is the value's own and nothing can be refused here.
   Future<MkbrrResult> create({
     required String releaseDirectory,
     required String sourcePath,
     required String outputPath,
     required void Function(MkbrrProgress progress) onProgress,
+    int? maxPieceLength,
   }) async {
+    int? exponent;
+
+    if (maxPieceLength != null) {
+      exponent = maxPieceLength.bitLength - 1;
+    }
+
     // A segment can arrive in two reads, so the part that has not ended yet is
     // kept between them, the same way the runner keeps a partial line.
     final pending = StringBuffer();
@@ -71,9 +90,21 @@ class Mkbrr {
       pending.write(text);
     }
 
+    final arguments = [
+      'create',
+      sourcePath,
+      '--private=true',
+      '--output',
+      outputPath,
+    ];
+
+    if (exponent != null) {
+      arguments.addAll(['--max-piece-length', '$exponent']);
+    }
+
     final result = await runner.run(
       tool,
-      ['create', sourcePath, '--private=true', '--output', outputPath],
+      arguments,
       releaseDirectory: releaseDirectory,
       onOutput: read,
       timeout: createTimeout,

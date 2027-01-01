@@ -18,6 +18,8 @@ import 'package:release_prepper/feature/tab/tab_close_controller.dart';
 import 'package:release_prepper/feature/tab/tab_manager.dart';
 import 'package:release_prepper/l10n/app_localizations.dart';
 
+import 'test_waits.dart';
+
 void main() {
   late Directory directory;
 
@@ -181,10 +183,10 @@ void main() {
       await tester.tap(find.text('close-tab'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Save and close'));
-      // The save is real IO on the event loop, so give it time to complete
-      // before the flow closes the tab.
-      await Future.delayed(const Duration(milliseconds: 100));
-      await tester.pumpAndSettle();
+
+      // The save is real IO, and the flow closes the tab when it returns, so
+      // the tab being gone is the end of the save.
+      await waitUntil(tester, () => tabManager.tabs.isEmpty, 'the tab closing');
     });
 
     expect(tabManager.tabs, isEmpty);
@@ -219,16 +221,21 @@ void main() {
       await tester.tap(find.text('close-tab'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Save and close'));
-      await Future.delayed(const Duration(milliseconds: 100));
-      await tester.pumpAndSettle();
+
+      // The save fails, so the words for the failure are the end of it.
+      await waitUntilFound(
+        tester,
+        find.textContaining('Could not save the release'),
+      );
 
       expect(find.textContaining('Could not save the release'), findsOneWidget);
       expect(tabManager.tabs.length, 1);
 
-      // The popup is still there, so the user can choose again.
+      // The popup is still there, so the user can choose again. Closing without
+      // saving takes no write, so the tab going is what the test waits for.
       await tester.tap(find.text('Close without saving'));
-      await Future.delayed(const Duration(milliseconds: 100));
-      await tester.pumpAndSettle();
+
+      await waitUntil(tester, () => tabManager.tabs.isEmpty, 'the tab closing');
     });
 
     expect(tabManager.tabs, isEmpty);

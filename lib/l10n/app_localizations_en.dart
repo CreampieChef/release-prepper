@@ -951,6 +951,41 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get configErrorTitle => 'The tracker config is incorrect.';
+
+  @override
+  String get configNotReadable =>
+      'The app could not read tracker_config.json, so mkbrr was not run. Make the file readable and restart the app.';
+
+  @override
+  String get configNotJson =>
+      'tracker_config.json is not JSON, so mkbrr was not run. Change the file and restart the app.';
+
+  @override
+  String configMissingKey(String key) {
+    return 'tracker_config.json does not have $key, which the format requires, so mkbrr was not run. Change the file and restart the app.';
+  }
+
+  @override
+  String configWrongShape(String key) {
+    return 'The value at $key in tracker_config.json is not the shape the format states for it, so mkbrr was not run. Change it and restart the app.';
+  }
+
+  @override
+  String configNotExpressible(String key, String values) {
+    return 'The value at $key in tracker_config.json is not one of the values mkbrr can be asked for: $values, so mkbrr was not run. Change it and restart the app.';
+  }
+
+  @override
+  String configUnknownTracker(String key) {
+    return 'The name $key in tracker_config.json is not a tracker this version knows, so mkbrr was not run. Change the file and restart the app.';
+  }
+
+  @override
+  String get configWriteFailed =>
+      'The app could not write tracker_config.json, so mkbrr was not run. Change the file and restart the app.';
+
+  @override
   String get folderOpenFailed => 'Could not open the folder.';
 
   @override

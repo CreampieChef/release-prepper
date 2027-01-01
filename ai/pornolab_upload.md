@@ -213,9 +213,10 @@ the title it carries. Those are the values the user may have changed since the
 last run, and a decision about something that cannot be taken back is a decision
 about them — the forum by the name `ai/uploading_draft.md` §4 says the row
 shows, and the title by what the Message section holds. The popup is capped at
-1000 px, as the Stash popup is (`ai/doc.md` §3): a dialog given no constraints
-of its own is limited only by the screen, so a title longer than the cap makes
-the popup as wide as the window rather than a block of lines.
+the shared popup width (`ai/doc.md` §2), which is the width every capped popup
+is capped at: a dialog given no constraints of its own is limited only by the
+screen, so a title longer than the cap makes the popup as wide as the window
+rather than a block of lines.
 
 The checkbox is what makes the answer an agreement, and its words are the user's
 own statement rather than the app's: that the draft has been verified and is to
