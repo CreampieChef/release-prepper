@@ -60,10 +60,10 @@ class _SettingsPageState extends State<SettingsPage> {
   static const _iconWidth = 24.0;
   static const _iconLabelGap = 8.0;
 
-  /// The narrowest a field on the row is drawn at. A field cannot show its label
-  /// at a width the label does not fit in, and below that it cannot show what is
-  /// typed into it either, so this is the point where the three controls stop
-  /// fitting on one line and each becomes its own row.
+  /// The narrowest a field on the row is drawn at. A field cannot show its
+  /// label at a width the label does not fit in, and below that it cannot show
+  /// what is typed into it either, so this is the point where the three
+  /// controls stop fitting on one line and each becomes its own row.
   static const _fieldMinWidth = 160.0;
 
   /// The two fields drawn as one row. The row is drawn once, at the position of
@@ -126,12 +126,12 @@ class _SettingsPageState extends State<SettingsPage> {
   LoginCaptcha? _captcha;
 
   /// The code the user typed. It is not a stored value and is not committed: it
-  /// belongs to the page that asked for it, and a login with an empty one is the
-  /// same answer again.
+  /// belongs to the page that asked for it, and a login with an empty one is
+  /// the same answer again.
   final _captchaCode = TextEditingController();
 
-  /// Whether a login is in progress, so the button cannot be pressed twice while
-  /// a call is running.
+  /// Whether a login is in progress, so the button cannot be pressed twice
+  /// while a call is running.
   bool _busy = false;
 
   @override
@@ -140,9 +140,9 @@ class _SettingsPageState extends State<SettingsPage> {
 
     _settings = context.read<SettingsController>();
 
-    // The row reads the controller rather than holding its own state, so a login
-    // made through the controller changes what it shows: the fields become
-    // disabled and the button becomes Log out.
+    // The row reads the controller rather than holding its own state, so a
+    // login made through the controller changes what it shows: the fields
+    // become disabled and the button becomes Log out.
     _settings.addListener(_rebuild);
 
     _directory.text = _settings.settings.defaultReleaseDirectory;
@@ -260,10 +260,10 @@ class _SettingsPageState extends State<SettingsPage> {
         SettingsField.pornolabPassword => l10n.pornolabPasswordLabel,
       };
 
-  /// The word for the outcome of the last login. The words for a failure are the
-  /// set the two features share (`../pornolab_results.dart`); the word for a
-  /// login that worked is this page's, because a run has nothing to show for one
-  /// — its success is the link it was given (`ai/pornolab_login.md` §8).
+  /// The word for the outcome of the last login. The words for a failure are
+  /// the set the two features share (`../pornolab_results.dart`); the word for
+  /// a login that worked is this page's, because a run has nothing to show for
+  /// one — its success is the link it was given (`ai/pornolab_login.md` §8).
   String _resultText(AppLocalizations l10n) {
     final result = _result!;
 
@@ -318,9 +318,9 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  /// The note that says where a value lives. It is a list of widgets so the loop
-  /// can put it after the thing it describes — and the row gets one for itself
-  /// rather than one for each field in it.
+  /// The note that says where a value lives. It is a list of widgets so the
+  /// loop can put it after the thing it describes — and the row gets one for
+  /// itself rather than one for each field in it.
   List<Widget> _storeNote(SettingsController settings, AppLocalizations l10n) {
     if (settings.secretStoreAvailable || !settings.settings.allowPlainSecrets) {
       return const [];
@@ -617,10 +617,11 @@ class _SettingsPageState extends State<SettingsPage> {
               const SizedBox(height: 8),
               Text(
                 _resultText(l10n),
-                // The colour says which the outcome was: the red the page already
-                // uses for a value that was not written, and a green for a login
-                // that worked. `ColorScheme` has no success role, so this is the
-                // only colour in the app that is not the theme's.
+                // The colour says which the outcome was: the red the page
+                // already uses for a value that was not written, and a green
+                // for a login that worked. `ColorScheme` has no success role,
+                // so this is the only colour in the app that is not the
+                // theme's.
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: _result is LoggedIn
                       ? Colors.green
@@ -641,8 +642,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 key: ValueKey(_captcha!.imageUrl),
                 // The same rule every image widget in the app has: a load that
                 // does not work is not an error the framework reports, it is
-                // nothing shown. Here that means a code the user cannot read, so
-                // the login is tried again.
+                // nothing shown. Here that means a code the user cannot read,
+                // so the login is tried again.
                 errorBuilder: (_, _, _) => const SizedBox.shrink(),
               ),
               const SizedBox(height: 8),
@@ -667,8 +668,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 controller: _secrets[field.name],
                 focusNode: _secretFocus[field.name],
                 // The flag is a display rule, not a storage rule: every field
-                // here is stored the same way, and the username is the one shown
-                // plainly (`ai/pornolab_login.md` §2).
+                // here is stored the same way, and the username is the one
+                // shown plainly (`ai/pornolab_login.md` §2).
                 obscureText: field.masked,
                 decoration: InputDecoration(
                   labelText: _fieldLabel(field, l10n),
@@ -738,9 +739,9 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   /// The button's action. It commits the fields' text first, so a request is
-  /// never built from values the model does not hold. When the page has asked for
-  /// a code, the same button is the second half of the login: the request it
-  /// makes carries the captcha the answer gave and what was typed into it.
+  /// never built from values the model does not hold. When the page has asked
+  /// for a code, the same button is the second half of the login: the request
+  /// it makes carries the captcha the answer gave and what was typed into it.
   Future<void> _login() async {
     for (final field in _rowFields) {
       await _commitSecret(field, _secrets[field.name]!.text);
@@ -759,10 +760,10 @@ class _SettingsPageState extends State<SettingsPage> {
       _busy = false;
 
       // The space next to the row shows the outcome of the last login, in the
-      // colour that says which it was. A captcha is kept only for the answer that
-      // asked for it, so any other outcome clears it — and a new captcha means a
-      // new code, because the text typed belongs to the page that asked for the
-      // previous one.
+      // colour that says which it was. A captcha is kept only for the answer
+      // that asked for it, so any other outcome clears it — and a new captcha
+      // means a new code, because the text typed belongs to the page that asked
+      // for the previous one.
       _result = result;
       _captcha = result is PornolabFailure ? result.captcha : null;
 
@@ -773,12 +774,12 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   /// Logging out does not call the site. The app has no session of its own
-  /// beyond the value it stored, so removing the value is what logging out means
-  /// for it (`ai/pornolab_login.md` §3). A captcha cannot be showing here: the
-  /// button is Log out only when a cookie is stored, and an answer that asks for
-  /// a code stores none. The word for the login that made the session goes with
-  /// the session, because the space says the outcome of the last action and a
-  /// logout that works says nothing, as it does now.
+  /// beyond the value it stored, so removing the value is what logging out
+  /// means for it (`ai/pornolab_login.md` §3). A captcha cannot be showing
+  /// here: the button is Log out only when a cookie is stored, and an answer
+  /// that asks for a code stores none. The word for the login that made the
+  /// session goes with the session, because the space says the outcome of the
+  /// last action and a logout that works says nothing, as it does now.
   Future<void> _logout() async {
     setState(() => _result = null);
 

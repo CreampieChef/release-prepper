@@ -43,15 +43,15 @@ final class SettingsSaveFailure extends SettingsSaveResult {
 ///
 /// It is a `ChangeNotifier`, which is a deviation from rules 3 and 7: the app
 /// language is read by `AppRoot` in `app.dart`, and what the app shows cannot
-/// change unless something notifies. It is the second Listenable in the app, and
-/// the deviation is recorded in `ai/doc.md` §4.
+/// change unless something notifies. It is the second Listenable in the app,
+/// and the deviation is recorded in `ai/doc.md` §4.
 ///
 /// Settings are written as they change, the way `MessageStore` writes
 /// message.txt: there is no dirty flag and no save step, so a settings tab is
-/// not part of Ctrl+S and closes without the unsaved-changes popup. The model is
-/// written first and the widget shows it, the same order as the editor's write
-/// path; when the write fails the app still shows what was chosen, and the
-/// widget says the file was not written.
+/// not part of Ctrl+S and closes without the unsaved-changes popup. The model
+/// is written first and the widget shows it, the same order as the editor's
+/// write path; when the write fails the app still shows what was chosen, and
+/// the widget says the file was not written.
 class SettingsController extends ChangeNotifier {
   SettingsController({
     required this.store,
@@ -303,9 +303,9 @@ class SettingsController extends ChangeNotifier {
       return result;
     }
 
-    // The value is written the way every other field is written, so a login that
-    // was accepted but whose cookie could not be written is reported as the same
-    // failure the other fields report.
+    // The value is written the way every other field is written, so a login
+    // that was accepted but whose cookie could not be written is reported as
+    // the same failure the other fields report.
     final stored = await setSecret(pornolabCookieKey, result.cookie);
 
     if (stored is SettingsSaveFailure) {
@@ -315,9 +315,9 @@ class SettingsController extends ChangeNotifier {
     return result;
   }
 
-  /// The cookie the app sends, or an empty string when there is none. Reading it
-  /// is the only thing the Upload draft section needs from here, and the login
-  /// is the only thing it needs when there is none.
+  /// The cookie the app sends, or an empty string when there is none. Reading
+  /// it is the only thing the Upload draft section needs from here, and the
+  /// login is the only thing it needs when there is none.
   String get cookie => secretValues[pornolabCookieKey] ?? '';
 
   Future<SettingsSaveResult> _write() async {

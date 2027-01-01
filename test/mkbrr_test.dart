@@ -10,10 +10,10 @@ import 'package:release_prepper/service/native_tools/tool_runner.dart';
 void main() {
   // A captured run of the committed binary, kept as the fixture, with the bar
   // runs shortened. The progress is one line redrawn with carriage returns, and
-  // the ANSI colour codes are present even though stdout was not a terminal. The
-  // text before the first carriage return is the header, and the runs of spaces
-  // are what the tool writes to clear the line before redrawing it; neither is
-  // progress.
+  // the ANSI colour codes are present even though stdout was not a terminal.
+  // The text before the first carriage return is the header, and the runs of
+  // spaces are what the tool writes to clear the line before redrawing it;
+  // neither is progress.
   const fixture =
       '\n'
       'Concurrency: Using 32 worker(s)\n\n'
@@ -126,16 +126,16 @@ void main() {
     );
 
     // The first segment has no rate: the tool prints one only once it has a
-    // measurement. The colour codes are brackets too, but they are never closed,
-    // so a rate cannot be read across one.
+    // measurement. The colour codes are brackets too, but they are never
+    // closed, so a rate cannot be read across one.
     expect(seen[0].speed, isNull);
     expect(seen[0].eta, '0s');
 
     expect(seen[1].speed, '3.7 GiB/s');
     expect(seen[2].speed, '3.6 GiB/s');
 
-    // The last line still reports the rate it measured, but it has no pair after
-    // the bar, so it reports no time left.
+    // The last line still reports the rate it measured, but it has no pair
+    // after the bar, so it reports no time left.
     expect(seen[3].speed, '3.6 GiB/s');
     expect(seen[3].eta, isNull);
   });
@@ -225,8 +225,9 @@ void main() {
   });
 
   // The name is given as a name and the directory as a directory, because
-  // `--output` is a filename without an extension and the runner sets no working
-  // directory. Without them the tool writes a prefixed file beside the release's.
+  // `--output` is a filename without an extension and the runner sets no
+  // working directory. Without them the tool writes a prefixed file beside the
+  // release's.
   test('the modify call names the file and the directory separately', () async {
     final runner = _FakeRunner(const ToolRunSuccess(stdout: '', stderr: ''));
 
@@ -251,8 +252,8 @@ void main() {
     expect(runner.timeouts.first, ToolRunner.callTimeout);
   });
 
-  // The tool exits 0 when it cannot process a file, so the line it prints is the
-  // only thing that says the run failed.
+  // The tool exits 0 when it cannot process a file, so the line it prints is
+  // the only thing that says the run failed.
   test(
     'a modify that prints an error line is a failure, not a success',
     () async {

@@ -120,9 +120,9 @@ class _DraftSectionState extends State<DraftSection> {
     );
     _opener = context.read<UrlOpener>();
 
-    // The input starts with what `release.json` holds for the field: this is the
-    // widget that field has, so a reopened release shows the URL it was stored
-    // with.
+    // The input starts with what `release.json` holds for the field: this is
+    // the widget that field has, so a reopened release shows the URL it was
+    // stored with.
     _input = TextEditingController(
       text: widget.release.fields.value('parentForum'),
     );
@@ -229,15 +229,15 @@ class _DraftSectionState extends State<DraftSection> {
     FieldProblem? problem,
   ) => TextFormField(
     // A row the form does not build is keyed by the widget that has it, as the
-    // Stash row keys its input, so the test that says the form builds no row for
-    // this field can still find the row that does.
+    // Stash row keys its input, so the test that says the form builds no row
+    // for this field can still find the row that does.
     key: const ValueKey('draftForumInput'),
     controller: _input,
     decoration: InputDecoration(
       labelText: l10n.parentForumLabel,
       // The words for the problem this row has. The row is this section's, so
-      // the section says them here; they are the same ones the editor puts under
-      // a row it marks (rule 13).
+      // the section says them here; they are the same ones the editor puts
+      // under a row it marks (rule 13).
       errorText: problem == null
           ? null
           : fieldProblemText(problem, l10n, widget.release.releaseType),
@@ -296,9 +296,9 @@ class _DraftSectionState extends State<DraftSection> {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
 
-    // The cookie is a setting, so the section reads it through the controller that
-    // holds it and watches it: a login made on the settings page is something this
-    // section shows.
+    // The cookie is a setting, so the section reads it through the controller
+    // that holds it and watches it: a login made on the settings page is
+    // something this section shows.
     final settings = context.watch<SettingsController>();
 
     final hasMessage = _controller.hasMessage();

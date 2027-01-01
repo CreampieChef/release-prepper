@@ -20,9 +20,9 @@ import 'package:release_prepper/service/native_tools/mkbrr.dart';
 import 'test_bencode.dart';
 import 'test_runner.dart';
 
-// The wrapper answers with the result the test gives instead of running the tool.
-// Only `create()` and `modify()` are overridden, so the arguments stay the ones
-// the app builds.
+// The wrapper answers with the result the test gives instead of running the
+// tool. Only `create()` and `modify()` are overridden, so the arguments stay
+// the ones the app builds.
 class _FakeMkbrr extends Mkbrr {
   _FakeMkbrr(this.result, {this.progress = const [], this.writeFile = false})
     : super(runner: testRunner());
@@ -33,8 +33,8 @@ class _FakeMkbrr extends Mkbrr {
   final List<MkbrrProgress> progress;
 
   /// Whether the fake writes the file a flag change would write. A test that
-  /// looks at what the row shows after the change needs the file to hold the new
-  /// flag, and the fake does not run the tool.
+  /// looks at what the row shows after the change needs the file to hold the
+  /// new flag, and the fake does not run the tool.
   final bool writeFile;
 
   /// Set when a test wants to look at the section while the run is going.
@@ -111,16 +111,17 @@ class _FakePathOpener extends PathOpener {
   }
 }
 
-// The editor registers this section's rebuild. A test that does not look at what
-// the source row says does not need it, so it ignores it. A default parameter
-// must be a constant, so this is a named function rather than a lambda.
+// The editor registers this section's rebuild. A test that does not look at
+// what the source row says does not need it, so it ignores it. A default
+// parameter must be a constant, so this is a named function rather than a
+// lambda.
 void ignoreSourceChanged(void Function() rebuild) {}
 
 // The same for the write path the editor owns for what `release.json` stores.
 void ignorePrivateChanged(bool private) {}
 
-// The same for the save path, the one for the case where a run changed the file the
-// flag describes.
+// The same for the save path, the one for the case where a run changed the file
+// the flag describes.
 Future<void> ignorePrivateSaved(bool private) async {}
 
 // The same for the notice a run ends with: a test that does not look at what
@@ -152,8 +153,8 @@ void main() {
     // what the source row says does not need it, so the default is the no-op
     // above.
     void Function(void Function()) subscribeSourceChanged = ignoreSourceChanged,
-    // The same for the write paths: a test that does not look at what they record
-    // does not need them.
+    // The same for the write paths: a test that does not look at what they
+    // record does not need them.
     void Function(bool) onPrivateChanged = ignorePrivateChanged,
     Future<void> Function(bool) onPrivateSaved = ignorePrivateSaved,
     // The same for the notice a run ends with: a test that does not look at
@@ -182,8 +183,8 @@ void main() {
   );
 
   // A release with the flag the test asks for. The tests share one release
-  // object, and a write path that changes it would carry the change into the next
-  // test, so a test that looks at the flag builds its own.
+  // object, and a write path that changes it would carry the change into the
+  // next test, so a test that looks at the flag builds its own.
   Release releaseWith({
     required bool torrentPrivate,
     String directoryPath = '/tmp/release_prepper_test',
@@ -269,11 +270,11 @@ void main() {
   );
 
   // With no source picked there is nothing to hash, so the title row has no
-  // action, the section says what has to happen first instead, and the flag row is
-  // not drawn: with neither a source nor a file there is no run the flag could be
-  // asked for and no file it describes (rule 14). Which of the two wordings it says
-  // is the release type's rule (`release_fields.dart`): the single video type picks
-  // a file, a pack picks a folder.
+  // action, the section says what has to happen first instead, and the flag row
+  // is not drawn: with neither a source nor a file there is no run the flag
+  // could be asked for and no file it describes (rule 14). Which of the two
+  // wordings it says is the release type's rule (`release_fields.dart`): the
+  // single video type picks a file, a pack picks a folder.
   testWidgets('with no source and no file the section says what to pick first and draws no '
       'flag row', (tester) async {
     tester.view.physicalSize = const Size(1200, 1200);
@@ -327,9 +328,9 @@ void main() {
     expect(find.text(l10n.torrentPickFolderFirst), findsOneWidget);
   });
 
-  // The source row is not part of this section, and typing in it does not rebuild
-  // the editor, so the section is only updated through the rebuild it registered
-  // (`ai/torrents.md`).
+  // The source row is not part of this section, and typing in it does not
+  // rebuild the editor, so the section is only updated through the rebuild it
+  // registered (`ai/torrents.md`).
   testWidgets('the button appears when the editor says a source was picked', (
     tester,
   ) async {
@@ -789,7 +790,8 @@ void main() {
     expect(find.text(l10n.folderOpenFailed), findsOneWidget);
   });
 
-  // There is no path before anything has run or been found, so there is no link.
+  // There is no path before anything has run or been found, so there is no
+  // link.
   testWidgets('there is no link while nothing has run and no file is found', (
     tester,
   ) async {
@@ -905,8 +907,8 @@ void main() {
     expect(tester.widget<Checkbox>(flagCheckbox()).value, isTrue);
   });
 
-  // The file is the thing the flag describes, so when there is one the row shows
-  // what it states rather than what the record says.
+  // The file is the thing the flag describes, so when there is one the row
+  // shows what it states rather than what the record says.
   testWidgets('a file on disk is what the row shows, not the record', (
     tester,
   ) async {
@@ -936,11 +938,11 @@ void main() {
     directory.deleteSync(recursive: true);
   });
 
-  // A file that is already there is something the flag describes on its own, so the
-  // row is drawn for it even when no source has been picked (rule 14): the row is
-  // what the file states, and a change to it is a run on that file, so it is active
-  // and the placeholder saying what to pick first is not shown, because the section
-  // has something else to say.
+  // A file that is already there is something the flag describes on its own, so
+  // the row is drawn for it even when no source has been picked (rule 14): the
+  // row is what the file states, and a change to it is a run on that file, so
+  // it is active and the placeholder saying what to pick first is not shown,
+  // because the section has something else to say.
   testWidgets(
     'a file on disk is drawn the row even when no source has been picked',
     (tester) async {
@@ -1010,9 +1012,9 @@ void main() {
   });
 
   // With no file there is nothing to change, so the value is only what the next
-  // run would be asked for and the write is the editor's: no popup, and the change
-  // path rather than the save path, because there is no file for the record to agree
-  // with.
+  // run would be asked for and the write is the editor's: no popup, and the
+  // change path rather than the save path, because there is no file for the
+  // record to agree with.
   testWidgets('changing the flag with no file writes through the write path '
       'without asking', (tester) async {
     tester.view.physicalSize = const Size(1200, 1200);
@@ -1144,9 +1146,10 @@ void main() {
         [p.join(directory.path, 'my release.torrent'), 'my release', 'false'],
       ]);
 
-      // The file is already changed, so the record has to agree with it at once: the
-      // value goes through the save path, not the change path, because there is
-      // nothing left to save and nothing should mark the tab dirty.
+      // The file is already changed, so the record has to agree with it at
+      // once: the value goes through the save path, not the change path,
+      // because there is nothing left to save and nothing should mark the tab
+      // dirty.
       expect(saved, [false]);
       expect(chosen, isEmpty);
       expect(tester.widget<Checkbox>(flagCheckbox()).value, isFalse);

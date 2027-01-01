@@ -12,10 +12,10 @@ const _zipExtensions = {'zip'};
 /// A photoset that is a ZIP archive.
 ///
 /// This is the one place rule 12 in `ai/doc.md` is set aside, and the reason is
-/// not convenience: the parts a hand-written reader gets wrong are the ones real
-/// archives have — zip64 sizes when the plain end-of-central-directory record
-/// holds placeholders, data descriptors from a streaming writer, encrypted
-/// entries.
+/// not convenience: the parts a hand-written reader gets wrong are the ones
+/// real archives have — zip64 sizes when the plain end-of-central-directory
+/// record holds placeholders, data descriptors from a streaming writer,
+/// encrypted entries.
 ///
 /// The order is the order the archive lists its entries, which is what
 /// `ai/photoset_pack.md` §4 says for an archive; a directory has no order of
@@ -102,15 +102,15 @@ class ZipPhotosetReader implements PhotosetReader {
   /// own decode path would materialise the whole entry, which is what reading
   /// headers exists to avoid.
   ///
-  /// The lazy path does decrypt, so an encrypted entry is read as well — but only
-  /// with a password, which the app does not have. Entries stored with another
-  /// method are not decoded here, because a ZIP of photos is stored or deflated:
-  /// JPEG, PNG and WebP are already compressed.
+  /// The lazy path does decrypt, so an encrypted entry is read as well — but
+  /// only with a password, which the app does not have. Entries stored with
+  /// another method are not decoded here, because a ZIP of photos is stored or
+  /// deflated: JPEG, PNG and WebP are already compressed.
   ///
-  /// What cannot be read is answered with the reason for that entry, because one
-  /// entry does not fail the set (`ai/photoset_pack.md` §4). A truncated entry
-  /// gives what decoded, which is not a header, and an encrypted one throws
-  /// because there is no password. The reason is what the log records.
+  /// What cannot be read is answered with the reason for that entry, because
+  /// one entry does not fail the set (`ai/photoset_pack.md` §4). A truncated
+  /// entry gives what decoded, which is not a header, and an encrypted one
+  /// throws because there is no password. The reason is what the log records.
   Future<HeaderRead> _readHeader(ArchiveFile entry) async {
     try {
       final stored = entry.rawContent?.getStream(decompress: false);

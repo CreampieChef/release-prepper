@@ -78,13 +78,13 @@ void main() {
     expect(PhotosetPicker.maximumCountFor(100), 100);
     expect(PhotosetPicker.maximumCountFor(20), 20);
 
-    // At or below the minimum the top is the value the row opens at, so there is
-    // nothing to move and the popup draws no row for the count.
+    // At or below the minimum the top is the value the row opens at, so there
+    // is nothing to move and the popup draws no row for the count.
     expect(PhotosetPicker.maximumCountFor(5), 5);
     expect(PhotosetPicker.maximumCountFor(3), 3);
 
-    // Six is the smallest pack the row can show, because the value it opens at is
-    // below what exists there.
+    // Six is the smallest pack the row can show, because the value it opens at
+    // is below what exists there.
     expect(PhotosetPicker.maximumCountFor(6), 6);
     expect(
       PhotosetPicker.maximumCountFor(6) > PhotosetPicker.initialCount(6),
@@ -121,9 +121,9 @@ void main() {
 
   test('the smaller galleries are skipped when the count cannot reach them', () {
     // 60 sets of 20, 50 asked for: every share is 0.83, so the division already
-    // leaves the last 10 with nothing, and nothing puts a photo back into them —
-    // that is what the skipping of the smaller galleries is, with no step of its
-    // own (`ai/picking.md` §2).
+    // leaves the last 10 with nothing, and nothing puts a photo back into them
+    // — that is what the skipping of the smaller galleries is, with no step of
+    // its own (`ai/picking.md` §2).
     final result = PhotosetPicker.pick([
       for (var index = 0; index < 60; index++) set('set$index', 20),
     ], options(50));
@@ -261,9 +261,9 @@ void main() {
 
   test('an extreme is never replaced for the other one', () {
     // One measured set of 20, 2 asked for: the division gives one photo at its
-    // centre, which the first extreme replaces, and the second one must not take
-    // that photo back — without the rule that an extreme is kept, the nearest
-    // pick to the second extreme would be the first.
+    // centre, which the first extreme replaces, and the second one must not
+    // take that photo back — without the rule that an extreme is kept, the
+    // nearest pick to the second extreme would be the first.
     final result = PhotosetPicker.pick([
       measuredSet(
         'set01',
@@ -346,8 +346,8 @@ void main() {
     }
   });
 
-  // The rule reads dimensions only for the extremes, so without the checkbox the
-  // dimensions do not change what is picked.
+  // The rule reads dimensions only for the extremes, so without the checkbox
+  // the dimensions do not change what is picked.
   test('without the extremes the dimensions do not change what is picked', () {
     List<int> countsOf(List<ScannedPhoto> photos) => counts(
       PhotosetPicker.pick([

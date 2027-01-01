@@ -114,11 +114,11 @@ class ToolLocator {
     return _fromPath(tool.name) ?? const ToolNotFound();
   }
 
-  /// The names a tool can be found under. On Windows an executable is named with
-  /// its extension, so that is the name tried first: a file there without one is
-  /// not something `Process.start` can run, even when it is on PATH. The bare
-  /// name is still tried, because a tool installed without an extension is the
-  /// same file as on the other platforms.
+  /// The names a tool can be found under. On Windows an executable is named
+  /// with its extension, so that is the name tried first: a file there without
+  /// one is not something `Process.start` can run, even when it is on PATH. The
+  /// bare name is still tried, because a tool installed without an extension is
+  /// the same file as on the other platforms.
   List<String> _names(String name) => isWindows ? ['$name.exe', name] : [name];
 
   ToolLocation? _fromPath(String name) {

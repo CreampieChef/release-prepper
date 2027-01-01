@@ -42,8 +42,8 @@ void main() {
   });
 
   // A run that generates screenlists calls this for every video, so the second
-  // call must not rewrite the font. A file of the same length is left alone, and
-  // the marker below is what shows it was not rewritten.
+  // call must not rewrite the font. A file of the same length is left alone,
+  // and the marker below is what shows it was not rewritten.
   test('a font that already matches the asset is not rewritten', () async {
     await store().fontPath();
 
@@ -78,8 +78,8 @@ class _FakeBundle extends AssetBundle {
     final bytes = contents[key];
 
     if (bytes == null) {
-      // The shape the real bundle throws, so a missing asset is tested against it
-      // rather than against a plain Exception.
+      // The shape the real bundle throws, so a missing asset is tested against
+      // it rather than against a plain Exception.
       throw FlutterError('Unable to load asset: "$key".');
     }
 

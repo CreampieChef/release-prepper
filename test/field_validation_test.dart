@@ -51,9 +51,10 @@ void main() {
 
   // The names that may be empty: the three the template wraps as conditional
   // sections, the scene link, which is only there to help fill the other fields
-  // (`ai/description_template.md`), and the two the Upload draft section stores,
-  // which nothing requires — an empty parent forum is only a field the section
-  // cannot run with (`ai/uploading_draft.md` §4). An empty one is not a problem.
+  // (`ai/description_template.md`), and the two the Upload draft section
+  // stores, which nothing requires — an empty parent forum is only a field the
+  // section cannot run with (`ai/uploading_draft.md` §4). An empty one is not a
+  // problem.
   test('the optional fields can be empty', () {
     final entries = complete();
 

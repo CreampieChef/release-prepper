@@ -526,8 +526,8 @@ void main() {
     );
   });
 
-  // What a run said is what the section shows. The words for a field problem are
-  // the same ones the row uses, so the two cannot disagree.
+  // What a run said is what the section shows. The words for a field problem
+  // are the same ones the row uses, so the two cannot disagree.
   testWidgets('a run the site refused says what it said', (tester) async {
     write(MessageStore.messageFile, 'the message');
     await cookie();
@@ -548,10 +548,10 @@ void main() {
     );
   });
 
-  // The link is shown whenever the release has one, even when the box was reset:
-  // a stored link is not something a reset takes away. The row is not drawn
-  // there, because there is nothing to send, but the link is the result a run
-  // already made, so it stays.
+  // The link is shown whenever the release has one, even when the box was
+  // reset: a stored link is not something a reset takes away. The row is not
+  // drawn there, because there is nothing to send, but the link is the result a
+  // run already made, so it stays.
   testWidgets('the stored link opens the browser', (tester) async {
     final opener = _FakeUrlOpener(const UrlOpened());
 
@@ -597,9 +597,9 @@ void main() {
     expect(find.text('Draft link on tracker'), findsNothing);
   });
 
-  // The copy button is the same call the Message section's copy buttons make, so
-  // the test reads what the app writes to the clipboard channel. A left click on
-  // the link still opens the browser; the button is what copies it.
+  // The copy button is the same call the Message section's copy buttons make,
+  // so the test reads what the app writes to the clipboard channel. A left
+  // click on the link still opens the browser; the button is what copies it.
   testWidgets('the copy button copies the link', (tester) async {
     final copied = recordClipboard(tester);
 

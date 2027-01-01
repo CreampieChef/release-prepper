@@ -13,16 +13,16 @@ import 'package:path/path.dart' as p;
 /// the tool is given the path of the file written here.
 ///
 /// The font is written once. A file whose length already matches the asset is
-/// left alone, so a run that writes screenlists does not rewrite 170 KB on every
-/// call.
+/// left alone, so a run that writes screenlists does not rewrite 170 KB on
+/// every call.
 ///
 /// Only the weight the tool draws with is written here. The app's own text gets
 /// the same font from the asset bundle through `pubspec.yaml`, so the other
 /// weight in `assets/fonts/` is never read from this directory.
 ///
-/// The asset bundle and the app data directory are constructor parameters rather
-/// than `rootBundle` and `path_provider` inside the service (rule 10), so a test
-/// can substitute both.
+/// The asset bundle and the app data directory are constructor parameters
+/// rather than `rootBundle` and `path_provider` inside the service (rule 10),
+/// so a test can substitute both.
 class FontStore {
   FontStore({required this.bundle, required this.appDirectory});
 

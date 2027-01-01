@@ -49,11 +49,11 @@ const photosetListTitle = 'Список сетов';
 /// the same reason as the block titles above.
 const postPhotoCountWord = 'фото';
 
-/// The two lines the post shows for one video's streams (`ai/video_pack.md` §7).
-/// The words are the same as the app's labels for those fields, but written here
-/// as the post's language rather than as l10n keys, for the same reason as the
-/// block titles above: the post is in the language the site publishes in, not the
-/// language the app's UI is in.
+/// The two lines the post shows for one video's streams (`ai/video_pack.md`
+/// §7). The words are the same as the app's labels for those fields, but
+/// written here as the post's language rather than as l10n keys, for the same
+/// reason as the block titles above: the post is in the language the site
+/// publishes in, not the language the app's UI is in.
 const postVideoStreamLabel = 'Видео';
 const postAudioStreamLabel = 'Аудио';
 
@@ -70,11 +70,11 @@ const postAudioStreamLabel = 'Аудио';
 /// save, so the message does not take part in the dirty flag — `release.json`
 /// stores no message.
 ///
-/// The controller also knows what the box was built from. The text is the render
-/// of the values the template reads, so when those values change what the box
-/// shows no longer matches what a render would produce, and the section clears it
-/// (`ai/description_template.md` §Section). The values the last render read are
-/// the snapshot it compares against.
+/// The controller also knows what the box was built from. The text is the
+/// render of the values the template reads, so when those values change what
+/// the box shows no longer matches what a render would produce, and the section
+/// clears it (`ai/description_template.md` §Section). The values the last
+/// render read are the snapshot it compares against.
 class MessageController {
   MessageController({
     required this.release,
@@ -131,8 +131,8 @@ class MessageController {
 
     final success = loaded as TemplateSuccess;
 
-    // The values the render reads include the signature, so the text it is built
-    // from has to be the same text this load read.
+    // The values the render reads include the signature, so the text it is
+    // built from has to be the same text this load read.
     _loaded = success;
 
     final read = values(await images.load(release.directoryPath));
@@ -219,36 +219,38 @@ class MessageController {
 
   /// The values the last render read. A generation sets it, and so does opening
   /// the section: the text read from the files is taken as what the values were
-  /// at that moment, because nothing says what generated them. A reset takes the
-  /// current values as the new snapshot, so the next change is a change to the
-  /// content that comes after the reset, not to the one already cleared.
+  /// at that moment, because nothing says what generated them. A reset takes
+  /// the current values as the new snapshot, so the next change is a change to
+  /// the content that comes after the reset, not to the one already cleared.
   Map<String, String> _snapshot = {};
 
-  /// The templates the last load read, kept because `values()` is asked while the
-  /// widget builds and cannot read the bundle again. The signature is one of the
-  /// values a template reads, so the snapshot the reset compares against has to be
-  /// built from the same text the render was built from. Before the first
-  /// generation nothing has been read, and the snapshot taken then is built from
-  /// nothing as well, so the comparison cannot see a change it did not record —
-  /// the checkbox is what clears the box, through the editor's write path.
+  /// The templates the last load read, kept because `values()` is asked while
+  /// the widget builds and cannot read the bundle again. The signature is one
+  /// of the values a template reads, so the snapshot the reset compares against
+  /// has to be built from the same text the render was built from. Before the
+  /// first generation nothing has been read, and the snapshot taken then is
+  /// built from nothing as well, so the comparison cannot see a change it did
+  /// not record — the checkbox is what clears the box, through the editor's
+  /// write path.
   TemplateSuccess? _loaded;
 
-  /// Whether the values the render reads are not the ones the box was built from.
-  /// This is the image half of the reset rule: an upload run that added a URL the
-  /// message reads changes them, and a run that wrote nothing does not. Neither
-  /// does a generation run that wrote files without URLs, because the block shows
-  /// only what is uploaded (`ai/description_template.md` §Section).
+  /// Whether the values the render reads are not the ones the box was built
+  /// from. This is the image half of the reset rule: an upload run that added a
+  /// URL the message reads changes them, and a run that wrote nothing does not.
+  /// Neither does a generation run that wrote files without URLs, because the
+  /// block shows only what is uploaded (`ai/description_template.md` §Section).
   bool valuesChanged() =>
       !_same(values(images.loadSync(release.directoryPath)), _snapshot);
 
-  /// Takes the values as they are now as the snapshot, for the case where the box
-  /// shows text read from the files rather than a render made in this session.
+  /// Takes the values as they are now as the snapshot, for the case where the
+  /// box shows text read from the files rather than a render made in this
+  /// session.
   void remember() => _snapshot = values(images.loadSync(release.directoryPath));
 
-  /// Removes the two files, so they match the empty box the section shows after a
-  /// reset. The title file is removed only for a type that has a title, the same
-  /// rule as the write. The snapshot is taken again, because from here the box
-  /// holds nothing that a change could make stale.
+  /// Removes the two files, so they match the empty box the section shows after
+  /// a reset. The title file is removed only for a type that has a title, the
+  /// same rule as the write. The snapshot is taken again, because from here the
+  /// box holds nothing that a change could make stale.
   Future<MessageResult> clear() async {
     try {
       await store.delete(release.directoryPath, MessageStore.messageFile);
@@ -366,8 +368,9 @@ class MessageController {
   /// app signature file rendered with the values above, or nothing when the
   /// release does not include it. A block variable has no failure path — the
   /// renderer reports an unbalanced section only to the caller that reads a
-  /// template, and here the caller is the value map — so a signature that cannot
-  /// be rendered produces nothing; validating the asset files is in `lib/TODO.MD`.
+  /// template, and here the caller is the value map — so a signature that
+  /// cannot be rendered produces nothing; validating the asset files is in
+  /// `lib/TODO.MD`.
   String _appSignature(Map<String, String> values) {
     final loaded = _loaded;
 
@@ -447,12 +450,13 @@ class MessageController {
   /// site renders them as one block; the spoiler tags stay on their own lines.
   /// The shape is written here, so the style file cannot change it.
   ///
-  /// The block of post images (`ai/description_template.md`): the outer spoiler,
-  /// then the backup poster. Only the video pack has a choice of shape, because
-  /// the two shapes name a video — a file name, a duration, a resolution and a
-  /// size — and the other types have nothing to name, so the flat block is the
-  /// only shape they can have. The switch is exhaustive over the release types, so
-  /// a type added to `ReleaseType` has to say which shape it uses.
+  /// The block of post images (`ai/description_template.md`): the outer
+  /// spoiler, then the backup poster. Only the video pack has a choice of
+  /// shape, because the two shapes name a video — a file name, a duration, a
+  /// resolution and a size — and the other types have nothing to name, so the
+  /// flat block is the only shape they can have. The switch is exhaustive over
+  /// the release types, so a type added to `ReleaseType` has to say which shape
+  /// it uses.
   String _screenshotSection(ImagesManifest manifest) =>
       switch (release.releaseType) {
         ReleaseType.videoPack => switch (release.screenshotLayout) {
@@ -526,8 +530,8 @@ class MessageController {
       if (record.item == itemPath) record,
   ];
 
-  /// The lines one hoster has for a set of records. A record it was not uploaded
-  /// to draws nothing, so a group with nothing in it is not built.
+  /// The lines one hoster has for a set of records. A record it was not
+  /// uploaded to draws nothing, so a group with nothing in it is not built.
   List<String> _hosterLines(List<ImageRecord> records, String hosterName) {
     final lines = <String>[];
 
@@ -542,8 +546,8 @@ class MessageController {
     return lines;
   }
 
-  /// The flat shape, for the types that cannot group: one spoiler per hoster with
-  /// every image that hoster has.
+  /// The flat shape, for the types that cannot group: one spoiler per hoster
+  /// with every image that hoster has.
   String _blockFlat(ImagesManifest manifest) {
     final groups = <String>[];
 
@@ -591,8 +595,8 @@ class MessageController {
     return _block(groups, manifest);
   }
 
-  /// Layout 2: one spoiler per item — the title line, the two stream lines, then
-  /// one spoiler per hoster inside it.
+  /// Layout 2: one spoiler per item — the title line, the two stream lines,
+  /// then one spoiler per hoster inside it.
   String _blockByItem(ImagesManifest manifest) {
     final groups = <String>[];
 
@@ -647,9 +651,9 @@ class MessageController {
   ].where((part) => part.isNotEmpty).join(' | ');
 
   /// The two lines the post shows for one video's streams, and only the ones it
-  /// has a value for. The label is bold: the tags are part of the block's shape,
-  /// which is written here like the spoiler tags are, so the style file cannot
-  /// change them.
+  /// has a value for. The label is bold: the tags are part of the block's
+  /// shape, which is written here like the spoiler tags are, so the style file
+  /// cannot change them.
   List<String> _streamLines(ReleaseItem item) => [
     if (item.fields.value('videoStream').isNotEmpty)
       '[b]$postVideoStreamLabel[/b]: ${item.fields.value('videoStream')}',
@@ -657,9 +661,9 @@ class MessageController {
       '[b]$postAudioStreamLabel[/b]: ${item.fields.value('audioStream')}',
   ];
 
-  /// The outer block: the groups, then the backup poster. The shapes differ only
-  /// in how the groups are built, so the backup half and the empty case are
-  /// written once.
+  /// The outer block: the groups, then the backup poster. The shapes differ
+  /// only in how the groups are built, so the backup half and the empty case
+  /// are written once.
   String _block(List<String> groups, ImagesManifest manifest) {
     final backup = <String>[];
 

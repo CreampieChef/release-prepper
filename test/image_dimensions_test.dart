@@ -62,10 +62,10 @@ void main() {
 
   // The walk reads forward, so the bytes between the prefix and the frame are
   // read once: a photo with a metadata segment longer than the step the walk
-  // reads at is still measured, and nothing after its frame is read. There is no
-  // bound, so a header larger than any fixed size is read as well — that is the
-  // case a real pack had, and the only photo the walk cannot measure is one with
-  // no frame marker at all.
+  // reads at is still measured, and nothing after its frame is read. There is
+  // no bound, so a header larger than any fixed size is read as well — that is
+  // the case a real pack had, and the only photo the walk cannot measure is one
+  // with no frame marker at all.
   test('the walk reads only as far as its markers reach', () async {
     // A source that records what the walk asks for, and answers from where the
     // last answer ended, as `HeaderBytes` says it is answered.
@@ -117,14 +117,14 @@ void main() {
     expect(read.error, isNull);
 
     // The prefix that says which format the photo is, then the steps the walk
-    // reaches the frame inside. Reading the whole photo for a header is what the
-    // walk exists to avoid.
+    // reaches the frame inside. Reading the whole photo for a header is what
+    // the walk exists to avoid.
     expect(asked.first, 40);
     expect(total(asked), lessThan(1 << 20));
 
-    // Running out of bytes is the only case the walk can end on, and it can only
-    // be answered at the end: the bytes it has cannot tell a segment it has not
-    // read from one that is not a frame.
+    // Running out of bytes is the only case the walk can end on, and it can
+    // only be answered at the end: the bytes it has cannot tell a segment it
+    // has not read from one that is not a frame.
     final short = [
       0xFF,
       0xD8,
@@ -144,9 +144,9 @@ void main() {
     expect(total(asked), lessThan(1 << 20));
 
     // The case a bound would have made unread: a metadata block that cannot be
-    // one segment because a segment length is 16-bit, so it is split into chunks
-    // and the frame marker is past any fixed size. This is what a real pack had.
-    // The walk reads through it and stops at the frame.
+    // one segment because a segment length is 16-bit, so it is split into
+    // chunks and the frame marker is past any fixed size. This is what a real
+    // pack had. The walk reads through it and stops at the frame.
     //
     // The length counts itself, so a chunk is the marker bytes plus the length:
     // the largest a single segment can be is 65535, and the fixture writes that
@@ -184,9 +184,9 @@ void main() {
     expect(beyond.dimensions?.value, '3840x2160');
     expect(beyond.error, isNull);
 
-    // The frame's own bytes have to be there for it to be read, so the walk asks
-    // for the header plus the step that covers the marker — and not for the image
-    // data after it.
+    // The frame's own bytes have to be there for it to be read, so the walk
+    // asks for the header plus the step that covers the marker — and not for
+    // the image data after it.
     expect(total(asked), greaterThanOrEqualTo(header + 9));
     expect(total(asked), lessThan(header + 9 + 1024));
   });
@@ -363,16 +363,16 @@ void main() {
     expect(empty.dimensions, isNull);
     expect(empty.error, headerIsEmpty);
 
-    // A JPEG with no frame marker anywhere in it. With no bound this is the only
-    // case the walk can end on, and it is a broken photo rather than a partial
-    // read: the photo is read to its end and has no frame. A photo whose header
-    // is larger than any fixed size is read and measured, which is the test
-    // above.
+    // A JPEG with no frame marker anywhere in it. With no bound this is the
+    // only case the walk can end on, and it is a broken photo rather than a
+    // partial read: the photo is read to its end and has no frame. A photo
+    // whose header is larger than any fixed size is read and measured, which is
+    // the test above.
     final broken = await header([
       0xFF,
       0xD8,
-      // Start of scan with no frame before it. What follows is image data, which
-      // is not a marker, so the walk reads on to the end of the photo.
+      // Start of scan with no frame before it. What follows is image data,
+      // which is not a marker, so the walk reads on to the end of the photo.
       0xFF,
       0xDA,
       0x00,
@@ -483,9 +483,9 @@ void main() {
     );
     expect(readSync(long, 'photo3.jpg')?.value, '3840x2160');
 
-    // A header past the size the reader used to stop at, which is what the change
-    // is for: the walk on a handle reaches the same answer, because neither path
-    // has a bound.
+    // A header past the size the reader used to stop at, which is what the
+    // change is for: the walk on a handle reaches the same answer, because
+    // neither path has a bound.
     final split = [
       0xFF,
       0xD8,

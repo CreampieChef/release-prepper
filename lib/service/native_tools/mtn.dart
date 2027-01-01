@@ -33,15 +33,15 @@ class Mtn {
   /// A screenlist: a grid of frames written as a JPEG named
   /// `_rp_screenlist.jpg` in [outputDirectory] (`ai/doc.md` §5). The flags and
   /// what each one is are listed there: 1200 px wide, 4 columns, [rows] rows, a
-  /// 1 px gap, background 252525, info text upper left and time lower right, and
-  /// the font the app ships (`FontStore`, `ai/bundled_native_tools.md`). `-q`
-  /// prints only errors and `-P` stops it pausing at the end.
+  /// 1 px gap, background 252525, info text upper left and time lower right,
+  /// and the font the app ships (`FontStore`, `ai/bundled_native_tools.md`).
+  /// `-q` prints only errors and `-P` stops it pausing at the end.
   ///
-  /// [fontPath] is the path of the file `FontStore` writes. libgd resolves a font
-  /// name only through fontconfig's own configuration, which names the system
-  /// font directories and not anything the app controls, so the font reaches the
-  /// tool as a path. A font it cannot open is not a failure — the file is still
-  /// written, without the info text.
+  /// [fontPath] is the path of the file `FontStore` writes. libgd resolves a
+  /// font name only through fontconfig's own configuration, which names the
+  /// system font directories and not anything the app controls, so the font
+  /// reaches the tool as a path. A font it cannot open is not a failure — the
+  /// file is still written, without the info text.
   ///
   /// [nonSeek] adds `-Z`, which decodes instead of seeking for each shot. The
   /// generator uses it only as a retry when the seek-mode call did not write a

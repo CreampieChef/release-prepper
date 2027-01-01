@@ -219,9 +219,10 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
     }
   }
 
-  /// A field, or the block shape, was written through the single write path. Only
-  /// the Message section shows something that depends on the values, and it is not
-  /// the widget that builds the rows, so the notice goes to it alone (rule 3).
+  /// A field, or the block shape, was written through the single write path.
+  /// Only the Message section shows something that depends on the values, and
+  /// it is not the widget that builds the rows, so the notice goes to it alone
+  /// (rule 3).
   void _fieldsChanged() {
     for (final rebuild in _fieldRebuilds) {
       rebuild();
@@ -229,8 +230,8 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
   }
 
   /// The Message section wrote or cleared the two text files. Only the Upload
-  /// draft section shows something that depends on them, and it is not the widget
-  /// that writes them, so the notice goes to it alone (rule 3).
+  /// draft section shows something that depends on them, and it is not the
+  /// widget that writes them, so the notice goes to it alone (rule 3).
   void _messageChanged() {
     for (final rebuild in _messageRebuilds) {
       rebuild();
@@ -451,9 +452,9 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
 
     _sourceController = TextEditingController(text: _controller.release.source);
 
-    // The state the two photoset widgets share. Only the photoset types have one:
-    // the other types show their pictures with the Screenshots, Video pack and
-    // Image folder sections, and each of those builds its own controller.
+    // The state the two photoset widgets share. Only the photoset types have
+    // one: the other types show their pictures with the Screenshots, Video pack
+    // and Image folder sections, and each of those builds its own controller.
     final hasPhotosets = switch (widget.release.releaseType) {
       ReleaseType.photosetPack || ReleaseType.singlePhotoset => true,
       ReleaseType.singleVideo ||
@@ -490,8 +491,8 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
     // A byte-count field is the kind of field whose text is not the value the
     // model holds: it shows the bytes in a human-friendly form as well.
     // Localizations cannot be read in initState, so that text is put in here —
-    // on the first build and whenever the app's language changes. A type with no
-    // such field has nothing to derive, so it is not reached here.
+    // on the first build and whenever the app's language changes. A type with
+    // no such field has nothing to derive, so it is not reached here.
     final l10n = AppLocalizations.of(context)!;
 
     for (final field in _fieldList.formRows) {
@@ -693,9 +694,9 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
 
     // The notice goes out for every field the message is built from, including
     // one whose row is another widget's, because the Message section reads the
-    // values and not the rows. A field no template reads — the two draft names —
-    // is not something a render would change, so the notice does not go out for
-    // it (`ai/uploading_draft.md` §4).
+    // values and not the rows. A field no template reads — the two draft names
+    // — is not something a render would change, so the notice does not go out
+    // for it (`ai/uploading_draft.md` §4).
     if (field.readByTemplate) {
       _fieldsChanged();
     }
@@ -717,10 +718,11 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
     return true;
   }
 
-  /// The single write path for the block shape, the same rule as for a field: the
-  /// model first, then the row showing it. The row is the Message section's, so
-  /// the notice is what updates it, and the same notice is what clears the box,
-  /// because the shape is what the block inside the message is built with.
+  /// The single write path for the block shape, the same rule as for a field:
+  /// the model first, then the row showing it. The row is the Message
+  /// section's, so the notice is what updates it, and the same notice is what
+  /// clears the box, because the shape is what the block inside the message is
+  /// built with.
   bool _writeScreenshotLayout(ScreenshotLayout layout) {
     if (!_controller.setScreenshotLayout(layout)) {
       return false;
@@ -746,14 +748,14 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
     return true;
   }
 
-  /// The single write path for the torrent's Private flag, the same rule as for a
-  /// field and for the two above: the model first, then the row showing it. The
-  /// row is the Torrent section's, so the write is this widget's. Nothing is
-  /// noticed here: the flag is not something a render reads, so the section that
-  /// wrote it is the only row it changes.
+  /// The single write path for the torrent's Private flag, the same rule as for
+  /// a field and for the two above: the model first, then the row showing it.
+  /// The row is the Torrent section's, so the write is this widget's. Nothing
+  /// is noticed here: the flag is not something a render reads, so the section
+  /// that wrote it is the only row it changes.
   ///
-  /// This is the path for the case where there is no file, so the write is a change
-  /// and the tab becomes dirty.
+  /// This is the path for the case where there is no file, so the write is a
+  /// change and the tab becomes dirty.
   bool _writeTorrentPrivate(bool private) =>
       _controller.setTorrentPrivate(private);
 
@@ -764,10 +766,10 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
       await _controller.saveTorrentPrivate(private);
 
   /// The text a field shows. For every field but a byte count that is the value
-  /// itself; a size field shows the byte count in a human-friendly form as well,
-  /// so its text is derived from the value rather than being the value. Which
-  /// fields are sizes is the field list's, not a list of names this widget
-  /// knows.
+  /// itself; a size field shows the byte count in a human-friendly form as
+  /// well, so its text is derived from the value rather than being the value.
+  /// Which fields are sizes is the field list's, not a list of names this
+  /// widget knows.
   String _displayValue(FieldSpec field, String value, AppLocalizations l10n) =>
       field.isByteCount ? formatFileSize(value, l10n) : value;
 

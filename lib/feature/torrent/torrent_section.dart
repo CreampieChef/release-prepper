@@ -15,12 +15,12 @@ import 'torrent_controller.dart';
 /// with the Create button below it, the progress bar with what the tool reports
 /// while it works, and what the run ended with.
 ///
-/// With no source picked there is nothing to hash, so the title row has no action
-/// and the section says what has to happen first instead, like the Screenshots
-/// section does when it has no item. Which of the two wordings is right is the
-/// release type's rule (`release_fields.dart`), not a string this section can
-/// know on its own. What a file that is already there says is still shown,
-/// because picking a source would not change it.
+/// With no source picked there is nothing to hash, so the title row has no
+/// action and the section says what has to happen first instead, like the
+/// Screenshots section does when it has no item. Which of the two wordings is
+/// right is the release type's rule (`release_fields.dart`), not a string this
+/// section can know on its own. What a file that is already there says is still
+/// shown, because picking a source would not change it.
 ///
 /// The flag row is the first thing under the title, because the flag is what
 /// the section's run is asked for, and it is drawn only when there is
@@ -38,38 +38,39 @@ import 'torrent_controller.dart';
 ///
 /// Changing it while a file is there is a run, not a value, so the section asks
 /// first: the row shows what the user picked while the popup is open, and goes
-/// back to what the file states when the change is not made. A dismissed popup is
-/// not an agreement, the same rule as the close popup. The row is inactive while a
-/// run is going, and when the file cannot be read, because a row cannot show a
-/// flag it has not read.
+/// back to what the file states when the change is not made. A dismissed popup
+/// is not an agreement, the same rule as the close popup. The row is inactive
+/// while a run is going, and when the file cannot be read, because a row cannot
+/// show a flag it has not read.
 ///
-/// The flag is part of `release.json`, so the write is the editor's: this section
-/// builds the row and reports the change to it, as the Message section does with
-/// the two flags it owns. The flag is not something a render reads, so nothing is
-/// noticed back.
+/// The flag is part of `release.json`, so the write is the editor's: this
+/// section builds the row and reports the change to it, as the Message section
+/// does with the two flags it owns. The flag is not something a render reads,
+/// so nothing is noticed back.
 ///
-/// Which of the editor's two write paths is the right one is which case the section
-/// is in. With no file the value is only what a run would be asked for, so it is a
-/// change and the tab becomes dirty. With a file the run has already changed the
-/// thing the flag describes, so the record has to agree with it at once: the value
-/// is written there and then, and the tab does not become dirty, because there is
-/// nothing left to save.
+/// Which of the editor's two write paths is the right one is which case the
+/// section is in. With no file the value is only what a run would be asked for,
+/// so it is a change and the tab becomes dirty. With a file the run has already
+/// changed the thing the flag describes, so the record has to agree with it at
+/// once: the value is written there and then, and the tab does not become
+/// dirty, because there is nothing left to save.
 ///
 /// The source is the model, not state this section holds, and typing in the
-/// source row does not rebuild the editor, so this section registers its rebuild
-/// with the editor — the widget that owns that row — and the editor calls it when
-/// the row is written to. A plain callback, not a listener (rule 3).
+/// source row does not rebuild the editor, so this section registers its
+/// rebuild with the editor — the widget that owns that row — and the editor
+/// calls it when the row is written to. A plain callback, not a listener (rule
+/// 3).
 ///
 /// The run is one job, so there is one bar rather than a row per thing, and the
 /// bar is drawn only once a run has started: before a run there is nothing to
 /// show. The percentage, the rate and the remaining time are what the tool
 /// reports as it works, so they change during the run; a run that finishes at
-/// once reports only the final 100, and the bar shows that. The tool does not say
-/// which file it is on, so there is no file to show.
+/// once reports only the final 100, and the bar shows that. The tool does not
+/// say which file it is on, so there is no file to show.
 ///
-/// A release opened again can already have the file. The app records nothing for
-/// it, so the section asks the controller whether it is on disk and says what it
-/// finds before any run.
+/// A release opened again can already have the file. The app records nothing
+/// for it, so the section asks the controller whether it is on disk and says
+/// what it finds before any run.
 ///
 /// The outcome is said here rather than in a snackbar, because this section is
 /// already the thing that shows the run, and a message that disappears is worse
@@ -77,8 +78,8 @@ import 'torrent_controller.dart';
 ///
 /// The widget owns the progress, the outcomes and the flag being asked about as
 /// widget state; the controller owns the side effects. It resolves its
-/// dependencies from the provider scope and builds its own per-widget controller,
-/// as the other sections do.
+/// dependencies from the provider scope and builds its own per-widget
+/// controller, as the other sections do.
 class TorrentSection extends StatefulWidget {
   const TorrentSection({
     required this.release,
@@ -100,15 +101,16 @@ class TorrentSection extends StatefulWidget {
   /// path for what `release.json` stores. A plain callback, not a listener
   /// (rule 3), the same shape as the one above.
   ///
-  /// This is the path for the case where there is no file: the value is only what
-  /// the next run would be asked for, so the write is a change and the tab becomes
-  /// dirty.
+  /// This is the path for the case where there is no file: the value is only
+  /// what the next run would be asked for, so the write is a change and the tab
+  /// becomes dirty.
   final void Function(bool private) onPrivateChanged;
 
   /// The same flag for the case where a run changed the file it describes: the
-  /// record has to agree with the file at once, so the write is a save rather than
-  /// a change and the tab does not become dirty. The section is the one that knows
-  /// which of the two cases it is in, so the two write paths are two callbacks.
+  /// record has to agree with the file at once, so the write is a save rather
+  /// than a change and the tab does not become dirty. The section is the one
+  /// that knows which of the two cases it is in, so the two write paths are two
+  /// callbacks.
   final Future<void> Function(bool private) onPrivateSaved;
 
   /// Tells the editor that a run wrote the file, as an upload run ends by
@@ -130,8 +132,8 @@ class _TorrentSectionState extends State<TorrentSection> {
 
   /// What the last run answered with — a create or a flag change. Widget state,
   /// for the bar and the message: the app records nothing for the torrent file,
-  /// so the section is the only place a run's outcome exists, and it is not read
-  /// back from the release.
+  /// so the section is the only place a run's outcome exists, and it is not
+  /// read back from the release.
   MkbrrProgress? _progress;
 
   MkbrrResult? _result;
@@ -201,10 +203,10 @@ class _TorrentSectionState extends State<TorrentSection> {
     });
   }
 
-  /// Change the flag. With no file there is nothing to run, so the value is only
-  /// what the next run would be asked for and the write is the editor's, the same
-  /// rule as for a field. With a file the change is a run, so the section asks
-  /// first and runs only on the answer.
+  /// Change the flag. With no file there is nothing to run, so the value is
+  /// only what the next run would be asked for and the write is the editor's,
+  /// the same rule as for a field. With a file the change is a run, so the
+  /// section asks first and runs only on the answer.
   Future<void> _changePrivate(AppLocalizations l10n, bool value) async {
     final path = _controller.existingTorrent();
 
@@ -232,10 +234,10 @@ class _TorrentSectionState extends State<TorrentSection> {
     if (!mounted) return;
 
     if (result is MkbrrModified) {
-      // The record has to agree with the file the run changed, so this is the save
-      // path rather than the change path: the value is written there and then, and
-      // the tab is not marked dirty, because the file is already changed and there
-      // is nothing left to save.
+      // The record has to agree with the file the run changed, so this is the
+      // save path rather than the change path: the value is written there and
+      // then, and the tab is not marked dirty, because the file is already
+      // changed and there is nothing left to save.
       await widget.onPrivateSaved(value);
 
       if (!mounted) return;
@@ -289,13 +291,13 @@ class _TorrentSectionState extends State<TorrentSection> {
 
   /// What the section says about the file: what a run wrote, what a flag change
   /// answered with, or what was already there when the release was opened. The
-  /// tool name is in the strings, as the other tool messages are, and the reason a
-  /// flag change gives is what the tool printed, because a modify that cannot
-  /// process the file still exits 0.
+  /// tool name is in the strings, as the other tool messages are, and the
+  /// reason a flag change gives is what the tool printed, because a modify that
+  /// cannot process the file still exits 0.
   ///
-  /// A flag change that worked has nothing to say for itself: the row showing the
-  /// new flag is the answer, and the line naming the file is the same as before
-  /// it.
+  /// A flag change that worked has nothing to say for itself: the row showing
+  /// the new flag is the answer, and the line naming the file is the same as
+  /// before it.
   String? _message(AppLocalizations l10n, String? path) {
     final outcome = switch (_result) {
       MkbrrCreated(path: final created) => l10n.torrentCreated(created),
@@ -318,9 +320,9 @@ class _TorrentSectionState extends State<TorrentSection> {
     // The file the section is about: what a run wrote, what a flag change
     // answered with, or what was already there when the release was opened.
     // Nothing is recorded for it, so the section asks the controller while it
-    // builds, the same way the poster box asks for its file. It is also what the
-    // link points at, so the link is shown only when there is a path to be next
-    // to.
+    // builds, the same way the poster box asks for its file. It is also what
+    // the link points at, so the link is shown only when there is a path to be
+    // next to.
     final path = switch (_result) {
       MkbrrCreated(path: final created) => created,
       MkbrrModified(path: final modified) => modified,
@@ -329,8 +331,9 @@ class _TorrentSectionState extends State<TorrentSection> {
     };
 
     // The flag the row shows. The file on disk is what the flag describes, so a
-    // row shows what it states when there is one; the value in `release.json` is
-    // what a run would write, so it is what the row shows when there is no file.
+    // row shows what it states when there is one; the value in `release.json`
+    // is what a run would write, so it is what the row shows when there is no
+    // file.
     final diskPath = _controller.existingTorrent();
     final flag = diskPath == null ? null : _controller.privateFlag(diskPath);
 
@@ -341,9 +344,9 @@ class _TorrentSectionState extends State<TorrentSection> {
     final message = _message(l10n, path);
 
     // Whether a run can start at all: there is nothing to hash until the user
-    // picks the source. Which of the two wordings is right is the release type's
-    // rule (`release_fields.dart`), not something this section can know on its
-    // own.
+    // picks the source. Which of the two wordings is right is the release
+    // type's rule (`release_fields.dart`), not something this section can know
+    // on its own.
     final hasSource = widget.release.source.trim().isNotEmpty;
 
     // The row is drawn only when there is something the flag applies to
@@ -366,8 +369,9 @@ class _TorrentSectionState extends State<TorrentSection> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // The button is below the private checkbox. It is not there when
-          // there is nothing it can run on. It is disabled while a run is going:
-          // the tool cannot be run twice on the same output at the same time.
+          // there is nothing it can run on. It is disabled while a run is
+          // going: the tool cannot be run twice on the same output at the same
+          // time.
           SectionTitle(title: l10n.torrentSectionTitle),
           const SizedBox(height: 12),
           // The flag is what a run is asked for, so the row is the first
@@ -443,8 +447,9 @@ class _TorrentSectionState extends State<TorrentSection> {
             Text(l10n.folderOpenFailed, style: theme.textTheme.bodySmall),
           ],
           if (path != null) ...[
-            // The link is the directory the file is in, and its text is the path
-            // itself: a path is data, not a string, so it needs no key of its own.
+            // The link is the directory the file is in, and its text is the
+            // path itself: a path is data, not a string, so it needs no key of
+            // its own.
             const SizedBox(height: 4),
             TextButton(
               onPressed: _open,

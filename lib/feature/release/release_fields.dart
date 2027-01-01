@@ -91,25 +91,25 @@ class FieldSpec {
   final bool isRequired;
 
   /// Whether the value is a byte count, so a row shows it in the human form as
-  /// well (`file_size.dart`). Like `filledByApp`, this is a property of the field
-  /// rather than of the widget, so the display rule reads it here rather than
-  /// switching on the names a widget knows. A place that shows a size in a
-  /// fixed-width cell — the Video pack table's size column — uses the human form
-  /// directly, because it cannot hold the byte count as well.
+  /// well (`file_size.dart`). Like `filledByApp`, this is a property of the
+  /// field rather than of the widget, so the display rule reads it here rather
+  /// than switching on the names a widget knows. A place that shows a size in a
+  /// fixed-width cell — the Video pack table's size column — uses the human
+  /// form directly, because it cannot hold the byte count as well.
   final bool isByteCount;
 
   /// Whether a message is built from this value. The Message section clears its
-  /// box when the values a render reads change, so a value no template reads has
-  /// to be marked as not one: writing the parent forum would otherwise clear the
-  /// message it is meant to be sent (`ai/uploading_draft.md` §4).
+  /// box when the values a render reads change, so a value no template reads
+  /// has to be marked as not one: writing the parent forum would otherwise
+  /// clear the message it is meant to be sent (`ai/uploading_draft.md` §4).
   final bool readByTemplate;
 
-  /// Whether a clone takes this value from its source. A value the user typed is
-  /// copied; a value a run wrote is not, because it belongs to that run: the
-  /// draft link names the topic the source's draft was saved as, so a clone that
-  /// kept it would point at a draft it did not make. The parent forum is what the
-  /// user wrote, so a clone keeps it and the next run there is made in the same
-  /// forum.
+  /// Whether a clone takes this value from its source. A value the user typed
+  /// is copied; a value a run wrote is not, because it belongs to that run: the
+  /// draft link names the topic the source's draft was saved as, so a clone
+  /// that kept it would point at a draft it did not make. The parent forum is
+  /// what the user wrote, so a clone keeps it and the next run there is made in
+  /// the same forum.
   final bool copiedByClone;
 }
 

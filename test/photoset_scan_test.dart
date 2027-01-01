@@ -104,10 +104,10 @@ void main() {
     },
   );
 
-  // The count a run reports is what it can know before it works: the entries the
-  // scan decided are items, put in their order, before any of them is read. So
-  // the first report gives the total and names nothing, and each following report
-  // names the item it has read (`ai/photoset_pack.md` §4).
+  // The count a run reports is what it can know before it works: the entries
+  // the scan decided are items, put in their order, before any of them is read.
+  // So the first report gives the total and names nothing, and each following
+  // report names the item it has read (`ai/photoset_pack.md` §4).
   test(
     'the scan reports the total before it reads and each item as it reads it',
     () async {
@@ -243,9 +243,9 @@ void main() {
     expect(result.unreadPhotos, ['set01/a.png']);
 
     // The reason is kept with the photo, because the log records it: the page
-    // names the photo for a moment, and a name is not a reason. This is the case
-    // the format is known and the fields are not all there, which is not the same
-    // as a format the reader does not know.
+    // names the photo for a moment, and a name is not a reason. This is the
+    // case the format is known and the fields are not all there, which is not
+    // the same as a format the reader does not know.
     expect(result.sets.single.photos.first.readError, headerIsIncomplete);
 
     // The one photo that can be measured is both the minimum and the maximum.
@@ -668,11 +668,11 @@ void main() {
     expect(result.skipped, isEmpty);
   });
 
-  // A container the reader cannot read at all — a file that cannot be opened, an
-  // archive whose directory is not there — is the one thing a reader cannot
+  // A container the reader cannot read at all — a file that cannot be opened,
+  // an archive whose directory is not there — is the one thing a reader cannot
   // answer for itself, because a reader is a container, not an object with
-  // state. It throws, and the scan keeps what it failed with, so the run is read
-  // back from the log with a reason and not only with an empty set
+  // state. It throws, and the scan keeps what it failed with, so the run is
+  // read back from the log with a reason and not only with an empty set
   // (`ai/photoset_pack.md` §4).
   test('a container that cannot be read is reported with what it failed with', () async {
     File(p.join(directory.path, 'set01.zip')).writeAsStringSync('unreadable');
@@ -922,10 +922,10 @@ class _FakeArchiveReader implements PhotosetReader {
   }
 }
 
-/// A reader for a container it cannot read at all. This is the one case a reader
-/// cannot answer for itself, because a reader is a container and not an object
-/// with state, so it throws and the scan is the place that keeps what it failed
-/// with (`ai/photoset_pack.md` §4).
+/// A reader for a container it cannot read at all. This is the one case a
+/// reader cannot answer for itself, because a reader is a container and not an
+/// object with state, so it throws and the scan is the place that keeps what it
+/// failed with (`ai/photoset_pack.md` §4).
 class _UnreadableReader implements PhotosetReader {
   @override
   bool canRead(SourceEntry entry) => entry.name.endsWith('.zip');

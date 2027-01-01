@@ -64,8 +64,8 @@ void main() {
     source.fields.setValue('videoTitle', 'Title');
     source.fields.setValue('sceneUrl', 'https://stashdb.org/scenes/1');
 
-    // What the Upload draft feature stores: the forum is a value the user typed,
-    // the link is a value a run wrote.
+    // What the Upload draft feature stores: the forum is a value the user
+    // typed, the link is a value a run wrote.
     source.fields.setValue(
       'parentForum',
       'https://pornolab.net/forum/posting.php?mode=newtopic&f=1013',
@@ -140,10 +140,10 @@ void main() {
     expect(saved['releaseType'], 'singleVideo');
   });
 
-  // A value a run wrote is not copied, because it belongs to that run: the draft
-  // link names the topic the source's draft was saved as, so a clone that kept it
-  // would point at a draft it did not make. The forum is what the user typed, so
-  // it is copied and the next run there is made in the same forum.
+  // A value a run wrote is not copied, because it belongs to that run: the
+  // draft link names the topic the source's draft was saved as, so a clone that
+  // kept it would point at a draft it did not make. The forum is what the user
+  // typed, so it is copied and the next run there is made in the same forum.
   test('the draft link is not copied, the parent forum is', () async {
     final source = await sourceRelease();
     final clone = await createClone(source);

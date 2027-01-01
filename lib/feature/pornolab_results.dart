@@ -5,8 +5,8 @@ import 'settings/settings_controller.dart';
 
 /// The words for a result the site gave, in the shape the app reads it.
 ///
-/// Rule 13 keeps localized text in the widget that shows it, and this is the one
-/// place the two features that show these results share the mapping: the
+/// Rule 13 keeps localized text in the widget that shows it, and this is the
+/// one place the two features that show these results share the mapping: the
 /// settings page for its button and the Upload draft section for a run read the
 /// same set, so the words are one set rather than a set per feature
 /// (`ai/pornolab_login.md` §8). `field_validation.dart` is the same kind of

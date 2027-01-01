@@ -20,19 +20,19 @@ bool isVideoFile(String name) {
 
 /// One video the scan found: its path relative to the source, which is the ID
 /// the image records link to (`ai/release_structure.md` §2), the size the file
-/// has on disk, and what the probe says about it. Null info means the file could
-/// not be probed — it is still an item, because the extension list is what
-/// decides what a video is, and the scan reports it. Null size means the file
-/// could not be stat'ed, which is the case the total does not count.
+/// has on disk, and what the probe says about it. Null info means the file
+/// could not be probed — it is still an item, because the extension list is
+/// what decides what a video is, and the scan reports it. Null size means the
+/// file could not be stat'ed, which is the case the total does not count.
 class ScannedVideo {
   const ScannedVideo({required this.path, required this.size, this.info});
 
   final String path;
 
-  /// The size on disk, in bytes: the file as the walk sees it, not the container
-  /// size the probe reports, which is what the item's `fileSize` field holds. The
-  /// two are not the same number for every file, and the total is the size of the
-  /// folder rather than a sum of what the probe reported.
+  /// The size on disk, in bytes: the file as the walk sees it, not the
+  /// container size the probe reports, which is what the item's `fileSize`
+  /// field holds. The two are not the same number for every file, and the total
+  /// is the size of the folder rather than a sum of what the probe reported.
   final int? size;
 
   final MediaInfo? info;
@@ -241,8 +241,8 @@ class VideoScanner {
   /// The size a file has on disk, as the walk sees it. A file that cannot be
   /// stat'ed — one that is gone by the time the walk reaches it — has no size,
   /// and the total does not count it, so the total is known to be incomplete in
-  /// that case rather than presented as a fact. One file does not fail the scan,
-  /// the same rule as a file the probe cannot read.
+  /// that case rather than presented as a fact. One file does not fail the
+  /// scan, the same rule as a file the probe cannot read.
   Future<int?> _size(_Found found, String relative) async {
     try {
       return (await File(p.join(found.sourcePath, relative)).stat()).size;
@@ -282,10 +282,11 @@ final class VideoScanSuccess extends VideoScanResult {
   /// the counts are known to be incomplete.
   final List<String> unreadable;
 
-  /// The size of the items as the files on disk, summed. This is what the folder
-  /// holds rather than a sum of what the probe reports for the containers, so a
-  /// file ffprobe cannot read is still counted. A file whose size the walk could
-  /// not read is not, so the total is known to be incomplete in that case.
+  /// The size of the items as the files on disk, summed. This is what the
+  /// folder holds rather than a sum of what the probe reports for the
+  /// containers, so a file ffprobe cannot read is still counted. A file whose
+  /// size the walk could not read is not, so the total is known to be
+  /// incomplete in that case.
   int get totalSize =>
       videos.fold(0, (total, video) => total + (video.size ?? 0));
 

@@ -42,8 +42,8 @@ class _FakeBundle extends AssetBundle {
     final bytes = contents[key];
 
     if (bytes == null) {
-      // The shape the real bundle throws, so a missing asset is tested against it
-      // rather than against a plain Exception.
+      // The shape the real bundle throws, so a missing asset is tested against
+      // it rather than against a plain Exception.
       throw FlutterError('Unable to load asset: "$key".');
     }
 

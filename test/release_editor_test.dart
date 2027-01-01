@@ -3040,8 +3040,8 @@ void main() {
   });
 
   // The Upload draft section is the part of the Message section that sends what
-  // it shows, so it follows it in whichever place that one is: the fourth column
-  // when there is room for four (`ai/uploading_draft.md` §4).
+  // it shows, so it follows it in whichever place that one is: the fourth
+  // column when there is room for four (`ai/uploading_draft.md` §4).
   testWidgets('the Upload draft section is below the Message section', (
     tester,
   ) async {
@@ -4179,8 +4179,8 @@ void main() {
     directory.deleteSync(recursive: true);
   });
 
-  // The shape the block has is part of `release.json`, so it is part of the save
-  // and marks the tab dirty the same way a field does.
+  // The shape the block has is part of `release.json`, so it is part of the
+  // save and marks the tab dirty the same way a field does.
   test(
     'the block shape marks the tab dirty, and the same shape again does not',
     () {
@@ -4263,9 +4263,10 @@ void main() {
     },
   );
 
-  // The Private flag is part of `release.json` for the same reason the signature
-  // flag is, so it marks the tab dirty the same way a field does. The row is the
-  // Torrent section's, so the write is the controller's and the section reports it.
+  // The Private flag is part of `release.json` for the same reason the
+  // signature flag is, so it marks the tab dirty the same way a field does. The
+  // row is the Torrent section's, so the write is the controller's and the
+  // section reports it.
   test(
     'the private flag marks the tab dirty, and the same flag again does not',
     () {
@@ -4306,9 +4307,10 @@ void main() {
     },
   );
 
-  // A confirmed change is a run that already changed the file the flag describes, so
-  // the record has to agree with it at once: the value is written there and then,
-  // and the tab is not marked dirty, because there is nothing left to save.
+  // A confirmed change is a run that already changed the file the flag
+  // describes, so the record has to agree with it at once: the value is written
+  // there and then, and the tab is not marked dirty, because there is nothing
+  // left to save.
   test(
     'the flag a run changed is written to the manifest and does not mark the '
     'tab dirty',
@@ -5133,8 +5135,8 @@ void main() {
     expect(find.byKey(const ValueKey('messageText')), findsNothing);
     expect(find.text('Nothing generated yet.'), findsOneWidget);
 
-    // The files go with the box, because the files always match what the section
-    // shows.
+    // The files go with the box, because the files always match what the
+    // section shows.
     expect(
       File(p.join(directory.path, MessageStore.messageFile)).existsSync(),
       isFalse,

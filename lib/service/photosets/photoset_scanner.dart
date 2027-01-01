@@ -117,11 +117,11 @@ abstract class PhotosetReader {
   /// header cannot be read is answered with the reason, because the photo is
   /// counted either way (`ai/photoset_pack.md` §4).
   ///
-  /// A container that cannot be read at all is not something a reader can answer
-  /// for itself: it throws, and the scan is the place that reports what it found,
-  /// so it catches per item and keeps the reason. That is why a reader has no log
-  /// of its own, as the rule above gives: a reader is a container, not an object
-  /// with state.
+  /// A container that cannot be read at all is not something a reader can
+  /// answer for itself: it throws, and the scan is the place that reports what
+  /// it found, so it catches per item and keeps the reason. That is why a
+  /// reader has no log of its own, as the rule above gives: a reader is a
+  /// container, not an object with state.
   Future<List<ScannedPhoto>> read(String path);
 
   /// The whole photo, for the photo that is copied into the release. Reading
@@ -146,8 +146,8 @@ class PhotosetScanner {
   /// each item as it is read, with that item — so the caller can show a set
   /// before the whole folder has been read (`ai/photoset_pack.md` §4). It is
   /// optional in the same way `ToolRunner`'s `onOutput` is: a feature that
-  /// reports nothing while it works does not have to take a callback it will not
-  /// use.
+  /// reports nothing while it works does not have to take a callback it will
+  /// not use.
   ///
   /// The items are put in their order and the entries that are not items are
   /// set aside before any reading, because the count the progress reports is
@@ -218,21 +218,21 @@ class PhotosetScanner {
     for (final entry in items) {
       final reader = _readerFor(entry)!;
 
-      // The reader's work is done on another isolate, because reading an archive
-      // is CPU work that cannot be interrupted and would otherwise hold up the
-      // UI isolate for the whole archive (`ai/photoset_pack.md` §4). Doing it
-      // here rather than in each reader is what makes the rule hold for a
-      // reader added later.
+      // The reader's work is done on another isolate, because reading an
+      // archive is CPU work that cannot be interrupted and would otherwise hold
+      // up the UI isolate for the whole archive (`ai/photoset_pack.md` §4).
+      // Doing it here rather than in each reader is what makes the rule hold
+      // for a reader added later.
       var photos = const <ScannedPhoto>[];
       String? readError;
 
       try {
         photos = await Isolate.run(() async => reader.read(entry.readPath));
       } catch (error) {
-        // A container that could not be read is an empty set with a reason. Each
-        // reader lets that one case come here rather than swallowing it, because
-        // this is the place that reports what a scan found, and the reason is
-        // what the log keeps (`ai/photoset_pack.md` §4).
+        // A container that could not be read is an empty set with a reason.
+        // Each reader lets that one case come here rather than swallowing it,
+        // because this is the place that reports what a scan found, and the
+        // reason is what the log keeps (`ai/photoset_pack.md` §4).
         readError = '$error';
       }
 

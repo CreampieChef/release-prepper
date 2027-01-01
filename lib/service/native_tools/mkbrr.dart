@@ -14,8 +14,8 @@ class Mkbrr {
 
   /// The window a create call is given. Hashing a release is not an upload with
   /// retries: it is one call that reads every file, and a large release takes
-  /// longer than the runner's default, so this is the wrapper's own. The version
-  /// call is not given one and uses the default.
+  /// longer than the runner's default, so this is the wrapper's own. The
+  /// version call is not given one and uses the default.
   static const createTimeout = Duration(minutes: 60);
 
   /// The version line the tool prints, used by the System Check tab.
@@ -29,19 +29,20 @@ class Mkbrr {
   ///
   /// `--private=true` is what the app always asks for. `--output` is given
   /// explicitly rather than left to the default, because the default is
-  /// `<source basename>.torrent` written in the working directory, and the runner
-  /// does not set one.
+  /// `<source basename>.torrent` written in the working directory, and the
+  /// runner does not set one.
   ///
-  /// [onProgress] is called with what each progress segment says. The tool writes
-  /// progress as segments separated by carriage returns, with ANSI colour codes
-  /// even when its output is not a terminal, so the reader takes one segment at a
-  /// time and reads the fields in it; a segment with no percentage is not
-  /// progress. A run that finishes in a few milliseconds reports only the final
-  /// 100, so a caller cannot assume the numbers arrive in steps.
+  /// [onProgress] is called with what each progress segment says. The tool
+  /// writes progress as segments separated by carriage returns, with ANSI
+  /// colour codes even when its output is not a terminal, so the reader takes
+  /// one segment at a time and reads the fields in it; a segment with no
+  /// percentage is not progress. A run that finishes in a few milliseconds
+  /// reports only the final 100, so a caller cannot assume the numbers arrive
+  /// in steps.
   ///
-  /// The tool does not say which file it is on: it hashes pieces from every file
-  /// at once, and the names it prints are the list before the first segment. So
-  /// there is no current file to read here.
+  /// The tool does not say which file it is on: it hashes pieces from every
+  /// file at once, and the names it prints are the list before the first
+  /// segment. So there is no current file to read here.
   Future<MkbrrResult> create({
     required String releaseDirectory,
     required String sourcePath,
@@ -95,19 +96,20 @@ class Mkbrr {
 
   /// Change the Private flag of the existing torrent file at [torrentPath].
   ///
-  /// `--output` is a filename without an extension, not a path: a leading path is
-  /// taken as part of the name, and the runner sets no working directory, so the
-  /// name and the directory are given separately. Without them the tool writes
-  /// `modified_<name>.torrent` beside the file rather than the file itself.
+  /// `--output` is a filename without an extension, not a path: a leading path
+  /// is taken as part of the name, and the runner sets no working directory, so
+  /// the name and the directory are given separately. Without them the tool
+  /// writes `modified_<name>.torrent` beside the file rather than the file
+  /// itself.
   ///
-  /// The exit code is not enough here, unlike create: the tool prints
-  /// `Error processing <file>: <reason>` and still exits 0. So the reading is the
+  /// The exit code is not enough here, unlike create: the tool prints `Error
+  /// processing <file>: <reason>` and still exits 0. So the reading is the
   /// wrapper's, because it is the tool's format. `--quiet` is not used, because
   /// it hides that line.
   ///
   /// The tool rewrites the file rather than editing it in place: it keeps the
-  /// standard keys and drops the ones the format does not define, and the flag is
-  /// inside the info dictionary, so the info hash changes with it.
+  /// standard keys and drops the ones the format does not define, and the flag
+  /// is inside the info dictionary, so the info hash changes with it.
   Future<MkbrrResult> modify({
     required String releaseDirectory,
     required String torrentPath,
@@ -139,8 +141,8 @@ class Mkbrr {
 
   /// What a modify run says about the file. The line naming the failure is read
   /// as the tool wrote it; the file it names is the one the app asked for, so
-  /// the first colon after `Error processing` is what separates the name from the
-  /// reason.
+  /// the first colon after `Error processing` is what separates the name from
+  /// the reason.
   static MkbrrResult _modifyResult(
     String stdout, {
     required String outputPath,
@@ -163,15 +165,15 @@ class Mkbrr {
 
   static const _errorPrefix = 'Error processing ';
 
-  /// What one segment says, or null when the segment is not a progress line. The
-  /// escape codes are not removed: the fields are read from the text as the tool
-  /// wrote them, and only a progress segment has a percentage in it.
+  /// What one segment says, or null when the segment is not a progress line.
+  /// The escape codes are not removed: the fields are read from the text as the
+  /// tool wrote them, and only a progress segment has a percentage in it.
   ///
-  /// The segment is the redrawn line: the description, then the percentage, then
-  /// the bar, then the elapsed and remaining pair. The rate is in a bracket
-  /// before the percentage and only appears once the tool has one; the pair is
-  /// the first bracket with a colon after it. A segment that is only the spaces
-  /// the tool writes to clear the line has neither.
+  /// The segment is the redrawn line: the description, then the percentage,
+  /// then the bar, then the elapsed and remaining pair. The rate is in a
+  /// bracket before the percentage and only appears once the tool has one; the
+  /// pair is the first bracket with a colon after it. A segment that is only
+  /// the spaces the tool writes to clear the line has neither.
   static MkbrrProgress? _progress(String segment) {
     final percent = RegExp(r'(\d+)%').firstMatch(segment);
 
@@ -193,8 +195,8 @@ class Mkbrr {
   }
 
   /// A bracket whose content has a slash: the rate. A colour code is an opening
-  /// bracket that nothing closes, so the content cannot cross one — that is what
-  /// keeps the pattern from reading one as a rate.
+  /// bracket that nothing closes, so the content cannot cross one — that is
+  /// what keeps the pattern from reading one as a rate.
   static final _speedPattern = RegExp(r'\[([^\[\]]+/[^\[\]]*)\]');
 
   /// The elapsed and remaining pair, which is the first bracket with a colon.
@@ -203,8 +205,8 @@ class Mkbrr {
   static String? _first(RegExp pattern, String text) =>
       pattern.firstMatch(text)?.group(1);
 
-  /// The remaining time, which is the second half of the pair. The first half is
-  /// what the run has already taken, and the app does not show it.
+  /// The remaining time, which is the second half of the pair. The first half
+  /// is what the run has already taken, and the app does not show it.
   static String? _pair(String text) => _pairPattern.firstMatch(text)?.group(2);
 }
 
@@ -215,7 +217,8 @@ final class MkbrrProgress {
 
   final int percent;
 
-  /// The rate, in the tool's own units (`3.7 GiB/s`), or null before it has one.
+  /// The rate, in the tool's own units (`3.7 GiB/s`), or null before it has
+  /// one.
   final String? speed;
 
   /// The time the tool thinks is left, as it wrote it (`0s`, `2m 3s`), or null

@@ -123,10 +123,10 @@ final class ToolLogRequest extends ToolLogEntry {
 
 /// The answer to one of those requests.
 ///
-/// A page is not recorded in full: the entry records the status, the headers, and
-/// what the app read from it — the token, or the JSON body as it came. A page is
-/// not a result the log is for, and its header carries the account name the cookie
-/// belongs to.
+/// A page is not recorded in full: the entry records the status, the headers,
+/// and what the app read from it — the token, or the JSON body as it came. A
+/// page is not a result the log is for, and its header carries the account name
+/// the cookie belongs to.
 final class ToolLogResponse extends ToolLogEntry {
   const ToolLogResponse({
     required super.date,
@@ -147,7 +147,8 @@ final class ToolLogResponse extends ToolLogEntry {
 
   /// The response headers, as the rule that says which of them belong in a log
   /// file left them (`PornolabClient.logHeaders`). A header with more than one
-  /// value is recorded with the values the response gave, not as one joined line.
+  /// value is recorded with the values the response gave, not as one joined
+  /// line.
   final Map<String, List<String>> headers;
 
   @override
@@ -162,8 +163,8 @@ final class ToolLogResponse extends ToolLogEntry {
   };
 }
 
-/// A request that got no answer. It closes a call the way the exit entry closes a
-/// tool run: the request entry says what the app asked for, and this says why
+/// A request that got no answer. It closes a call the way the exit entry closes
+/// a tool run: the request entry says what the app asked for, and this says why
 /// there is no answer to record — without it a request that failed before a
 /// response leaves the log with a request and nothing after it.
 final class ToolLogFailure extends ToolLogEntry {
@@ -194,10 +195,11 @@ final class ToolLogFailure extends ToolLogEntry {
 /// names what was checked, as the request entries name the site, and `input` is
 /// the key the check wrote.
 ///
-/// The outcome is recorded whatever it was, so the log reads as a record of what
-/// the app checked and not only of what failed. What went wrong is recorded as
-/// the exception reported it, because that is the part a user can read back to
-/// find out why the store was not reached; the page shows only the state.
+/// The outcome is recorded whatever it was, so the log reads as a record of
+/// what the app checked and not only of what failed. What went wrong is
+/// recorded as the exception reported it, because that is the part a user can
+/// read back to find out why the store was not reached; the page shows only the
+/// state.
 final class ToolLogCheck extends ToolLogEntry {
   const ToolLogCheck({
     required super.date,
@@ -209,8 +211,8 @@ final class ToolLogCheck extends ToolLogEntry {
 
   static const checkStream = 'check';
 
-  /// Whether the check passed. A passed check has nothing to record as an error,
-  /// because nothing went wrong.
+  /// Whether the check passed. A passed check has nothing to record as an
+  /// error, because nothing went wrong.
   final bool passed;
 
   final String? error;
@@ -233,9 +235,9 @@ final class ToolLogCheck extends ToolLogEntry {
 ///
 /// Nothing is written for what was read: a scan reads tens of thousands of
 /// photos, and a line for each would make the file unreadable, so this is the
-/// record of what it could not read. The page names the photo, as the page shows
-/// state, and the reason is here — a page shows it for a moment and the log is
-/// what a run is read back from.
+/// record of what it could not read. The page names the photo, as the page
+/// shows state, and the reason is here — a page shows it for a moment and the
+/// log is what a run is read back from.
 final class ToolLogRead extends ToolLogEntry {
   const ToolLogRead({
     required super.date,
@@ -246,8 +248,8 @@ final class ToolLogRead extends ToolLogEntry {
 
   static const readStream = 'read';
 
-  /// Why it could not be read: the exception as the exception reported it, or the
-  /// case the reader names when nothing threw (`ai/photoset_pack.md` §4).
+  /// Why it could not be read: the exception as the exception reported it, or
+  /// the case the reader names when nothing threw (`ai/photoset_pack.md` §4).
   final String error;
 
   @override

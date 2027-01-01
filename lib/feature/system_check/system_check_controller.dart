@@ -17,12 +17,12 @@ import '../settings/secret_store.dart';
 ///
 /// The controller owns the list of required tools and the calls; the widget
 /// shows the results and maps them to localized text (rule 13). It is
-/// app-level, so it is a provider entry, and the app data directory is given
-/// to it as a function for the same reason `SettingsStore` has one:
-/// `ToolRunner` needs a directory to write the tool log to, and outside a
-/// release there is no release directory, so the app data directory is what the
-/// check's calls are logged under — the store check writes its entry to the same
-/// directory, because a check that is not a tool call has no release either.
+/// app-level, so it is a provider entry, and the app data directory is given to
+/// it as a function for the same reason `SettingsStore` has one: `ToolRunner`
+/// needs a directory to write the tool log to, and outside a release there is
+/// no release directory, so the app data directory is what the check's calls
+/// are logged under — the store check writes its entry to the same directory,
+/// because a check that is not a tool call has no release either.
 class SystemCheckController {
   SystemCheckController({
     required this.ffmpeg,
@@ -42,14 +42,14 @@ class SystemCheckController {
   final Uptooda uptooda;
   final Mkbrr mkbrr;
 
-  /// The credential store the check writes to. It is the interface rather than the
-  /// plugin for the reason `SecretStore` is an interface: the plugin is a method
-  /// channel and cannot be exercised in a test.
+  /// The credential store the check writes to. It is the interface rather than
+  /// the plugin for the reason `SecretStore` is an interface: the plugin is a
+  /// method channel and cannot be exercised in a test.
   final SecretStore secretStore;
 
   /// The app's log, for the entry the store check writes. What the check failed
-  /// with is not shown on the page, which says only the state, so the log is the
-  /// place a user can read the reason back.
+  /// with is not shown on the page, which says only the state, so the log is
+  /// the place a user can read the reason back.
   final ToolLog log;
 
   /// The app data directory, resolved by the function the composition root
@@ -58,22 +58,22 @@ class SystemCheckController {
 
   /// Whether the app runs on Linux, which is the platform the store check is
   /// asked on and the section is drawn on. It is a parameter rather than read
-  /// from `Platform` here for the same reason `ToolLocator.isWindows` is: a rule
-  /// that reads the platform can only be tested on the platform it reads.
+  /// from `Platform` here for the same reason `ToolLocator.isWindows` is: a
+  /// rule that reads the platform can only be tested on the platform it reads.
   final bool isLinux;
 
-  /// The key the store check writes under and deletes again. It is not a settings
-  /// field: nothing on the settings page reads it, so it is the key the check
-  /// writes for itself and removes with the same call that wrote it, the same
-  /// kind of key as `pornolabCookieKey`, which is also not a field.
+  /// The key the store check writes under and deletes again. It is not a
+  /// settings field: nothing on the settings page reads it, so it is the key
+  /// the check writes for itself and removes with the same call that wrote it,
+  /// the same kind of key as `pornolabCookieKey`, which is also not a field.
   static const secretStoreProbeKey = 'systemCheckProbe';
 
-  /// What the check writes under that key. Any value would do, because the point
-  /// of the call is that the store answers it.
+  /// What the check writes under that key. Any value would do, because the
+  /// point of the call is that the store answers it.
   static const secretStoreProbeValue = 'check';
 
-  /// The name the log entry records the store check under. It is not a tool, but
-  /// the log is the app's log and names what the app called, as its request
+  /// The name the log entry records the store check under. It is not a tool,
+  /// but the log is the app's log and names what the app called, as its request
   /// entries name the site (`ai/uploading_draft.md` §8).
   static const secretStoreLogName = 'secret-store';
 
@@ -114,12 +114,13 @@ class SystemCheckController {
 
   /// The credential store check (`ai/doc.md` §2): write a value under the app's
   /// own key and delete it again. Writing is the only way to know the store can
-  /// be reached, because there is no way to ask it whether it is running — every
-  /// call to a store that is not there answers with an exception.
+  /// be reached, because there is no way to ask it whether it is running —
+  /// every call to a store that is not there answers with an exception.
   ///
-  /// The key is removed by the same check that wrote it, so the check leaves the
-  /// store as it found it. A value the check could not remove is left there, and
-  /// the settings page does not show it, because it is not one of its fields.
+  /// The key is removed by the same check that wrote it, so the check leaves
+  /// the store as it found it. A value the check could not remove is left
+  /// there, and the settings page does not show it, because it is not one of
+  /// its fields.
   ///
   /// The outcome is written to the log whatever it was, so the log reads as a
   /// record of what the app checked rather than only of what failed. The page
