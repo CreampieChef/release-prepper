@@ -192,11 +192,20 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
   final List<void Function()> _messageRebuilds = [];
   final List<void Function()> _fileRebuilds = [];
 
+  /// The pick is its own notice, not part of the source row's rebuild: the size
+  /// check is asked for when a source is chosen, and a path typed one keystroke
+  /// at a time is not something to walk once per character, so the row's write
+  /// path keeps the rebuild it already had (`ai/torrents.md` §The size check).
+  final List<void Function()> _sourcePicks = [];
+
   void _registerImageRebuild(void Function() rebuild) =>
       _imageRebuilds.add(rebuild);
 
   void _registerSourceRebuild(void Function() rebuild) =>
       _sourceRebuilds.add(rebuild);
+
+  void _registerSourcePick(void Function() onPicked) =>
+      _sourcePicks.add(onPicked);
 
   void _registerFieldRebuild(void Function() rebuild) =>
       _fieldRebuilds.add(rebuild);
@@ -216,6 +225,14 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
   void _sourceChanged() {
     for (final rebuild in _sourceRebuilds) {
       rebuild();
+    }
+  }
+
+  /// The source was chosen through the picker, which is the point the size
+  /// check is asked for (`ai/torrents.md` §The size check).
+  void _sourcePicked() {
+    for (final onPicked in _sourcePicks) {
+      onPicked();
     }
   }
 
@@ -1099,8 +1116,14 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
 
       if (!mounted || pickedPath == null || pickedPath.isEmpty) return;
 
-      if (_writeSource(pickedPath) && !isDirectory) {
-        await _probeMovieFile(l10n);
+      if (_writeSource(pickedPath)) {
+        // The pick is the point the size check is asked for, so the notice goes
+        // out before anything is planned for what the user chose.
+        _sourcePicked();
+
+        if (!isDirectory) {
+          await _probeMovieFile(l10n);
+        }
       }
     } catch (_) {
       _showMessage(l10n.filePickerFailed);
@@ -2237,6 +2260,7 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
             TorrentSection(
               release: release,
               subscribeSourceChanged: _registerSourceRebuild,
+              subscribeSourcePick: _registerSourcePick,
               onPrivateChanged: _writeTorrentPrivate,
               onPrivateSaved: _saveTorrentPrivate,
               onFileWritten: _fileWritten,

@@ -934,6 +934,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'The file is not a readable torrent, so its flag cannot be read.';
 
   @override
+  String torrentSizeEstimate(String size, String piece) {
+    return 'Estimated torrent file: $size, at a piece length of $piece.';
+  }
+
+  @override
+  String torrentSizeError(String size, String piece, String limit) {
+    return 'The torrent these files would make cannot be created: even at the largest piece length that could be asked for ($piece) the file would be $size, over the $limit this tracker allows.';
+  }
+
+  @override
   String get mkbrrNotAvailable =>
       'mkbrr is not available. It is part of the app, so the installation is incomplete.';
 
@@ -949,6 +959,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String mkbrrModifyFailed(String reason) {
     return 'mkbrr could not change the flag: $reason.';
   }
+
+  @override
+  String get mkbrrPlanUnreadable =>
+      'mkbrr did not print a plan that can be read, so the size is not known.';
 
   @override
   String get configErrorTitle => 'The tracker config is incorrect.';

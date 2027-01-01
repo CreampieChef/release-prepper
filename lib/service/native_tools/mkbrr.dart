@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'tool_locator.dart';
 import 'tool_runner.dart';
 
@@ -44,11 +46,22 @@ class Mkbrr {
   /// file at once, and the names it prints are the list before the first
   /// segment. So there is no current file to read here.
   ///
+  /// The Private flag is the flag the release has, because it is a choice the
+  /// user makes rather than a result of a run (`ai/torrents.md` §The Private
+  /// flag), and it is inside the info dictionary, so a run that was asked for a
+  /// different flag writes a different file.
+  ///
   /// [maxPieceLength] is the tracker's maximum, in bytes, or null when the
   /// tracker has no rule for it, which is the tool's unlimited and what the
   /// app passed before the rules existed. The tool takes the piece length as
   /// 2^n, so a value is asked for as its exponent (`ai/torrents.md` §The rules
   /// a tracker has), which `bitLength - 1` is for a power of two.
+  ///
+  /// [pieceLengthExponent] is the piece length the size check found for this
+  /// release, asked for as an explicit value rather than left to the tool,
+  /// which is what makes a run write a file the tracker would accept
+  /// (`ai/torrents.md` §The size check). It is null when the check accepted the
+  /// tool's own choice, because the app does not override a choice that fits.
   ///
   /// A value reaching here is one the reader accepted, and the reader only
   /// accepts powers of two whose exponent is in the range the tool accepts —
@@ -59,8 +72,10 @@ class Mkbrr {
     required String releaseDirectory,
     required String sourcePath,
     required String outputPath,
+    required bool private,
     required void Function(MkbrrProgress progress) onProgress,
     int? maxPieceLength,
+    int? pieceLengthExponent,
   }) async {
     int? exponent;
 
@@ -93,12 +108,17 @@ class Mkbrr {
     final arguments = [
       'create',
       sourcePath,
-      '--private=true',
+      '--private=$private',
       '--output',
       outputPath,
     ];
 
-    if (exponent != null) {
+    // An explicit piece length and the maximum are the two forms the tool
+    // takes, and the app passes one of them: the value the check found, or the
+    // tracker's maximum when the tool's own choice was accepted.
+    if (pieceLengthExponent != null) {
+      arguments.addAll(['--piece-length', '$pieceLengthExponent']);
+    } else if (exponent != null) {
       arguments.addAll(['--max-piece-length', '$exponent']);
     }
 
@@ -123,6 +143,105 @@ class Mkbrr {
       ToolRunTimeout() => const MkbrrRunTimeout(),
       ToolRunSuccess() => MkbrrCreated(path: outputPath),
     };
+  }
+
+  /// Plan a torrent without hashing content or writing a file (`--plan`).
+  ///
+  /// The tool walks and filters the source exactly as a create does, chooses
+  /// the piece length, and prints one JSON object to stdout, so the size the
+  /// file would be is known before a run that reads every byte. Nothing is
+  /// written and the output folder is not created, so a plan is not an output:
+  /// its answer is what the size check is built from (`ai/torrents.md` §The
+  /// size check).
+  ///
+  /// [maxPieceLength] is the tracker's maximum, in bytes, as `create` states
+  /// it, because the first plan has to be the one a run would be built from.
+  /// [pieceLengthExponent] is the value a search raises the piece length to.
+  /// The tool takes an explicit piece length as 2^n and accepts an exponent
+  /// between 16 and 27, so a value asked for here is one the tool can state —
+  /// its own automatic choice can be below that range, which is why a search
+  /// starts at 16 rather than at the value it was given.
+  ///
+  /// The window is the runner's default: a plan reads directory entries, not
+  /// content, so it is not the 60 minute hashing call.
+  ///
+  /// Only the fields the app acts on are read. `tracker_size_limit` is 0 in
+  /// every answer here, because the app passes no tracker URL and the tool has
+  /// no tracker rule to apply — the rules in `tracker_config.dart` are the only
+  /// ones the app knows, so the comparison is the app's (`ai/torrents.md` §The
+  /// rules a tracker has). The other fields — the content size, the piece
+  /// length as bytes, the notices, the output path — say nothing the app uses.
+  Future<MkbrrResult> plan({
+    required String releaseDirectory,
+    required String sourcePath,
+    required bool private,
+    int? maxPieceLength,
+    int? pieceLengthExponent,
+  }) async {
+    int? maximum;
+
+    if (maxPieceLength != null) {
+      maximum = maxPieceLength.bitLength - 1;
+    }
+
+    final arguments = ['create', sourcePath, '--private=$private', '--plan'];
+
+    if (pieceLengthExponent != null) {
+      arguments.addAll(['--piece-length', '$pieceLengthExponent']);
+    } else if (maximum != null) {
+      arguments.addAll(['--max-piece-length', '$maximum']);
+    }
+
+    final result = await runner.run(
+      tool,
+      arguments,
+      releaseDirectory: releaseDirectory,
+    );
+
+    return switch (result) {
+      ToolRunNotAvailable() => const MkbrrNotPresent(),
+      ToolRunFailure(exitCode: final exitCode) => MkbrrRunFailed(
+        exitCode: exitCode,
+      ),
+      ToolRunTimeout() => const MkbrrRunTimeout(),
+      ToolRunSuccess(stdout: final stdout) => _planResult(stdout),
+    };
+  }
+
+  /// What a plan run says. The JSON object is the answer, and the exit code is
+  /// not enough on its own: a path the tool cannot walk is a non-zero exit, but
+  /// a run that prints no plan is not a run that answered with one. The reading
+  /// is the wrapper's, because it is the tool's format.
+  static MkbrrResult _planResult(String stdout) {
+    final start = stdout.indexOf('{');
+
+    if (start < 0) {
+      return const MkbrrPlanUnreadable();
+    }
+
+    Object? decoded;
+
+    try {
+      decoded = jsonDecode(stdout.substring(start));
+    } catch (_) {
+      return const MkbrrPlanUnreadable();
+    }
+
+    if (decoded is! Map) {
+      return const MkbrrPlanUnreadable();
+    }
+
+    final exponent = decoded['piece_length_exponent'];
+    final predicted = decoded['predicted_torrent_size'];
+
+    if (exponent is! int || predicted is! int) {
+      return const MkbrrPlanUnreadable();
+    }
+
+    return MkbrrPlanned(
+      pieceLengthExponent: exponent,
+      predictedSize: predicted,
+    );
   }
 
   /// Change the Private flag of the existing torrent file at [torrentPath].
@@ -283,6 +402,31 @@ final class MkbrrModifyFailed extends MkbrrResult {
   const MkbrrModifyFailed({required this.reason});
 
   final String reason;
+}
+
+/// What a plan answered with: the piece length it chose for these files, and
+/// the size the file it would write has. The two fields the size check reads
+/// (`ai/torrents.md` §The size check); nothing else in the answer is read.
+final class MkbrrPlanned extends MkbrrResult {
+  const MkbrrPlanned({
+    required this.pieceLengthExponent,
+    required this.predictedSize,
+  });
+
+  final int pieceLengthExponent;
+
+  /// The predicted size, in bytes. It is exact for the piece length the tool
+  /// states with it: the pieces' hashes plus the rest of the info dictionary,
+  /// so the number falls as the piece length rises.
+  final int predictedSize;
+}
+
+/// A plan run that printed nothing that can be read as the tool writes a plan,
+/// so the size is not known. The tool writes the plan as one JSON object;
+/// anything else — no object, or one without the two fields the app reads — is
+/// this case.
+final class MkbrrPlanUnreadable extends MkbrrResult {
+  const MkbrrPlanUnreadable();
 }
 
 /// Could not be started: not in the bundle.

@@ -420,8 +420,25 @@ mkbrr create <path to file or folder> --private=<true or false> --output <output
 `--output` is given explicitly rather than left to the default, because the
 default is `<source basename>.torrent` written in the working directory and
 `ToolRunner` does not set one; the default name is also the source basename
-rather than the release name. The app passes no tracker, comment, or piece
-length.
+rather than the release name. The app passes no tracker or comment. The two
+forms the tool takes for a piece length are `--max-piece-length <n>` for the
+tracker's maximum and `--piece-length <n>` for a value the size check found; the
+app passes one of them, never both, and passes nothing when the tracker has no
+rule, which is the tool's unlimited. An explicit `--piece-length` is accepted
+only for an exponent between 16 and 27, while the tool's own automatic choice
+can be below that range, which is why the app's search starts at 16 rather than
+at the value it was given (`ai/torrents.md` §The size check).
+
+```
+mkbrr create <path to file or folder> --private=<true or false> --plan
+```
+
+With `--plan` the tool walks and filters the source exactly as a create does and
+prints the plan instead of hashing content and writing a file, so the size the
+file would be is known before a run that reads every byte. Nothing is written
+and the output folder is not created, so no `--output` is given: a plan is not
+an output, it is an answer (§What a plan prints). The window is the runner's
+default, because no content is hashed.
 
 ```
 mkbrr modify <torrent file> --private=<true or false> --output <release name> --output-dir <release directory>
@@ -435,6 +452,31 @@ folder; `ToolRunner` sets no working directory, so the default output directory
 would be the app's own. `--private=false` writes the key with a 0, while
 `--no-private` removes it, and the app wants the value stated either way, so it
 uses `--private=` with the value rather than the negating form.
+
+## What a plan prints
+
+Checked against the committed Linux binary: a plan is one JSON object on stdout.
+The fields it has are `content_size`, `piece_length_exponent`,
+`piece_length_bytes`, `predicted_torrent_size`, `tracker_size_limit` and
+`notices`. The app reads only the exponent and the predicted size, because those
+are the two it acts on; the rest say nothing it uses
+(`lib/service/native_tools/mkbrr.dart`).
+
+Two things the tool's own documentation for `--plan` states differently from
+what the binary prints:
+
+* `output_path` is not printed at all, which is what a run that writes nothing
+  gives;
+* `tracker_size_limit` is 0 in every answer the app gets, because the app passes
+  no tracker URL and the tool has no tracker rule to apply. The rules the app
+  knows are the ones in `lib/service/tracker/tracker_config.dart`, so the
+  comparison against a limit is the app's, not the tool's (`ai/torrents.md`
+  §The rules a tracker has).
+
+A plan that prints no object — or an object without the two fields the app reads
+— is not an answer, and it is not the exit code either, since the tool exits 0
+for it. So the wrapper has a case for that rather than reading the exit code as
+the answer (`ai/torrents.md` §Results).
 
 ## What modify writes
 
@@ -475,11 +517,13 @@ A captured sample of the output is kept as a test fixture, as
 
 Checked against the committed Linux binary:
 
-* create succeeded — exit 0, the file is written
-* the source does not exist — exit 1, with the message on stderr
-* modify succeeded — exit 0, the file is rewritten
-* modify could not process the file — exit 0, with the reason on stdout
-  (§What modify writes)
+* * create succeeded — exit 0, the file is written * the source does not exist —
+  exit 1, with the message on stderr, for a plan as for a create; an empty
+  folder, or a folder with no file the tool would keep, is the same exit * a
+  plan that printed nothing — exit 0 with no plan to read (§What a plan prints),
+  so the exit code says nothing for that case * modify succeeded — exit 0, the
+  file is rewritten * modify could not process the file — exit 0, with the
+  reason on stdout (§What modify writes)
 
 So the exit code is enough for a create, unlike mtn's, but not for a modify.
 

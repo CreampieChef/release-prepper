@@ -540,6 +540,31 @@
     "torrentPrivateValueNotPrivate": "not private",
     "torrentPrivateConfirm": "Change",
     "torrentPrivateNotReadable": "The file is not a readable torrent, so its flag cannot be read.",
+    "torrentSizeEstimate": "Estimated torrent file: {size}, at a piece length of {piece}.",
+    "@torrentSizeEstimate": {
+        "placeholders": {
+            "size": {
+                "type": "String"
+            },
+            "piece": {
+                "type": "String"
+            }
+        }
+    },
+    "torrentSizeError": "The torrent these files would make cannot be created: even at the largest piece length that could be asked for ({piece}) the file would be {size}, over the {limit} this tracker allows.",
+    "@torrentSizeError": {
+        "placeholders": {
+            "size": {
+                "type": "String"
+            },
+            "piece": {
+                "type": "String"
+            },
+            "limit": {
+                "type": "String"
+            }
+        }
+    },
     "mkbrrNotAvailable": "mkbrr is not available. It is part of the app, so the installation is incomplete.",
     "mkbrrRunFailed": "mkbrr exited with code {code}.",
     "@mkbrrRunFailed": {
@@ -558,6 +583,7 @@
             }
         }
     },
+    "mkbrrPlanUnreadable": "mkbrr did not print a plan that can be read, so the size is not known.",
     "configErrorTitle": "The tracker config is incorrect.",
     "configNotReadable": "The app could not read tracker_config.json, so mkbrr was not run. Make the file readable and restart the app.",
     "configNotJson": "tracker_config.json is not JSON, so mkbrr was not run. Change the file and restart the app.",

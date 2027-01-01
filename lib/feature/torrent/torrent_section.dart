@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../service/launcher/path_opener.dart';
 import '../../service/native_tools/mkbrr.dart';
+import '../../service/torrent/piece_length.dart';
 import '../../service/torrent/torrent_file.dart';
 import '../../service/tracker/tracker_config.dart';
 import '../../service/tracker/tracker_config_store.dart';
@@ -14,9 +17,10 @@ import '../section_layout.dart';
 import '../section_title.dart';
 import 'torrent_controller.dart';
 
-/// The Torrent section (`ai/torrents.md`): its title, the Private flag checkbox
-/// with the Create button below it, the progress bar with what the tool reports
-/// while it works, and what the run ended with.
+/// The Torrent section (`ai/torrents.md`): its title, the Private flag
+/// checkbox, the progress bar with what the tool reports while it works, what
+/// the run ended with, and the Create button at the bottom of the section,
+/// below the lines the section draws.
 ///
 /// With no source picked there is nothing to hash, so the title row has no
 /// action and the section says what has to happen first instead, like the
@@ -64,6 +68,32 @@ import 'torrent_controller.dart';
 /// calls it when the row is written to. A plain callback, not a listener (rule
 /// 3).
 ///
+/// The size check is asked for at the two points a source is chosen: when the
+/// section opens with a source already recorded, and when the user picks one.
+/// Typing in the row does not call the tool, because a path typed one keystroke
+/// at a time is not something to walk once per character, so the pick reaches
+/// this section as the editor's own notice for it. The answer is widget state,
+/// keyed by the path it was computed for: an answer is the answer for the files
+/// the tool walked, so it is not shown for a different source until the tool
+/// has walked that one. What it says is the line above the Create button — the
+/// estimate when the file the source would make fits under the tracker's rules,
+/// and the reason Create is disabled when no piece length can make one that
+/// fits (`ai/torrents.md` §The size check). A plan reports no progress, so a
+/// check has no bar: the line is the whole answer. Whether a check runs at all
+/// is the release type's rule (`release_fields.dart`): the image folder is the
+/// type it does not run for, so nothing about size is said for it and its run
+/// is built from the tracker's maximum alone, as it was before the check
+/// existed.
+///
+/// The run is built from the check's answer for this source. A path typed into
+/// the row has no answer, so the check is asked for it before the run, and an
+/// answer that is not an accepted plan is not a run: the app does not guess a
+/// piece length it cannot know, and the line is what says so. A config problem
+/// at either point is the same popup as for a run, because a rejected config is
+/// not something a line can say. The tool cannot be used twice at the same
+/// time, so the rows are inactive while a check is going, as they are while a
+/// run is.
+///
 /// The run is one job, so there is one bar rather than a row per thing, and the
 /// bar is drawn only once a run has started: before a run there is nothing to
 /// show. The percentage, the rate and the remaining time are what the tool
@@ -91,6 +121,7 @@ class TorrentSection extends StatefulWidget {
   const TorrentSection({
     required this.release,
     required this.subscribeSourceChanged,
+    required this.subscribeSourcePick,
     required this.onPrivateChanged,
     required this.onPrivateSaved,
     required this.onFileWritten,
@@ -103,6 +134,12 @@ class TorrentSection extends StatefulWidget {
   /// source row is written to. The source is not state this section holds, so a
   /// change to it is only seen by building again.
   final void Function(void Function() rebuild) subscribeSourceChanged;
+
+  /// Registers this section's notice for the source being chosen, which is the
+  /// point the size check is asked for. It is the pick rather than the row's
+  /// rebuild, because a path typed one keystroke at a time is not something the
+  /// tool should be asked to walk once per character (rule 3).
+  final void Function(void Function() onPicked) subscribeSourcePick;
 
   /// Reports the chosen flag to the editor, which is the widget with the write
   /// path for what `release.json` stores. A plain callback, not a listener
@@ -146,7 +183,17 @@ class _TorrentSectionState extends State<TorrentSection> {
   /// popup is closed.
   MkbrrProgress? _progress;
 
-  TorrentRunResult? _result;
+  TorrentResult? _result;
+
+  /// What the last size check answered with, and the source it was computed
+  /// for. Widget state, because the app records nothing for a check either: the
+  /// answer is about the files the tool walked, and the section is the only
+  /// place it exists. It is keyed by the path so it is not shown for a
+  /// different source — a change to the row is not an answer for the new path
+  /// until the tool has walked it.
+  TorrentResult? _answer;
+
+  String? _answerSource;
 
   /// The flag the row shows while the popup is open. Widget state, because the
   /// change is not applied until the popup is answered: the row shows what the
@@ -154,6 +201,9 @@ class _TorrentSectionState extends State<TorrentSection> {
   /// made.
   bool? _pending;
 
+  /// Whether a call to the tool is going — a run, or a size check. The tool
+  /// cannot be used twice at the same time, so a check is not started while
+  /// another call is going either, and the rows are inactive for both.
   bool _busy = false;
 
   /// Whether the last attempt to open the folder failed. Widget state, because
@@ -172,6 +222,23 @@ class _TorrentSectionState extends State<TorrentSection> {
     );
 
     widget.subscribeSourceChanged(_rebuild);
+    widget.subscribeSourcePick(_sourcePicked);
+
+    // A release can be opened with a source already recorded, so the check is
+    // asked for when the section opens. It runs after the first build, because
+    // the words for a config problem need the locale, which `initState` does
+    // not have.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_check());
+    });
+  }
+
+  /// The source was chosen through the picker. Building again is what reads the
+  /// row again, and the pick is the point the size check is asked for.
+  void _sourcePicked() {
+    _rebuild();
+
+    unawaited(_check());
   }
 
   /// The section builds again, which is what reads the source row again. The
@@ -182,7 +249,85 @@ class _TorrentSectionState extends State<TorrentSection> {
     setState(() {});
   }
 
+  /// Whether the size check runs for this release type (`release_fields.dart`).
+  /// The image folder is the type it does not run for, so nothing about size is
+  /// asked for or said for it, and its run is built from the tracker's maximum
+  /// alone.
+  bool _runsCheck() =>
+      fieldListFor(widget.release.releaseType).checksTorrentSize;
+
+  /// What a run can be asked for at all: there is nothing to hash until the
+  /// user picks the source.
+  bool _hasSource() => widget.release.source.trim().isNotEmpty;
+
+  /// The answer for the source as it is now. An answer is the answer for the
+  /// path it was computed for, so a different path has none until the tool has
+  /// walked it.
+  TorrentResult? _answerForSource() =>
+      _answerSource == widget.release.source ? _answer : null;
+
+  /// Ask the tool for the plan for the source as it is now, and record what it
+  /// answers with. Nothing is asked for a type the check does not run for, for
+  /// a source that is not there, or while another call is going. The key is the
+  /// path as it is here, before the call, so an answer is recorded against the
+  /// files that were walked rather than against whatever the row holds when the
+  /// answer arrives.
+  Future<void> _check() async {
+    if (!mounted || !_runsCheck() || !_hasSource() || _busy) {
+      return;
+    }
+
+    final l10n = AppLocalizations.of(context)!;
+    final source = widget.release.source;
+
+    setState(() => _busy = true);
+
+    final result = await _controller.check();
+
+    if (!mounted) return;
+
+    setState(() {
+      _busy = false;
+      _answer = result;
+      _answerSource = source;
+    });
+
+    // A config problem is the popup, as it is for a run: nothing is kept after
+    // it is closed, because the popup is the answer.
+    if (result case ConfigRejected rejected) {
+      await _showConfigError(l10n, rejected);
+    }
+  }
+
   Future<void> _create(AppLocalizations l10n) async {
+    // The run is built from the check's answer for this source. A path typed
+    // into the row has no answer, because the check is asked for at a pick and
+    // not at every keystroke, so it is asked for here first.
+    var answer = _answerForSource();
+
+    if (answer == null && _runsCheck()) {
+      await _check();
+      answer = _answerForSource();
+    }
+
+    // For a type the check runs for, an answer that is not an accepted plan is
+    // not a run: no piece length the rules allows gives a file the tracker
+    // would accept, or the tool could not answer, or the rules could not be
+    // read. The app does not guess a piece length it cannot know, so the line —
+    // or the popup, for the config — is the whole answer.
+    if (_runsCheck() && answer is! CheckAccepted) {
+      return;
+    }
+
+    // A piece length the search found is asked for as a value; the tool's own
+    // choice is not, because the app states the maximum and lets the tool pick,
+    // as its rule states it.
+    int? exponent;
+
+    if (answer is CheckAccepted && answer.explicit) {
+      exponent = answer.plan.pieceLengthExponent;
+    }
+
     // A run starts from nothing, so a second run does not show the numbers of
     // the previous one while it works.
     setState(() {
@@ -198,6 +343,7 @@ class _TorrentSectionState extends State<TorrentSection> {
 
         setState(() => _progress = progress);
       },
+      pieceLengthExponent: exponent,
     );
 
     if (!mounted) return;
@@ -205,7 +351,7 @@ class _TorrentSectionState extends State<TorrentSection> {
     // Only a run that wrote the file is reported, because the notice says what
     // a run wrote rather than that one happened. A run the configuration
     // refused never started, so it wrote nothing.
-    if (result case RunCompleted(result: MkbrrCreated())) {
+    if (result case ToolAnswer(result: MkbrrCreated())) {
       widget.onFileWritten();
     }
 
@@ -218,7 +364,7 @@ class _TorrentSectionState extends State<TorrentSection> {
     // because no run happened and there is no bar a line would belong to, and
     // because what is wrong is something the user has to change in a file. The
     // section keeps no label for it afterwards: the popup is the answer.
-    if (result case RunConfigRejected rejected) {
+    if (result case ConfigRejected rejected) {
       await _showConfigError(l10n, rejected);
     }
   }
@@ -245,21 +391,19 @@ class _TorrentSectionState extends State<TorrentSection> {
       return;
     }
 
-    // The change is a run, so it is the same single job as a create: nothing
-    // else can use the tool while it is going.
+    // The change is a call, so it is the same single job as a run or a check:
+    // nothing else can use the tool while it is going.
     setState(() => _busy = true);
 
-    final result = await _controller.modify(torrentPath: path, private: value);
+    final outcome = await _controller.modify(torrentPath: path, private: value);
 
     if (!mounted) return;
 
-    // A flag change is a run the tool answered with, so it is recorded as one
-    // was answered: the same shape as a create, with the tool's answer inside.
-    // The configuration gate is not part of a flag change, because the change
-    // does not build a run's arguments.
-    final outcome = RunCompleted(result);
-
-    if (result is MkbrrModified) {
+    // A flag change is an answer the tool gave, so it is recorded the same way
+    // as any other answer: the tool's answer inside the shared result type. The
+    // config case cannot be it, because a flag change builds no run's arguments
+    // from the rules.
+    if (outcome case ToolAnswer(result: MkbrrModified())) {
       // The record has to agree with the file the run changed, so this is the
       // save path rather than the change path: the value is written there and
       // then, and the tab is not marked dirty, because the file is already
@@ -323,7 +467,7 @@ class _TorrentSectionState extends State<TorrentSection> {
   /// content is the words for the case, which are in `_configProblemText`.
   Future<void> _showConfigError(
     AppLocalizations l10n,
-    RunConfigRejected rejected,
+    ConfigRejected rejected,
   ) async {
     await showDialog(
       context: context,
@@ -376,35 +520,88 @@ class _TorrentSectionState extends State<TorrentSection> {
     };
   }
 
-  /// What the section says about the file: what a run wrote, what a flag change
-  /// answered with, or what was already there when the release was opened. The
-  /// tool name is in the strings, as the other tool messages are, and the
-  /// reason a flag change gives is what the tool printed, because a modify that
-  /// cannot process the file still exits 0.
+  /// The words for what the tool answered with. They are the same wherever the
+  /// answer came from — from a run, or from a plan — because the same result
+  /// has the same words (rule 13), and the tool name is in the strings, as the
+  /// other tool messages are. The reason a flag change gives is what the tool
+  /// printed, because a modify that cannot process the file still exits 0, and
+  /// the reason a plan gives is that it printed nothing that can be read as a
+  /// plan.
   ///
-  /// A run the configuration refused has not run, so there is nothing here for
+  /// A call that worked has nothing to say here: a create is answered by the
+  /// line naming the file it wrote, a flag change by the row showing the new
+  /// flag, and a plan by the estimate line, which is the size check's own
+  /// words.
+  String? _toolResultText(AppLocalizations l10n, MkbrrResult result) {
+    return switch (result) {
+      MkbrrCreated(path: final path) => l10n.torrentCreated(path),
+      MkbrrModifyFailed(reason: final reason) => l10n.mkbrrModifyFailed(reason),
+      MkbrrNotPresent() => l10n.mkbrrNotAvailable,
+      MkbrrRunFailed(exitCode: final exitCode) => l10n.mkbrrRunFailed(exitCode),
+      MkbrrRunTimeout() => l10n.mkbrrRunTimeout,
+      MkbrrPlanUnreadable() => l10n.mkbrrPlanUnreadable,
+      // A readable plan is never an answer here: the size check records it as
+      // its own accepted or refused case, which has its own words. The case is
+      // here because the switch has to name every result the tool can answer
+      // with.
+      MkbrrPlanned() => null,
+      MkbrrModified() => null,
+    };
+  }
+
+  /// What the section says about the file: what a run wrote, what a flag change
+  /// answered with, or what was already there when the release was opened.
+  ///
+  /// A call the configuration refused has not run, so there is nothing here for
   /// it: the popup is what says what is wrong, and the section keeps no label
-  /// for it after the popup is closed.
+  /// for it after the popup is closed. A check's answer is not a line about a
+  /// file, so nothing comes from it here; that line is `_checkLine`.
   ///
   /// A flag change that worked has nothing to say for itself: the row showing
   /// the new flag is the answer, and the line naming the file is the same as
   /// before it.
   String? _message(AppLocalizations l10n, String? path) {
     final outcome = switch (_result) {
-      RunConfigRejected() => null,
-      RunCompleted(result: MkbrrCreated(path: final created)) =>
-        l10n.torrentCreated(created),
-      RunCompleted(result: MkbrrModifyFailed(reason: final reason)) =>
-        l10n.mkbrrModifyFailed(reason),
-      RunCompleted(result: MkbrrNotPresent()) => l10n.mkbrrNotAvailable,
-      RunCompleted(result: MkbrrRunFailed(exitCode: final exitCode)) =>
-        l10n.mkbrrRunFailed(exitCode),
-      RunCompleted(result: MkbrrRunTimeout()) => l10n.mkbrrRunTimeout,
-      RunCompleted(result: MkbrrModified()) => null,
+      ConfigRejected() => null,
+      ToolAnswer(result: final result) => _toolResultText(l10n, result),
+      CheckAccepted() => null,
+      CheckRefused() => null,
       null => null,
     };
 
     return outcome ?? (path == null ? null : l10n.torrentAlreadyCreated(path));
+  }
+
+  /// The line the size check's answer is, the line above the Create button, for
+  /// the source it was computed for. The estimate when the file the source
+  /// would make fits under the tracker's rules, and the reason Create is
+  /// disabled when no piece length can make one that fits. The numbers are the
+  /// human form, as a size is shown everywhere else (`file_size.dart`), and a
+  /// piece length is 2^n, the form the tool takes it in, so the line names the
+  /// size the run would write and the length it would be built at.
+  ///
+  /// A config problem is not a line here: it is the popup, and nothing is kept
+  /// after it is closed. The refusal is the error colour, because it is the
+  /// reason Create is disabled. A plan the tool could not answer is the plain
+  /// line, as a run's failure is: it is not a rule the app applied, it is a
+  /// size the app does not know — but it is still an answer a run cannot be
+  /// built from, so the button is disabled for it too.
+  String? _checkLine(AppLocalizations l10n, TorrentResult? answer) {
+    return switch (answer) {
+      CheckAccepted(plan: final plan) => l10n.torrentSizeEstimate(
+        humanFileSize(plan.predictedSize.toString()),
+        humanFileSize(pieceLengthBytes(plan.pieceLengthExponent).toString()),
+      ),
+      CheckRefused(plan: final plan, limit: final limit) =>
+        l10n.torrentSizeError(
+          humanFileSize(plan.predictedSize.toString()),
+          humanFileSize(pieceLengthBytes(plan.pieceLengthExponent).toString()),
+          humanFileSize(limit.toString()),
+        ),
+      ToolAnswer(result: final result) => _toolResultText(l10n, result),
+      ConfigRejected() => null,
+      null => null,
+    };
   }
 
   @override
@@ -419,8 +616,8 @@ class _TorrentSectionState extends State<TorrentSection> {
     // the link points at, so the link is shown only when there is a path to be
     // next to.
     final path = switch (_result) {
-      RunCompleted(result: MkbrrCreated(path: final created)) => created,
-      RunCompleted(result: MkbrrModified(path: final modified)) => modified,
+      ToolAnswer(result: MkbrrCreated(path: final created)) => created,
+      ToolAnswer(result: MkbrrModified(path: final modified)) => modified,
       null => _controller.existingTorrent(),
       _ => null,
     };
@@ -442,7 +639,30 @@ class _TorrentSectionState extends State<TorrentSection> {
     // picks the source. Which of the two wordings is right is the release
     // type's rule (`release_fields.dart`), not something this section can know
     // on its own.
-    final hasSource = widget.release.source.trim().isNotEmpty;
+    final hasSource = _hasSource();
+
+    // The check's answer for the source as it is now, which is what the line
+    // above the Create button says and what Create is built from. It is only
+    // the answer for the path it was computed for, so a different source has
+    // none.
+    final answer = _answerForSource();
+
+    // Create is disabled while a call is going, and for a type the check runs
+    // for it is disabled when the check has answered with something it cannot
+    // be built from: the refusal is the reason no run can make a file the
+    // tracker would accept, and a plan that could not answer says nothing the
+    // app can act on. A type the check does not run for is not gated by an
+    // answer it cannot have.
+    final canCreate =
+        !_busy && (!_runsCheck() || answer == null || answer is CheckAccepted);
+
+    final checkLine = _checkLine(l10n, answer);
+
+    // The refusal is the error colour because it is the reason Create is
+    // disabled; every other answer is the plain line, as a run's failure is.
+    final checkStyle = answer is CheckRefused
+        ? theme.textTheme.bodySmall!.copyWith(color: theme.colorScheme.error)
+        : theme.textTheme.bodySmall;
 
     // The row is drawn only when there is something the flag applies to
     // (rule 14): a source a run would hash, or a file whose flag it is. With
@@ -463,15 +683,11 @@ class _TorrentSectionState extends State<TorrentSection> {
         key: const ValueKey('torrentSection'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // The button is below the private checkbox. It is not there when
-          // there is nothing it can run on. It is disabled while a run is
-          // going: the tool cannot be run twice on the same output at the same
-          // time.
           SectionTitle(title: l10n.torrentSectionTitle),
           const SizedBox(height: 12),
           // The flag is what a run is asked for, so the row is the first
           // thing under the title, and only when there is something it applies
-          // to. It is inactive while a run is going, and when the file cannot
+          // to. It is inactive while a call is going, and when the file cannot
           // be read, because a row cannot show a flag it has not read.
           if (applies) ...[
             Row(
@@ -493,16 +709,6 @@ class _TorrentSectionState extends State<TorrentSection> {
                 style: theme.textTheme.bodySmall,
               ),
             ],
-          ],
-          if (hasSource) ...[
-            const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: FilledButton(
-                onPressed: _busy ? null : () => _create(l10n),
-                child: Text(l10n.torrentButton),
-              ),
-            ),
           ],
           if (_progress != null) ...[
             const SizedBox(height: 12),
@@ -549,6 +755,31 @@ class _TorrentSectionState extends State<TorrentSection> {
             TextButton(
               onPressed: _open,
               child: Text(widget.release.directoryPath),
+            ),
+          ],
+          // The size check's answer, the line above the button: the estimate
+          // when the file the source would make fits, and the reason Create is
+          // disabled when nothing does. It is the answer for the source it was
+          // computed for, so it is not drawn for another one, and it is not
+          // drawn for a type the check does not run for, which has no answer at
+          // all.
+          if (checkLine != null) ...[
+            const SizedBox(height: 8),
+            Text(checkLine, style: checkStyle),
+          ],
+          // The button is the last thing in the section, below the lines, so
+          // the answer about the size is what the user reads before the action
+          // that is gated on it. It is not drawn when there is nothing a run
+          // could hash (rule 14), and it is disabled while a call is going and
+          // for an answer a run cannot be built from.
+          if (hasSource) ...[
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton(
+                onPressed: canCreate ? () => _create(l10n) : null,
+                child: Text(l10n.torrentButton),
+              ),
             ),
           ],
         ],

@@ -31,9 +31,12 @@ because the tool's default is `<source basename>.torrent` written in the working
 directory, and `ToolRunner` does not set one (`ai/bundled_native_tools.md`).
 
 The app passes no tracker or comment. It passes the piece length as the rule
-§The rules a tracker has states, as 2^n, and passes nothing when the tracker has
-no rule for it, which is the tool's unlimited. A run whose rules cannot be read
-is not started at all. It does not retry.
+§The rules a tracker has states, as 2^n — the one the size check found for the
+release when the search raised it, and the tracker's maximum otherwise — and
+passes nothing when the tracker has no rule for it, which is the tool's
+unlimited. The two forms are never both stated, because the app passes one of
+them: the value the check found, or the maximum. A run whose rules cannot be
+read is not started at all. It does not retry.
 
 The file is an output, not a record: nothing is written to `release.json` or
 `images.json`, so the app keeps no state for it and a run writes over whatever
@@ -98,12 +101,84 @@ What the rules decide when a run is made:
   maximum file size. A file is the pieces' hashes plus the rest of the info
   dictionary, so for one release the cap on the file says a piece cannot be
   smaller than the release divided by the file — a minimum that belongs to one
-  release rather than to the tracker, so it is not stored as a rule.
+  release rather than to the tracker, so it is not stored as a rule, and the app
+  finds it by asking the tool for a plan (§The size check).
 - A release that cannot meet both is said as what it is: a run that cannot
-  make a file the tracker would accept is not a run that makes one anyway.
+  make a file the tracker would accept is not a run that makes one anyway
+  (§The size check).
 
 The two are maxima, so a smaller piece is always allowed, and nothing here
 chooses a length for a release that fits under both.
+
+## The size check
+
+Before a run the app asks the tool what the file would be, with `--plan`: the
+tool walks and filters the source exactly as a create does, chooses a piece
+length, and prints the plan as one JSON object instead of hashing content and
+writing a file (`ai/bundled_native_tools.md` §Arguments). Nothing is written and
+the output folder is not created, so a plan is not an output and has no progress
+to show: it is an answer about the source, and the size is known before a run
+that reads every byte.
+
+```
+mkbrr create <release.source> --private=<the flag the release has> --plan
+```
+
+The arguments are the same as a run's, with `--plan` and no `--output`, because
+the first plan has to be the one a run would be built from: the piece length the
+tool would choose for these files, capped at the tracker's maximum. What the
+plan answers with for `tracker_size_limit` is 0, because the app passes no
+tracker URL and the tool has no tracker rule to apply, so the only limits the
+app knows are the ones in `tracker_config.dart`, and the comparison is the
+app's.
+
+An answer the tracker's maximum file size refuses is not an answer a run can be
+built on, so the piece length is raised one exponent at a time through the range
+`lib/service/torrent/piece_length.dart` states, and the search stops at the
+first answer it accepts. The predicted size falls as the piece length rises — a
+file is the pieces' hashes plus the rest of the info dictionary, so a bigger
+piece means fewer pieces — so the first answer accepted is the smallest piece
+length the app can be asked for, and the range is walked upward from the
+exponent the tool chose. Its ends are:
+
+- the upper one is the tracker's maximum when it has one, otherwise the largest
+  exponent the tool can be asked for at all, 27;
+- the lower one is the exponent above the tool's own choice, and never below the
+  first exponent the tool accepts as an explicit value, 16, because its automatic
+  choice can be below that range and a value it refused there cannot be
+  asked for.
+
+The acceptance rule and the range are pure functions over the answer and the
+rules, as `tracker_config.dart` is over the decoded file, so they are testable
+without running the tool (`test/piece_length_test.dart`). The range is the order
+to ask in, not a list of sizes: a search cannot know a size without asking the
+tool, because the rest of the info dictionary is the file names.
+
+Nothing is chosen for a release that fits, as §The rules a tracker has states,
+so a run for one states only the maximum, as it did before the check existed.
+
+The check is asked for at the two points a source is chosen: when the user picks
+one through the picker, and when a release is opened with a source already
+recorded. Typing in the source row does not call the tool, because a path typed
+one keystroke at a time is not something to walk once per character, so the pick
+is the editor's own notice for the check, separate from the row's rebuild (rule
+3).
+
+Which types the check runs for is the release type's rule —
+`FieldList.checksTorrentSize` in `lib/feature/release/release_fields.dart`, a
+marker of the same shape the placeholder wordings are read from through
+`sourceKind`, so the section does not decide it on its own — true for the four
+types whose sections are stacked and false for the image folder. For a type it
+does not run for, nothing about size is asked for or said, and its run is built
+from the tracker's maximum alone.
+
+What an answer is, and what it gates, is in §The section. For a type the check
+runs for, a run is asked for only when the check has answered with an accepted
+piece length: the refusal is the reason no run can make a file the tracker would
+accept, and an answer that gives no piece length says nothing the app can act
+on, so the app does not guess a length it cannot know. A run asked for the piece
+length the search found states it as a value; one built from the tool's own
+choice states the maximum, as above.
 
 ## Progress
 
@@ -136,10 +211,14 @@ exists.
 
 ## The section
 
-Its title row has no action. The **Create** button is below the Private flag
-checkbox, and the whole section is capped at 1000 px when it is full width. The
-button is disabled while a run is going: the tool cannot run twice on the same
-output at the same time.
+Its title row has no action. The **Create** button is the last thing in the
+section, below the lines it draws, so the answer about the size is what the user
+reads before the action that is gated on it. The whole section is capped at 1000
+px when it is full width. The button is disabled while a call is going, and
+while the size check has answered with something a run cannot be built from: the
+tool cannot run twice at the same time, and a run that cannot make a file the
+tracker would accept is not a run that makes one anyway (§The rules a tracker
+has, §The size check).
 
 With no source picked there is nothing to hash, so the title row is drawn with
 nothing on the right — the same row as one with an action — and the section says
@@ -153,7 +232,15 @@ section says when it has nothing else to say.
 The source is not state this section holds, and typing in the source row does
 not rebuild the editor, so the section registers its rebuild with the editor —
 the widget that owns that row — and the editor calls it when the row is written
-to. A plain callback, not a listener (rule 3).
+to. A plain callback, not a listener (rule 3). The pick is a separate notice for
+the same reason: the size check is asked for at a pick, not at every keystroke,
+so the two are two callbacks.
+
+The check's answer is widget state, as the run's outcome is, because the app
+records nothing for a plan either. It is keyed by the path it was computed for,
+so an answer is not shown for a different source until the tool has walked that
+one: an answer is the answer for the files the tool walked. A check has no bar,
+because `--plan` reports no progress; the line is the whole answer.
 
 Both of this feature's runs write a file: a create makes one, a flag change
 rewrites one that is already there. So a run ends by telling the editor what it
@@ -164,18 +251,31 @@ without building again (rule 3). A run that wrote nothing says nothing, because
 the notice is about what a run wrote.
 
 Below the title row is the Private flag row, drawn only when the flag applies to
-something (§The Private flag), then the Create button, then the bar and the
-percentage, then the rate and the time left as two labelled lines, then what the
-run ended with — the path written, or the reason it did not. A line is drawn
-only when the tool reported that field. The outcome is said in the section
-rather than in a snackbar, because the section is already the thing that shows
-the run. A config problem is the exception: no run happened, so there is no bar
-a line could belong to, and its words are shown as the popup with Close, as the
-house shows a failure the user has to act on (§The rules a tracker has). Nothing
-in the section keeps them after the popup is closed. The popup is capped at
-`popupMaxWidth`, as the rule `ai/doc.md` §2 states: a dialog given no
-constraints of its own is limited only by the screen, and the list of values one
-case names is longer than the cap, so it is shown as lines.
+something (§The Private flag), then the bar and the percentage, then the rate
+and the time left as two labelled lines, then what the run ended with — the path
+written, or the reason it did not. A line is drawn only when the tool reported
+that field. Then the size check's line for the source it was computed for (§The
+size check): the estimate — the size the file would be and the piece length it
+was predicted at — when the answer fits, and the reason Create is disabled when
+no piece length the rules allow gives a file the tracker would accept. The
+numbers are the human form, as a size is shown elsewhere
+(`lib/feature/release/file_size.dart`), and a piece length is 2^n, the form the
+tool takes it in. The refusal is drawn in the error colour, because it is the
+reason the button is disabled; a plan the tool could not answer is the plain
+line a run's failure is, because it is not a rule the app applied but a size the
+app does not know. Then the **Create** button, as the last thing in the section,
+below the lines, so the answer about the size is what is read before the action
+that is gated on it. The outcome is said in the section rather than in a
+snackbar, because the section is already the thing that shows the run. A config
+problem is the exception: no call happened, so there is no bar a line could
+belong to, and what is wrong is a change the user has to make to a file, which
+is what a popup is for — the same popup whether the rules were needed by the
+check or by a run, since both build their arguments from them, and it is what
+the check shows when the section opens. Nothing in the section keeps them after
+the popup is closed. The popup is capped at `popupMaxWidth`, as the rule
+`ai/doc.md` §2 states: a dialog given no constraints of its own is limited only
+by the screen, and the list of values one case names is longer than the cap, so
+it is shown as lines.
 
 A release opened again can already have the file. The app records nothing for
 it, so the file on disk is the only thing that says a run happened, and the
@@ -271,15 +371,24 @@ trackers, which is what a user changing the flag on an existing file expects.
 The wrapper returns typed results and the widget maps them to localized text
 (rule 13):
 
-* ran and wrote the file — the path
-* a flag change that worked — nothing, because the row showing the new flag is
-  the answer
-* a flag change the tool could not make — the reason it printed, which is the
-  only thing a modify failure says, because the exit code is 0
-* not in the bundle — the installation is incomplete
-* exited with a non-zero code — the code, including the case where the source no
-  longer exists
-* timed out — the call ran past the 60 minute window the app gives a create call
+* * ran and wrote the file — the path * a flag change that worked — nothing,
+  because the row showing the new flag is the answer * a flag change the tool
+  could not make — the reason it printed, which is the only thing a modify
+  failure says, because the exit code is 0 * not in the bundle — the
+  installation is incomplete * exited with a non-zero code — the code, including
+  the case where the source no longer exists * timed out — the call ran past the
+  60 minute window the app gives a create call * a plan that printed nothing
+  that can be read as one — the size is not known. The tool writes a plan as one
+  JSON object, so no object, or one without the two fields the app reads, is
+  this case; the exit code is 0 for it, so the exit code is not what says
+  whether a plan answered
+
+The controller's results are typed the same way, and the cases are shared by a
+check and a run, because the same rule applies to both: the config gate comes
+first — a call whose arguments cannot be built from rules that cannot be read is
+not started — then the tool's answer, then for a check the accepted piece length
+and the refusal (`lib/feature/torrent/torrent_controller.dart`). The words for
+each are the section's, as the words for every result are (rule 13).
 
 The tool is on the System Check page as the fifth row, checked with the
 `version` subcommand (`ai/bundled_native_tools.md`).

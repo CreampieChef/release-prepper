@@ -933,6 +933,16 @@ class AppLocalizationsRu extends AppLocalizations {
       'Файл не читается как торрент, поэтому его флаг прочитать нельзя.';
 
   @override
+  String torrentSizeEstimate(String size, String piece) {
+    return 'Ожидаемый размер файла торрента: $size при длине куска $piece.';
+  }
+
+  @override
+  String torrentSizeError(String size, String piece, String limit) {
+    return 'Торрент из этих файлов создать нельзя: даже при наибольшей возможной длине куска ($piece) файл был бы $size, что больше предела $limit, который разрешает трекер.';
+  }
+
+  @override
   String get mkbrrNotAvailable =>
       'mkbrr недоступен. Он входит в состав приложения, поэтому установка неполная.';
 
@@ -948,6 +958,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String mkbrrModifyFailed(String reason) {
     return 'mkbrr не смог изменить флаг: $reason.';
   }
+
+  @override
+  String get mkbrrPlanUnreadable =>
+      'mkbrr не напечатал план, который можно прочитать, поэтому размер неизвестен.';
 
   @override
   String get configErrorTitle => 'Файл tracker_config.json некорректный.';

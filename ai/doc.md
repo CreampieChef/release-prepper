@@ -896,6 +896,32 @@ data (`ai/release_structure.md` §4). The URLs are stored per image and per
   the source row does not rebuild the editor, so the section registers its
   rebuild
   with the editor, which calls it when that row is written to (rule 3).
+  The pick is its own notice for the same reason: the size check is asked for
+  when a source is chosen — at a pick, and when a release is opened with a
+  source already recorded — not at every keystroke, because a path typed one
+  character at a time is not something the tool should be asked to walk once per
+  character. The size check (`ai/torrents.md` §The size check) asks the tool for
+  a plan, which is the same call with `--plan` and no output: the tool walks and
+  filters the source as a run does and prints what the file would be instead of
+  hashing and writing, so the size is known before a run that reads every byte.
+  The first plan is the one a run would be built from; when its answer is over
+  the tracker's maximum file size the piece length is raised one exponent at a
+  time through the range `lib/service/torrent/piece_length.dart` states, and the
+  search stops at the first answer the rules accept — that being the smallest
+  length the app can be asked for, because the predicted size falls as the piece
+  length rises. The acceptance rule and the range are pure functions over the
+  answer and the rules, so they are testable without running the tool. What an
+  answer is, and what a run is built from, is what the check gates: for a type
+  it runs for, a run is not asked for without an accepted piece length, and
+  Create is disabled for an answer the app cannot act on. Whether it runs at all
+  is the release type's rule (`FieldList.checksTorrentSize`), and the image
+  folder is the type it does not run for, so its run is built from the tracker's
+  maximum alone, as it was before the check existed. A check has no bar, because
+  a plan reports no progress: the line above the Create button — the estimate
+  when the file fits, and the reason Create is disabled when nothing does — is
+  the whole answer, and it is keyed to the source it was computed for, so it is
+  not shown for another one. The refusal is drawn in the error colour, because
+  it is the reason the button is disabled.
   The section shows what the tool reports while it works: the percentage, the
   rate in the bracket before it, and the time left in the pair after it, so
   `ToolRunner` has an optional `onOutput` callback; the wrapper reads those
@@ -1738,7 +1764,11 @@ lib/
   whether a field may be
                                  empty when a message is generated, and which
   type states its rules
-                                 at all + the labels the widgets resolve through
+                                 at all + the marker for whether the size check
+                                 runs for the type, which is what says whether
+                                 the section asks for a plan and gates its
+                                 button on the answer, as the labels the widgets
+                                 resolve through
   AppLocalizations,
                                  per type where a name is worded differently
       field_validation.dart the value rules a field list states, as a pure
@@ -2361,24 +2391,37 @@ lib/
                                 call is given the file the app writes, so the
   one
                                 the run changes is the one the section shows.
-                                The create call reads the store at the point of
-                                the run and passes the maximum piece length as
-                                the rules answer with it for the release's
-                                tracker; the conversion to 2^n is the wrapper's,
-                                so the controller passes the byte count, and no
-                                rule is passed as nothing. A file the reader
-                                rejects gates the run, so its result is the case
-                                the reader states, and a run that happened is
-                                the tool's answer: two cases, one for the gate
-                                and one for the tool.
-      torrent_section.dart      TorrentSection: the title, the Private flag
-                                checkbox with the Create button below it, capped at
-                                the shared 1000 px section cap. The Private flag
-                                row under
-                                it, the progress bar and the
-                                percentage, the rate and the time left as the
-                                tool reports them, then what the run ended
-                                with. The bar is drawn only once a run has
+                                The calls read the store at the point of the
+                                call and pass the maximum piece length as the
+                                rules answer with it for the release's tracker;
+                                the conversion to 2^n is the wrapper's, so the
+                                controller passes the byte count, and no rule is
+                                passed as nothing. A file the reader rejects
+                                gates a call, so its result is the case the
+                                reader states. The size check is the plan call:
+                                the first answer is the one a run would be built
+                                from, and when the rules refuse it the piece
+                                length is raised through the range
+                                service/torrent/piece_length.dart states,
+                                stopping at the first answer they accept. The
+                                results are one shared set for a check and a
+                                run, because the gate and the tool's failure are
+                                the same rule for both: the case the reader
+                                states, the tool's answer, the accepted piece
+                                length, and the refusal. A run is built from the
+                                answer the check gave for the source it was
+                                asked for; an answer that is not an accepted
+                                piece length is not a run, and for a type the
+                                check does not run for the run is built from the
+                                maximum alone.
+      torrent_section.dart      the title, the Private flag checkbox row under
+                                it, then the progress bar and the percentage,
+                                the rate and the time left as the tool reports
+                                them, then what the run ended with, then the
+                                size check's line, and the Create button as the
+                                last thing in the section, below the lines,
+                                capped at the shared 1000 px section cap. The
+                                bar is drawn only once a run has
                                 started, because before a run there is nothing
                                 to show; the percentage and the outcome are
                                 widget state, because the app records nothing
@@ -2403,7 +2446,24 @@ lib/
                                 state this section holds, so it registers its
                                 rebuild with the editor, which calls it when
   that
-                                row is written to. The flag row shows what the
+                                row is written to. The pick is its own notice,
+                                because the size check is asked for at a pick
+                                and at the section opening with a source already
+                                recorded, not at every keystroke. The check's
+                                answer is widget state too, keyed by the path it
+                                was computed for, so it is not shown for a
+                                different source. A check has no bar, because a
+                                plan reports no progress: the line at the end of
+                                the section is the whole answer — the estimate
+                                when the file the source would make fits, and
+                                the reason Create is disabled when no piece
+                                length can make one that fits. The refusal is
+                                the error colour, because it is the reason the
+                                button is disabled; a plan the tool could not
+                                answer is the plain line a run's failure is,
+                                because it is not a rule the app applied but a
+                                size it does not know. The flag row shows what
+                                the
                                 file states when one is on disk, and the value
                                 in release.json only when there is none, as the
                                 file is what the flag describes. The row is not
@@ -3345,6 +3405,20 @@ lib/
                                 output, because a modify that cannot process the
                                 file still exits 0
   (`ai/bundled_native_tools.md`)
+                                plan() is the size check's call: the same
+                                arguments as create() with `--plan` and no
+                                output, at the runner's default window because
+                                nothing is hashed, and the two fields of the
+                                JSON object the tool prints are read — the
+                                exponent it chose and the size the file would
+                                be. A run that prints no object, or one without
+                                those two fields, is its own case, because a
+                                plan that answered nothing still exits 0
+                                (`ai/bundled_native_tools.md` §What a plan
+                                prints). An exponent the search raised to is
+                                stated as a value, and the maximum is stated
+                                only when the tool's own choice was the one
+                                accepted.
     photosets/
       photoset_scanner.dart PhotosetScanner: reads the picked folder, decides
   which entries
@@ -3485,6 +3559,28 @@ lib/
                                 after its own probe, in the order the listing
                                 gives the files (`ai/picking.md` §7).
     torrent/
+      piece_length.dart         piece_length.dart planIsAccepted(): whether the
+                                file a plan predicts is one the tracker would
+                                accept, and searchExponents(): the exponents a
+                                search can ask for, in the order it tries them.
+                                A pure function over the answer and the rules,
+                                like `tracker_config.dart` is over the decoded
+                                file, so the rule can be tested without running
+                                the tool. The predicted size falls as the piece
+                                length rises, so the range is walked upward from
+                                the exponent the tool chose and the first answer
+                                accepted is the smallest the app can be asked
+                                for; its ends are the tracker's maximum when it
+                                has one, otherwise the tool's 27, and never
+                                below the first exponent the tool accepts as an
+                                explicit value, 16, because its own automatic
+                                choice can be below that range. A range is the
+                                order to ask in, not a list of sizes: a search
+                                cannot know a size without asking the tool,
+                                because the rest of the info dictionary is the
+                                file names. + pieceLengthBytes(): 2^n, the piece
+                                length an exponent is, which is what the
+                                section's line names.
       torrent_file.dart         readPrivateFlag(): the Private flag as a torrent
                                 file states it — the two dictionaries it can be
   in
@@ -5622,7 +5718,8 @@ not something the user installs. The Torrent family (`torrentSectionTitle`,
 `torrentPickFileFirst`, `torrentPickFolderFirst`, `torrentPrivateLabel`,
 `torrentPrivateTitle`, `torrentPrivateMessage`, `torrentPrivateValuePrivate`,
 `torrentPrivateValueNotPrivate`, `torrentPrivateConfirm`,
-`torrentPrivateNotReadable`) is in both files and is used by
+`torrentPrivateNotReadable`, `torrentSizeEstimate`, `torrentSizeError`,
+`mkbrrPlanUnreadable`) is in both files and is used by
 `torrent_section.dart`. `torrentProgress` is the bar's "{percent}%" text with
 one int placeholder; `torrentSpeed` and `torrentEta` are the `Label: {value}`
 lines with one String placeholder each, because what the tool reports is text
@@ -5645,6 +5742,18 @@ since `cancel` is the shared one. `torrentPrivateNotReadable` is what the row
 says when the file cannot be read, and `mkbrrModifyFailed` is the reason the
 tool printed, with one String placeholder, because a modify that cannot process
 the file still exits 0 and the reason is the only thing it says.
+The size check's two lines are keys of the same family: `torrentSizeEstimate`
+with two String placeholders — the predicted size, and the piece length the
+answer was for — and `torrentSizeError` with a third for the tracker's maximum.
+They take Strings rather than ints because the numbers are shown in the human
+form the app uses for a size everywhere (`file_size.dart`) and a piece length as
+2^n, the form the tool takes it in, so the section formats them and passes the
+text, as `torrentSpeed` does for what the tool reports. `mkbrrPlanUnreadable` is
+the plan's own case, with no placeholder, because a plan that prints nothing
+readable still exits 0: there is no code to state and no size to show. The
+refusal is the error colour and this is the plain line a run's failure is, so
+the two are separate keys rather than one key drawn two ways, and the estimate
+line is drawn only for an answer the rules accept.
 The config problem family (`configErrorTitle`, `configNotReadable`,
 `configNotJson`, `configMissingKey`, `configWrongShape`, `configNotExpressible`,
 `configUnknownTracker`, `configWriteFailed`) is in both files and is used by
@@ -7202,7 +7311,8 @@ It also covers the piece length: the maximum is asked for as 2^n, with the
 exponent the value has, and no rule is no flag. The values the test gives are
 ones the reader accepts, which is what the config test is for.
 `test/torrent_section_test.dart` covers the section: the 1000 px section cap and
-the Create button below the Private flag checkbox, not in the title row. The bar
+the Create button being the last thing the section draws, below the flag row and
+the check line, and not in the title row. The bar
 and the percentage as the callback reports them, the rate
 and the time left as the lines that are drawn only when the segment had them,
 the button disabled while a run is going, the output path built from the release
