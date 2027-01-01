@@ -579,10 +579,11 @@ void main() {
     expect(release.items.map((item) => item.path), ['set01']);
   });
 
-  // What the scan could not read is recorded in the log with the reason. The page
-  // names the photo, and a name is not a reason: a page shows the state for a
-  // moment, and the log is where a run is read back from. Nothing is written for
-  // what was read, because a real pack is tens of thousands of photos.
+  // What the scan could not read is recorded in the log with the reason. The
+  // page names the photo, and a name is not a reason: a page shows the state
+  // for a moment, and the log is where a run is read back from. Nothing is
+  // written for what was read, because a real pack is tens of thousands of
+  // photos.
   test('what the scan could not read is logged with the reason', () async {
     final log = FakeToolLog();
 

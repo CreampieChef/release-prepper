@@ -26,9 +26,9 @@ class FakePornolabClient implements PornolabClient {
   /// result, so what a widget holds while a call is running is observable.
   Completer<PornolabResult>? loginPending;
 
-  /// What each login was given, as the log directory, the username, the password,
-  /// the captcha's field name and the code. The last two are empty for the login
-  /// that asks for neither, which is the shape a run makes.
+  /// What each login was given, as the log directory, the username, the
+  /// password, the captcha's field name and the code. The last two are empty
+  /// for the login that asks for neither, which is the shape a run makes.
   final loginCalls = <List<String>>[];
 
   /// What each save was given, as the cookie, the forum id, the draft id, the

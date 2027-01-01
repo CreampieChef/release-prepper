@@ -55,14 +55,14 @@ final class HeaderRead {
   /// Why the header could not be read. This is not text for the page: the page
   /// names the photo, as rule 13 gives it, and the log is where the reason is
   /// read back. It is the exception as the exception reported it when the read
-  /// itself could not happen, and one of the phrases below for a case the reader
-  /// can name without an exception.
+  /// itself could not happen, and one of the phrases below for a case the
+  /// reader can name without an exception.
   final String? error;
 }
 
-// The cases a header read ends on, as the log records them. A read that threw is
-// not one of these, because what it threw with is the reason, and that is what
-// the log keeps (`ai/photoset_pack.md` §4).
+// The cases a header read ends on, as the log records them. A read that threw
+// is not one of these, because what it threw with is the reason, and that is
+// what the log keeps (`ai/photoset_pack.md` §4).
 const headerIsEmpty = 'the header is empty';
 
 const headerIsNotAFormat =
@@ -97,9 +97,9 @@ Future<HeaderRead> readImageDimensionsFrom(HeaderBytes read) async {
 /// builds — the same reason `ImagesStore.loadSync` exists. The same parsers and
 /// the same rule, including the walk reading on rather than from the start
 /// again. The walk cannot be shared between the two, since one of them cannot
-/// await, so it is written twice and the parsers are not. The caller lays a tile
-/// it cannot measure out as a square; the reason is for the log, not for the
-/// grid.
+/// await, so it is written twice and the parsers are not. The caller lays a
+/// tile it cannot measure out as a square; the reason is for the log, not for
+/// the grid.
 HeaderRead readImageDimensionsSync(String path) {
   RandomAccessFile? file;
 
@@ -117,8 +117,8 @@ HeaderRead readImageDimensionsSync(String path) {
 
     return _otherDimensions(start);
   } catch (error) {
-    // A file that cannot be read is not measured, and what it failed with is the
-    // reason the log records.
+    // A file that cannot be read is not measured, and what it failed with is
+    // the reason the log records.
     return HeaderRead.failed('$error');
   } finally {
     file?.closeSync();
@@ -162,11 +162,11 @@ Future<HeaderRead> readImageDimensions(String path) async {
 // The walk ends on one thing only: the source running out. A header that is not
 // walkable does not end it, because the walk cannot know that a segment it has
 // not read is not a frame, so it reads on; if no frame is ever reached, the
-// answer is that the photo ended before its frame marker. That is the only reason
-// a header read can give, and it is a statement about the photo rather than about
-// the bytes it was given — which is why the phrase is worth keeping. Only the
-// bytes the walk is given are an answer, so it cannot tell a segment it has not
-// read from one that is not a frame until it runs out of them.
+// answer is that the photo ended before its frame marker. That is the only
+// reason a header read can give, and it is a statement about the photo rather
+// than about the bytes it was given — which is why the phrase is worth keeping.
+// Only the bytes the walk is given are an answer, so it cannot tell a segment
+// it has not read from one that is not a frame until it runs out of them.
 Future<HeaderRead> _walkJpeg(HeaderBytes read, List<int> have) async {
   final bytes = [...have];
 
@@ -213,9 +213,9 @@ HeaderRead _walkJpegSync(RandomAccessFile file, List<int> have) {
 const _identifyBytes = 40;
 
 // How far the JPEG walk reads at a time. The frame is normally the first thing
-// after a small metadata segment, so the walk reaches it in one or two steps, and
-// a step is what keeps the bytes it asks for the bytes its markers reach rather
-// than the whole photo.
+// after a small metadata segment, so the walk reaches it in one or two steps,
+// and a step is what keeps the bytes it asks for the bytes its markers reach
+// rather than the whole photo.
 const _jpegStep = 1 << 10;
 const _jpegMagic = [0xFF, 0xD8];
 const _pngMagic = [0x89, 0x50, 0x4E, 0x47];

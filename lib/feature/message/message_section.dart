@@ -57,26 +57,27 @@ import 'screenshot_layout.dart';
 /// Regenerating replaces what is in the box: the render is the source of truth.
 /// The title is read-only, so it has no edit path.
 ///
-/// What the box shows is a render of the values the template reads, so when those
-/// values change it is no longer what a render would produce, and the section
-/// goes back to its placeholder: the title line and the box are cleared, and the
-/// two files go with them, because the files always match what the section shows.
-/// The two things that change those values are outside this widget — the form
-/// and the Upload section — so the editor, the widget that places both, tells
-/// this one through a plain callback (rule 3): when a field is written through
-/// its single write path, and when a run ends. A field is any field, including
-/// the ones the app fills, because the message reads the values rather than the
-/// rows. An image is only a change when the run added a URL the message reads:
-/// a run that wrote nothing, and a generation run that wrote files without URLs,
-/// change what the render would produce by nothing, so they do not clear the box.
-/// The reset is silent — it is not an error, and the section is already the thing
-/// that shows the message.
+/// What the box shows is a render of the values the template reads, so when
+/// those values change it is no longer what a render would produce, and the
+/// section goes back to its placeholder: the title line and the box are
+/// cleared, and the two files go with them, because the files always match what
+/// the section shows. The two things that change those values are outside this
+/// widget — the form and the Upload section — so the editor, the widget that
+/// places both, tells this one through a plain callback (rule 3): when a field
+/// is written through its single write path, and when a run ends. A field is
+/// any field, including the ones the app fills, because the message reads the
+/// values rather than the rows. An image is only a change when the run added a
+/// URL the message reads: a run that wrote nothing, and a generation run that
+/// wrote files without URLs, change what the render would produce by nothing,
+/// so they do not clear the box. The reset is silent — it is not an error, and
+/// the section is already the thing that shows the message.
 ///
-/// The first row after the section's title is the checkbox for the app signature
-/// (`ai/description_template.md` §App signature), above the title line. The flag
-/// is part of `release.json`, so the write is the editor's: this widget builds
-/// the row but does not own the record, and the notice that write sends is what
-/// clears the box, because the flag is part of what a render would produce.
+/// The first row after the section's title is the checkbox for the app
+/// signature (`ai/description_template.md` §App signature), above the title
+/// line. The flag is part of `release.json`, so the write is the editor's: this
+/// widget builds the row but does not own the record, and the notice that write
+/// sends is what clears the box, because the flag is part of what a render
+/// would produce.
 ///
 /// The two flag rows — the signature checkbox and the row of shapes — are
 /// drawn only while the generation gate is open (rule 14): before any image
@@ -87,12 +88,13 @@ import 'screenshot_layout.dart';
 /// opens the gate, which is the rebuild this section registers with the editor.
 ///
 /// The shape the screenshot block has is chosen here, for the type that can
-/// choose it: the row of radio buttons is the row after the checkbox. The choice
-/// is part of `release.json`, so it is written through the editor's single write
-/// path rather than by this widget — it builds the row, but it does not own the
-/// record. Choosing a shape changes what a render would produce, so it goes
-/// through the same reset as a field: the box and the two files go back to the
-/// placeholder, and the next generation uses the shape chosen.
+/// choose it: the row of radio buttons is the row after the checkbox. The
+/// choice is part of `release.json`, so it is written through the editor's
+/// single write path rather than by this widget — it builds the row, but it
+/// does not own the record. Choosing a shape changes what a render would
+/// produce, so it goes through the same reset as a field: the box and the two
+/// files go back to the placeholder, and the next generation uses the shape
+/// chosen.
 ///
 /// Copying to the clipboard stays here: reading and writing the clipboard are
 /// UI actions, like the file picker, not controller side effects.
@@ -111,13 +113,14 @@ class MessageSection extends StatefulWidget {
   final Release release;
 
   /// Registers this section's rebuild with the editor, which calls it when an
-  /// upload run ends: whether the generation can run is state the Upload section
-  /// changes, so this one cannot read it on its own.
+  /// upload run ends: whether the generation can run is state the Upload
+  /// section changes, so this one cannot read it on its own.
   final void Function(void Function() rebuild) subscribeImagesChanged;
 
-  /// Registers this section's reset with the editor, which calls it when a field
-  /// is written through its single write path. The form is not this widget, so
-  /// the values the message reads are something it cannot see change (rule 3).
+  /// Registers this section's reset with the editor, which calls it when a
+  /// field is written through its single write path. The form is not this
+  /// widget, so the values the message reads are something it cannot see change
+  /// (rule 3).
   final void Function(void Function() rebuild) subscribeFieldsChanged;
 
   /// Reports the fields a generation refused to the editor. The section shows
@@ -127,21 +130,21 @@ class MessageSection extends StatefulWidget {
   final void Function(List<FieldProblem>) onFieldsRefused;
 
   /// Reports the chosen block shape to the editor, which is the widget with the
-  /// write path for what `release.json` stores. A plain callback, not a listener
-  /// (rule 3), the same shape as the two above.
+  /// write path for what `release.json` stores. A plain callback, not a
+  /// listener (rule 3), the same shape as the two above.
   final void Function(ScreenshotLayout layout) onScreenshotLayoutChanged;
 
-  /// Reports the chosen signature flag to the editor, which is the widget with the
-  /// write path for what `release.json` stores. A plain callback, not a listener
-  /// (rule 3), the same shape as the three above.
+  /// Reports the chosen signature flag to the editor, which is the widget with
+  /// the write path for what `release.json` stores. A plain callback, not a
+  /// listener (rule 3), the same shape as the three above.
   final void Function(bool include) onAppSignatureChanged;
 
-  /// Reports that the message changed: a generation wrote the two files, a reset
-  /// removed them, or an edit in the box wrote one. The Upload draft section sends
-  /// what the files hold, so it is the widget that needs to know, and it cannot
-  /// see this one. A plain callback, not a listener (rule 3), the same shape as
-  /// the three above; the editor is the widget that places both, so it is where
-  /// they meet.
+  /// Reports that the message changed: a generation wrote the two files, a
+  /// reset removed them, or an edit in the box wrote one. The Upload draft
+  /// section sends what the files hold, so it is the widget that needs to know,
+  /// and it cannot see this one. A plain callback, not a listener (rule 3), the
+  /// same shape as the three above; the editor is the widget that places both,
+  /// so it is where they meet.
   final void Function() onMessageChanged;
 
   @override
@@ -156,9 +159,9 @@ class _MessageSectionState extends State<MessageSection> {
   static const _textMaxHeight = 1000.0;
 
   /// Whether every image the message reads is uploaded to the poster hoster.
-  /// Widget state: it decides whether the section offers the Generate button, and
-  /// a run in another section is what changes it, so the rebuild the editor calls
-  /// reads it again.
+  /// Widget state: it decides whether the section offers the Generate button,
+  /// and a run in another section is what changes it, so the rebuild the editor
+  /// calls reads it again.
   late bool _canGenerate;
 
   /// The post text. Widget state: the box shows it and the file is written from
@@ -214,9 +217,9 @@ class _MessageSectionState extends State<MessageSection> {
   }
 
   /// The generation gate is read again, and the content is cleared when the run
-  /// added a URL the message reads. Both are the state `images.json` holds, so an
-  /// upload run that wrote the URLs changes them; the editor calls this when one
-  /// ends. A run that wrote nothing changes the values by nothing, and a
+  /// added a URL the message reads. Both are the state `images.json` holds, so
+  /// an upload run that wrote the URLs changes them; the editor calls this when
+  /// one ends. A run that wrote nothing changes the values by nothing, and a
   /// generation run that wrote files without URLs is not something the render
   /// reads, so neither clears the box.
   void _imagesChanged() {
@@ -238,10 +241,10 @@ class _MessageSectionState extends State<MessageSection> {
     }
   }
 
-  /// A field was written through the editor's single write path, so what the box
-  /// shows is no longer what a render would produce. Any field, including the
-  /// ones the app fills: the message reads the values, not the rows. Nothing is
-  /// cleared when there is nothing to clear.
+  /// A field was written through the editor's single write path, so what the
+  /// box shows is no longer what a render would produce. Any field, including
+  /// the ones the app fills: the message reads the values, not the rows.
+  /// Nothing is cleared when there is nothing to clear.
   void _fieldsChanged() {
     if (!mounted) return;
 
@@ -327,7 +330,8 @@ class _MessageSectionState extends State<MessageSection> {
       _title = generated.title;
       _text.value = _text.value.copyWith(text: generated.text);
 
-      // The two files were written, which is what the Upload draft section sends.
+      // The two files were written, which is what the Upload draft section
+      // sends.
       widget.onMessageChanged();
     } else if (result case MessageInvalid invalid) {
       // The rows are the editor's, so it is the widget that marks them;
@@ -373,8 +377,8 @@ class _MessageSectionState extends State<MessageSection> {
   /// Whether the row of shapes is drawn. Only the video pack has a choice,
   /// because the two shapes name a video: a file name, a duration, a resolution
   /// and a size. The other types keep the flat block. The switch is exhaustive
-  /// over the release types, so a type added to `ReleaseType` has to say whether
-  /// it can choose.
+  /// over the release types, so a type added to `ReleaseType` has to say
+  /// whether it can choose.
   bool _hasLayoutChoice(ReleaseType releaseType) => switch (releaseType) {
     ReleaseType.videoPack => true,
     ReleaseType.singleVideo => false,
@@ -383,8 +387,8 @@ class _MessageSectionState extends State<MessageSection> {
     ReleaseType.imageFolderUpload => false,
   };
 
-  /// The words for one shape. The switch is exhaustive over the enum, so a shape
-  /// added to it has to be named here.
+  /// The words for one shape. The switch is exhaustive over the enum, so a
+  /// shape added to it has to be named here.
   String _layoutLabel(ScreenshotLayout layout, AppLocalizations l10n) =>
       switch (layout) {
         ScreenshotLayout.byHoster => l10n.screenshotLayoutByHoster,
@@ -394,8 +398,9 @@ class _MessageSectionState extends State<MessageSection> {
   /// The row for the signature: the checkbox and the words for it, the checkbox
   /// first as the Upload section's rows put it. The flag is part of
   /// `release.json`, so the write is the editor's — this widget builds the row,
-  /// but it does not own the record. The same notice that updates the row is what
-  /// clears the box, because the flag is part of what a render would produce.
+  /// but it does not own the record. The same notice that updates the row is
+  /// what clears the box, because the flag is part of what a render would
+  /// produce.
   Widget _signatureRow(AppLocalizations l10n) {
     final selected = widget.release.includeAppSignature;
 

@@ -6,7 +6,8 @@ import 'package:release_prepper/service/torrent/torrent_file.dart';
 
 import 'test_bencode.dart';
 
-// The flag as the rule answers with it, or null when the bytes are not readable.
+// The flag as the rule answers with it, or null when the bytes are not
+// readable.
 bool? flag(String bencode) => switch (readPrivateFlag(utf8.encode(bencode))) {
   TorrentFlagRead(value: final value) => value,
   TorrentFlagUnreadable() => null,

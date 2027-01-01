@@ -250,10 +250,10 @@ void main() {
     expect(store.load(releasePath()), throwsFormatException);
   });
 
-  // The shape the block has is part of the record, because `message.txt` holds a
-  // block built with one of the two (`ai/video_pack.md` §7). Only a type that can
-  // choose writes it, so a release of another type does not carry a shape it
-  // could never use.
+  // The shape the block has is part of the record, because `message.txt` holds
+  // a block built with one of the two (`ai/video_pack.md` §7). Only a type that
+  // can choose writes it, so a release of another type does not carry a shape
+  // it could never use.
   test('the block shape is written for the type that can choose', () async {
     final store = ReleaseStore();
 
@@ -296,9 +296,9 @@ void main() {
     },
   );
 
-  // A manifest written before the choice existed is not an error, and neither is a
-  // value this version does not know: both read as the shape those files were
-  // written with.
+  // A manifest written before the choice existed is not an error, and neither
+  // is a value this version does not know: both read as the shape those files
+  // were written with.
   test(
     'a manifest without the key, or with a shape this version does not know, '
     'reads as the default',
@@ -337,8 +337,8 @@ void main() {
   );
 
   // The flag is part of the record for the same reason the block shape is:
-  // `message.txt` holds a post written with or without the signature, so a release
-  // opened again has to show the state its post was written with
+  // `message.txt` holds a post written with or without the signature, so a
+  // release opened again has to show the state its post was written with
   // (`ai/description_template.md` §App signature). Every type can include it,
   // because the app signature is the app's own text, so every type writes it.
   //
@@ -365,8 +365,8 @@ void main() {
     expect((await store.load(releasePath())).includeAppSignature, isTrue);
   });
 
-  // A manifest written before the flag existed is not an error, and neither is a
-  // value this version does not know: both read as the state those files were
+  // A manifest written before the flag existed is not an error, and neither is
+  // a value this version does not know: both read as the state those files were
   // written with, the same rule as the block shape.
   test(
     'a manifest without the flag, or with a value this version does not know, '
@@ -399,10 +399,10 @@ void main() {
     },
   );
 
-  // The Private flag is the one thing the Torrent feature records, because it is a
-  // choice the user makes rather than a result of a run (`ai/torrents.md`). A
-  // manifest written before it existed is not an error, and the default is the flag
-  // those files were written with.
+  // The Private flag is the one thing the Torrent feature records, because it
+  // is a choice the user makes rather than a result of a run
+  // (`ai/torrents.md`). A manifest written before it existed is not an error,
+  // and the default is the flag those files were written with.
   test('the private flag is written and read back', () async {
     final store = ReleaseStore();
 

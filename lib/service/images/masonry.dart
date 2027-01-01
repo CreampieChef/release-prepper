@@ -200,15 +200,16 @@ int photoSpanCount({
 }) => math.max((landscapeWidth / portraitWidth).round(), 1);
 
 /// The height the picture itself takes in a column of this width, at the ratio
-/// the photo has. A photo whose header could not be read is laid out as a square.
+/// the photo has. A photo whose header could not be read is laid out as a
+/// square.
 double pictureHeight(double? ratio, double columnWidth) =>
     columnWidth / (ratio ?? 1);
 
 /// The height a tile takes in a column of this width: the picture plus the name
 /// line under it, with the gap that is the tile's own padding. The name line is
 /// a fixed height rather than a share of the column width, which is why the
-/// packing works in pixels. The caller reserves exactly this height per tile, so
-/// the drawing and the assignment add the gap the same once.
+/// packing works in pixels. The caller reserves exactly this height per tile,
+/// so the drawing and the assignment add the gap the same once.
 double tileHeight(
   double? ratio,
   double columnWidth,

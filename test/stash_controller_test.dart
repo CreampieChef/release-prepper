@@ -536,9 +536,10 @@ void main() {
   // The real cases, one file per case in `test/fixtures/stashdb/`: the response
   // as StashDB gave it, trimmed to the fields the rule reads, with the values
   // the case expects. The precondition is the files in the repository. The
-  // mapping is read from the asset the app ships, because a case whose domain is
-  // in the mapping is answered by the file rather than by the rule. A case that
-  // is the same shape as another is not kept twice, so these files are the set.
+  // mapping is read from the asset the app ships, because a case whose domain
+  // is in the mapping is answered by the file rather than by the rule. A case
+  // that is the same shape as another is not kept twice, so these files are the
+  // set.
   test('a real case gives the values it is expected to give', () async {
     final files =
         Directory('test/fixtures/stashdb').listSync().whereType<File>().toList()

@@ -2,9 +2,9 @@ import 'dart:convert';
 
 /// The Private flag as a torrent file states it (`ai/torrents.md`).
 ///
-/// The flag is read from the file rather than from the app's record, because the
-/// file is the thing the flag describes: a release opened again can have a file
-/// the app did not write. Only the two dictionaries the flag can be in are
+/// The flag is read from the file rather than from the app's record, because
+/// the file is the thing the flag describes: a release opened again can have a
+/// file the app did not write. Only the two dictionaries the flag can be in are
 /// walked — the file's top-level dictionary and its `info` entry — and a value
 /// that is not the flag is skipped rather than decoded, because the pieces are
 /// the largest part of a real torrent and nothing here needs them.

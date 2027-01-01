@@ -71,11 +71,11 @@ void main() {
     },
   );
 
-  // The window a call is stopped at is the one it was given, not the default, so
-  // a caller that asks for a shorter one is stopped at it. The precondition is
-  // `sleep` on PATH, the shortest tool that runs past a window without waiting
-  // for the default one. The exit entry is the timeout's own: no code, because the
-  // process was killed rather than finishing.
+  // The window a call is stopped at is the one it was given, not the default,
+  // so a caller that asks for a shorter one is stopped at it. The precondition
+  // is `sleep` on PATH, the shortest tool that runs past a window without
+  // waiting for the default one. The exit entry is the timeout's own: no code,
+  // because the process was killed rather than finishing.
   test('a call is stopped at the window it was given', () async {
     final directory = Directory.systemTemp.createTempSync(
       'release_prepper_test',
@@ -108,8 +108,8 @@ void main() {
 
   // The log is what the runner writes as the tool speaks, so a call that
   // produced no output at all still has an entry, and the exit code is its own
-  // entry. The precondition is `echo` on PATH, the shortest tool the locator can
-  // resolve.
+  // entry. The precondition is `echo` on PATH, the shortest tool the locator
+  // can resolve.
   test('the log records each line as it arrives, then the exit code', () async {
     final directory = Directory.systemTemp.createTempSync(
       'release_prepper_test',
@@ -151,9 +151,9 @@ void main() {
   // (`ai/bundled_native_tools.md`). The precondition is `sh` on PATH, the
   // shortest tool that can show what the child actually received. The recorded
   // input is the arguments, so the value is not in it — which is the point of
-  // passing it this way. The value does appear in the recorded line, because the
-  // tool echoed it: that is why a script that reads the variable must not print
-  // it.
+  // passing it this way. The value does appear in the recorded line, because
+  // the tool echoed it: that is why a script that reads the variable must not
+  // print it.
   test('the environment reaches the child, and the recorded input holds no copy of it', () async {
     final directory = Directory.systemTemp.createTempSync(
       'release_prepper_test',
@@ -219,8 +219,9 @@ void main() {
   // file, so a run that warns would be reported as a failure here.
   //
   // The font path is the font store's, as the app passes it. The bytes the test
-  // bundle gives are not a font, so the tool cannot open it and draws without the
-  // info text; that is not a failure, and these tests are not about the font.
+  // bundle gives are not a font, so the tool cannot open it and draws without
+  // the info text; that is not a failure, and these tests are not about the
+  // font.
   test('one screenlist call writes the screenlist JPEG', () async {
     final directory = Directory.systemTemp.createTempSync(
       'release_prepper_test',

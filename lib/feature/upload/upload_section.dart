@@ -28,10 +28,10 @@ import 'upload_controller.dart';
 /// per-widget controller, as the editor and the Screenshots section do.
 ///
 /// This is the first iteration of the UI. Per-image upload failures are not
-/// shown: the bar shows them by staying below full, and the log is what the user
-/// and the developer read. Only the cases where nothing can happen at all — the
-/// tool is not in the bundle, or the manifest could not be written — get a
-/// message, because a bar stuck at 0 with no explanation is not enough.
+/// shown: the bar shows them by staying below full, and the log is what the
+/// user and the developer read. Only the cases where nothing can happen at all
+/// — the tool is not in the bundle, or the manifest could not be written — get
+/// a message, because a bar stuck at 0 with no explanation is not enough.
 ///
 /// The count is the count the release has, so a generation run that adds images
 /// changes it. The Screenshots section and this one cannot see each other, so

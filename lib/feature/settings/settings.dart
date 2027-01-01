@@ -31,10 +31,11 @@ enum SettingsSection { general, releases, integration }
 /// environment. The two PornoLab credentials are read by the Upload draft
 /// section, which uses them to obtain the cookie (`ai/pornolab_login.md`).
 ///
-/// [masked] is a display rule, not a storage rule: every entry here is stored in
-/// the credential store, and the page reads the flag instead of masking every
-/// field in its loop. The username is the one shown plainly, because a username
-/// is not confidential; storing it and displaying it are two different things.
+/// [masked] is a display rule, not a storage rule: every entry here is stored
+/// in the credential store, and the page reads the flag instead of masking
+/// every field in its loop. The username is the one shown plainly, because a
+/// username is not confidential; storing it and displaying it are two different
+/// things.
 enum SettingsField {
   stashdb(masked: true),
   postimages(masked: true),

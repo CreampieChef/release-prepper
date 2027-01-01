@@ -74,11 +74,12 @@ class PhotosetPicker {
     return count;
   }
 
-  /// The value the popup's slider can be raised to (`ai/picking.md` §1): the cap,
-  /// but a row cannot offer more than the pack has, so this is the smaller of the
-  /// two. For a pack at or below the minimum the two bounds are the same number,
-  /// so there is nothing for the row to move and the popup draws nothing for the
-  /// count; the run takes what exists, which is the clamping `pick` already does.
+  /// The value the popup's slider can be raised to (`ai/picking.md` §1): the
+  /// cap, but a row cannot offer more than the pack has, so this is the smaller
+  /// of the two. For a pack at or below the minimum the two bounds are the same
+  /// number, so there is nothing for the row to move and the popup draws
+  /// nothing for the count; the run takes what exists, which is the clamping
+  /// `pick` already does.
   static int maximumCountFor(int total) =>
       total < maximumCount ? total : maximumCount;
 
@@ -138,9 +139,9 @@ class PhotosetPicker {
   /// Strategy one: the positions the count gives when it is divided across the
   /// sets in proportion to their size, by largest remainder (`ai/picking.md`
   /// §2), read as positions in the whole array. There is no floor per set, so a
-  /// set whose share is below one photo gets none, and that is what the skipping
-  /// of the smaller galleries is: not a step of its own, but what the division
-  /// already does when the count is smaller than the number of sets.
+  /// set whose share is below one photo gets none, and that is what the
+  /// skipping of the smaller galleries is: not a step of its own, but what the
+  /// division already does when the count is smaller than the number of sets.
   static List<int> perSetPositions(List<ScannedSet> sets, int count) {
     final total = sets.fold(0, (sum, set) => sum + set.photoCount);
 
@@ -239,10 +240,10 @@ class PhotosetPicker {
         continue;
       }
 
-      // The nearest pick that is not itself an extreme put in for the other one.
-      // The picks are read in the order the source gives them, so the first one
-      // at the nearest distance is the one that comes first, and the same input
-      // gives the same output.
+      // The nearest pick that is not itself an extreme put in for the other
+      // one. The picks are read in the order the source gives them, so the
+      // first one at the nearest distance is the one that comes first, and the
+      // same input gives the same output.
       int? nearest;
 
       for (final index in chosen.toList()..sort()) {
@@ -303,10 +304,10 @@ class PhotosetPicker {
   /// The pick positions: the centre of each interval, so the thing being picked
   /// from is sampled from end to end rather than taken from its start, and a
   /// group that gives one photo gives its middle (`ai/picking.md` §3). The same
-  /// rule serves both strategies, because strategy two is strategy one applied to
-  /// the whole array instead of to one set. Integer arithmetic, and defined for
-  /// every count — `round` is not when a group gives every photo it has, because
-  /// it produces positions past the end.
+  /// rule serves both strategies, because strategy two is strategy one applied
+  /// to the whole array instead of to one set. Integer arithmetic, and defined
+  /// for every count — `round` is not when a group gives every photo it has,
+  /// because it produces positions past the end.
   static List<int> positions(int size, int count) =>
       List.generate(count, (index) => (2 * index + 1) * size ~/ (2 * count));
 }

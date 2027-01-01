@@ -9,10 +9,10 @@ import '../release/release.dart';
 /// The Torrent feature: a torrent for what the release is made of
 /// (`ai/torrents.md`).
 ///
-/// The controller owns the call, the paths, and the check for what is already on
-/// disk; the widget shows the progress and maps the results to localized text
-/// (rule 13). It is per-release, so the widget builds it, as the Upload section
-/// does.
+/// The controller owns the call, the paths, and the check for what is already
+/// on disk; the widget shows the progress and maps the results to localized
+/// text (rule 13). It is per-release, so the widget builds it, as the Upload
+/// section does.
 class TorrentController {
   TorrentController({
     required this.release,
@@ -52,7 +52,8 @@ class TorrentController {
   String? existingTorrent() =>
       existingTorrentFile(release.directoryPath, release.name);
 
-  /// The folder the file is in, for the link the section shows next to the path.
+  /// The folder the file is in, for the link the section shows next to the
+  /// path.
   Future<OpenPathResult> openDirectory() =>
       pathOpener.open(release.directoryPath);
 
@@ -60,9 +61,9 @@ class TorrentController {
   ///
   /// A read, not a change: nothing is written, so a release opened again shows
   /// the flag its file has rather than the one the record holds. A synchronous
-  /// read, because the widget asks while it builds, the same way the check above
-  /// does. A file that is not a bencoded torrent is reported as such rather than
-  /// guessed at.
+  /// read, because the widget asks while it builds, the same way the check
+  /// above does. A file that is not a bencoded torrent is reported as such
+  /// rather than guessed at.
   TorrentFlag privateFlag(String path) {
     try {
       return readPrivateFlag(File(path).readAsBytesSync());
@@ -73,9 +74,9 @@ class TorrentController {
     }
   }
 
-  /// Change the flag of the file that is already there. The tool is asked for the
-  /// name the app writes, so the file the run changes is the one the section
-  /// shows.
+  /// Change the flag of the file that is already there. The tool is asked for
+  /// the name the app writes, so the file the run changes is the one the
+  /// section shows.
   Future<MkbrrResult> modify({
     required String torrentPath,
     required bool private,

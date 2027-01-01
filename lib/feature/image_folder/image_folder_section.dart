@@ -19,19 +19,19 @@ import 'image_folder_controller.dart';
 /// for this type (`ai/image_folder_upload.md`): its title row with the Scan
 /// button at the right, the images it found shown as a masonry, and what the
 /// run could not take reported as a message. The images shown are the ones the
-/// run has copied so far, so a tile appears when its file is written rather than
-/// when the run ends, and while a run is going its title row is followed by the
-/// progress row the Upload section uses for each hoster.
+/// run has copied so far, so a tile appears when its file is written rather
+/// than when the run ends, and while a run is going its title row is followed
+/// by the progress row the Upload section uses for each hoster.
 ///
 /// There is no Pick button, because for this type the scan and the copy are the
 /// same action: what the rule copies is every image in the folder, so there is
 /// nothing to choose after the scan, and no popup to choose it in: the picking
-/// rule the Photoset section applies is not applied to this type, so there is no
-/// count to ask for (`ai/picking.md` §1).
+/// rule the Photoset section applies is not applied to this type, so there is
+/// no count to ask for (`ai/picking.md` §1).
 ///
-/// The widget owns the layout and the widget state — the busy flag, the progress
-/// row, the records the run has written, and the generation counter; the
-/// controller owns the side effects and reports what it copies through the
+/// The widget owns the layout and the widget state — the busy flag, the
+/// progress row, the records the run has written, and the generation counter;
+/// the controller owns the side effects and reports what it copies through the
 /// callback this widget passes. It resolves its dependencies from the provider
 /// scope and builds its own per-widget controller, as the other sections do.
 ///
@@ -69,10 +69,10 @@ class _ImageFolderSectionState extends State<ImageFolderSection> {
   CopyProgress? _progress;
 
   /// The records the run going now has written, as the controller reports them.
-  /// Widget state: the section shows them as they arrive, so a tile appears when
-  /// its file is copied rather than when the run ends. It is cleared when the run
-  /// ends, because from then on the manifest is what the section reads, and the
-  /// run's records are in it.
+  /// Widget state: the section shows them as they arrive, so a tile appears
+  /// when its file is copied rather than when the run ends. It is cleared when
+  /// the run ends, because from then on the manifest is what the section reads,
+  /// and the run's records are in it.
   final List<ImageRecord> _running = [];
 
   /// Changes on each run, so an image written under the same name is
@@ -132,9 +132,10 @@ class _ImageFolderSectionState extends State<ImageFolderSection> {
       onProgress: (progress) {
         if (!mounted) return;
 
-        // A file the run has just copied is shown as it is written, so its cache
-        // entry is dropped and its key changes at that moment: an already-mounted
-        // image keeps the stream it resolved the first time (`AGENTS.md` §5).
+        // A file the run has just copied is shown as it is written, so its
+        // cache entry is dropped and its key changes at that moment: an
+        // already-mounted image keeps the stream it resolved the first time
+        // (`AGENTS.md` §5).
         if (progress.record != null) {
           evictCachedImages([_controller.absolutePath(progress.record!)]);
 
@@ -194,8 +195,8 @@ class _ImageFolderSectionState extends State<ImageFolderSection> {
   /// What the section shows for an item: the records it has that are on disk,
   /// plus the records the run going now has copied. A run replaces the item's
   /// records, so the two are the same set at the end of it; while it runs the
-  /// files already on disk stay shown and each new one is added as it is copied,
-  /// so a re-scan does not blank the section while it works.
+  /// files already on disk stay shown and each new one is added as it is
+  /// copied, so a re-scan does not blank the section while it works.
   List<ImageRecord> _imagesFor(ReleaseItem item) {
     if (_running.isEmpty) {
       return _controller.imagesFor(item);
@@ -355,9 +356,9 @@ class _ImageFolderSectionState extends State<ImageFolderSection> {
               Expanded(
                 child: Text(item.path, style: theme.textTheme.bodyMedium),
               ),
-              // The number is the count of what is shown, so it grows as the run
-              // copies: the section shows what is on disk, not what the folder
-              // held before the run.
+              // The number is the count of what is shown, so it grows as the
+              // run copies: the section shows what is on disk, not what the
+              // folder held before the run.
               Text(
                 l10n.imageFolderCount(images.length),
                 style: theme.textTheme.bodySmall,

@@ -208,8 +208,8 @@ void main() {
 
   // `probed: false` is a file the probe cannot read, which is the case the
   // controller records with empty fields. `bytes` is the size the file has on
-  // disk, which is what the total sums; `size` is what the probe answers for the
-  // same file, so the two are different numbers here on purpose.
+  // disk, which is what the total sums; `size` is what the probe answers for
+  // the same file, so the two are different numbers here on purpose.
   void writeVideo(
     String path, {
     String videoType = '',

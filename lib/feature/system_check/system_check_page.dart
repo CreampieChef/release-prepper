@@ -23,9 +23,9 @@ import 'system_check_controller.dart';
 /// status icon (rule 13). The page decides only whether the store section is
 /// drawn: the check is made by the section itself, and the flag here is the one
 /// the controller was given rather than one read from `Platform`, so both
-/// branches can be tested on a machine that is not Linux. The page holds nothing
-/// the user edits, so it has no dirty flag, is not part of Ctrl+S, and closes
-/// without the unsaved-changes popup.
+/// branches can be tested on a machine that is not Linux. The page holds
+/// nothing the user edits, so it has no dirty flag, is not part of Ctrl+S, and
+/// closes without the unsaved-changes popup.
 class SystemCheckPage extends StatefulWidget {
   const SystemCheckPage({super.key});
 
@@ -82,13 +82,13 @@ class _SystemCheckPageState extends State<SystemCheckPage> {
           result is SystemCheckNoOutput);
 
   /// The mark the icon column holds: the status icon, or the spinner while the
-  /// check is still running. Both are drawn in the same cell, so a row keeps its
-  /// shape while it is waiting and the mark stays on the line of the tool name.
-  /// A tool that reported a version is a check, and every reason is the same
-  /// mark; the text already says which reason it was, so the icon is only there
-  /// to make the state readable down the column. The same mark is what the
-  /// credential store section draws, so a check that answered and a check that is
-  /// waiting read the same way in both.
+  /// check is still running. Both are drawn in the same cell, so a row keeps
+  /// its shape while it is waiting and the mark stays on the line of the tool
+  /// name. A tool that reported a version is a check, and every reason is the
+  /// same mark; the text already says which reason it was, so the icon is only
+  /// there to make the state readable down the column. The same mark is what
+  /// the credential store section draws, so a check that answered and a check
+  /// that is waiting read the same way in both.
   Widget _mark(SystemCheckResult? result) =>
       StatusMark(isError: _isError(result), pending: result == null);
 
@@ -121,8 +121,8 @@ class _SystemCheckPageState extends State<SystemCheckPage> {
 
   /// The header of the two columns. The icon column has no label, because the
   /// icons are not a column of information; the two labels are the columns the
-  /// rows have. The column is the width `StatusMark` is drawn at, so the header,
-  /// the rows and the section's row start at the same line.
+  /// rows have. The column is the width `StatusMark` is drawn at, so the
+  /// header, the rows and the section's row start at the same line.
   Widget _header(AppLocalizations l10n) {
     final theme = Theme.of(context);
 
@@ -219,10 +219,10 @@ class _SystemCheckPageState extends State<SystemCheckPage> {
               _header(l10n),
               for (final (index, (tool, _)) in _controller.calls().indexed)
                 _row(tool, _results[tool.name], index, l10n),
-              // The credential store is not one of the tools, so it is not a row
-              // of this table: it is its own section, and only on Linux. The gap
-              // is the one a section title has before its content, the same as
-              // the gap between the page title and the table.
+              // The credential store is not one of the tools, so it is not a
+              // row of this table: it is its own section, and only on Linux.
+              // The gap is the one a section title has before its content, the
+              // same as the gap between the page title and the table.
               if (_controller.isLinux) ...[
                 const SizedBox(height: 12),
                 const SecretStoreSection(),

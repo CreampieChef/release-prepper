@@ -30,29 +30,29 @@ import 'test_fields.dart';
 // constant, so this is a named function rather than a lambda.
 void ignoreImagesChanged(void Function() rebuild) {}
 
-// The editor registers this section's reset for a field it writes. A test that is
-// not about the reset does not need it, so it ignores it.
+// The editor registers this section's reset for a field it writes. A test that
+// is not about the reset does not need it, so it ignores it.
 void ignoreFieldsChanged(void Function() rebuild) {}
 
 // The editor marks the rows the fields are in; a test that does not look at
 // that does not need the callback.
 void ignoreFieldsRefused(List<FieldProblem> problems) {}
 
-// The editor writes the block shape through its single write path; a test that is
-// not about the write does not need the callback.
+// The editor writes the block shape through its single write path; a test that
+// is not about the write does not need the callback.
 void ignoreScreenshotLayoutChanged(ScreenshotLayout layout) {}
 
-// The editor writes the signature flag through the same write path; a test that is
-// not about the write does not need the callback.
+// The editor writes the signature flag through the same write path; a test that
+// is not about the write does not need the callback.
 void ignoreAppSignatureChanged(bool include) {}
 
-// The editor tells the Upload draft section what this section wrote. A test that is
-// not about that does not need the callback.
+// The editor tells the Upload draft section what this section wrote. A test
+// that is not about that does not need the callback.
 void ignoreMessageChanged() {}
 
-/// The checkbox inside the signature row. The row is what a test finds by its key,
-/// so the box is found through it rather than by looking for the only checkbox on
-/// the page, which would be the row's shape rather than the row.
+/// The checkbox inside the signature row. The row is what a test finds by its
+/// key, so the box is found through it rather than by looking for the only
+/// checkbox on the page, which would be the row's shape rather than the row.
 Finder signatureCheckbox() => find.descendant(
   of: find.byKey(const ValueKey('appSignature')),
   matching: find.byType(Checkbox),
@@ -121,8 +121,9 @@ void main() {
     // not need one, so the default is the file not being there.
     String signature = '',
     ReleaseType releaseType = ReleaseType.singleVideo,
-    // What the images store answers with. The default is the state the generation
-    // gate needs, so the tests that do not look at the gate are not about it.
+    // What the images store answers with. The default is the state the
+    // generation gate needs, so the tests that do not look at the gate are not
+    // about it.
     ImagesManifest? images,
     // The values the release holds. The default is the set a generation needs,
     // so a test that is not about validation is not also about it.
@@ -139,18 +140,18 @@ void main() {
     // The editor marks the rows the fields are in; a test that does not look at
     // that does not need the callback.
     void Function(List<FieldProblem>) onFieldsRefused = ignoreFieldsRefused,
-    // The editor writes the choice through its single write path; a test that is
-    // not about the write does not need the callback.
+    // The editor writes the choice through its single write path; a test that
+    // is not about the write does not need the callback.
     void Function(ScreenshotLayout) onScreenshotLayoutChanged =
         ignoreScreenshotLayoutChanged,
     // The state the signature row shows. The default is the default the app
     // gives a new release, so a test that is not about the row is not about it.
     bool includeAppSignature = true,
-    // The editor writes the flag through the same write path; a test that is not
-    // about the write does not need the callback.
+    // The editor writes the flag through the same write path; a test that is
+    // not about the write does not need the callback.
     void Function(bool) onAppSignatureChanged = ignoreAppSignatureChanged,
-    // The editor passes this to the Upload draft section; a test that is not about
-    // what the section shows does not need the callback.
+    // The editor passes this to the Upload draft section; a test that is not
+    // about what the section shows does not need the callback.
     void Function() onMessageChanged = ignoreMessageChanged,
   }) async {
     tester.view.physicalSize = const Size(2000, 2000);
@@ -487,9 +488,9 @@ void main() {
   );
 
   // A row that sets a value the app cannot use is not drawn (rule 14): while no
-  // image the message reads is uploaded there is no render, so the signature has
-  // nothing to be part of and a shape nothing to shape. The video pack is the
-  // type that can draw the shape row, so this is the state where both rows
+  // image the message reads is uploaded there is no render, so the signature
+  // has nothing to be part of and a shape nothing to shape. The video pack is
+  // the type that can draw the shape row, so this is the state where both rows
   // would otherwise be there.
   testWidgets('with no image uploaded neither flag row is drawn', (
     tester,
@@ -533,11 +534,11 @@ void main() {
   );
 
   // The run that writes `images.json` is another section, so this one is only
-  // updated through the rebuild it registered with the editor.
-  // The rows the gate keeps out are drawn again by the same rebuild, because that
-  // is what reads the gate. Nothing about the values changed while the rows were not
-  // drawn: hiding a row is not changing it. The video pack is the type that can draw
-  // the shape row, so both rows are expected here.
+  // updated through the rebuild it registered with the editor. The rows the
+  // gate keeps out are drawn again by the same rebuild, because that is what
+  // reads the gate. Nothing about the values changed while the rows were not
+  // drawn: hiding a row is not changing it. The video pack is the type that can
+  // draw the shape row, so both rows are expected here.
   testWidgets(
     'the button and the flag rows appear when the editor says an upload run '
     'ended',
@@ -619,7 +620,8 @@ void main() {
   );
 
   // The image half of the same rule: a run that added a URL the message reads
-  // changes what a render would produce, so the content is cleared with the gate.
+  // changes what a render would produce, so the content is cleared with the
+  // gate.
   testWidgets('an upload that adds a url clears the box and the files', (
     tester,
   ) async {
@@ -803,9 +805,9 @@ void main() {
     expect(chosen, [ScreenshotLayout.byItem]);
   });
 
-  // Choosing a shape changes what a render would produce, so the same reset as a
-  // field runs: the write is the editor's, and the notice it sends clears the box
-  // and the files with it.
+  // Choosing a shape changes what a render would produce, so the same reset as
+  // a field runs: the write is the editor's, and the notice it sends clears the
+  // box and the files with it.
   testWidgets('choosing a shape clears the box and the files', (tester) async {
     await tester.runAsync(() async {
       await MessageStore().save(
@@ -842,7 +844,8 @@ void main() {
   testWidgets('the signature row is the first row after the section title', (
     tester,
   ) async {
-    // The title line is drawn only when there is a title, so the test writes one.
+    // The title line is drawn only when there is a title, so the test writes
+    // one.
     await tester.runAsync(() async {
       await MessageStore().save(
         directory.path,
@@ -894,8 +897,9 @@ void main() {
     expect(find.byKey(const ValueKey('appSignature')), findsOneWidget);
   });
 
-  // The flag is part of `release.json`, so the write is the editor's: the section
-  // reports it through the callback the editor gave it, as it reports the shape.
+  // The flag is part of `release.json`, so the write is the editor's: the
+  // section reports it through the callback the editor gave it, as it reports
+  // the shape.
   testWidgets('toggling the row reports it to the write path', (tester) async {
     final chosen = <bool>[];
 
@@ -911,9 +915,9 @@ void main() {
     expect(chosen, [false]);
   });
 
-  // The flag is part of what a render would produce, so the same reset as a field
-  // runs: the write is the editor's, and the notice it sends clears the box and
-  // the files with it.
+  // The flag is part of what a render would produce, so the same reset as a
+  // field runs: the write is the editor's, and the notice it sends clears the
+  // box and the files with it.
   testWidgets('toggling the row clears the box and the files', (tester) async {
     await tester.runAsync(() async {
       await MessageStore().save(

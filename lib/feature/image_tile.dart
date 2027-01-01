@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
 /// One image as the app shows it: the picture with its file name centered under
-/// it, and the line naming the group it is from above that when the caller gives
-/// one. Shared UI, because the Screenshots, Photosets and Video pack sections
-/// show the same files the same way.
+/// it, and the line naming the group it is from above that when the caller
+/// gives one. Shared UI, because the Screenshots, Photosets and Video pack
+/// sections show the same files the same way.
 ///
 /// Each label line is one line, cut with an ellipsis when the text is longer
 /// than the width the tile is drawn at. The height a tile takes is what the

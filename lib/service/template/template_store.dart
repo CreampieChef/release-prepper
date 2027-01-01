@@ -5,8 +5,8 @@ import '../../feature/release/tracker.dart';
 import 'style.dart';
 
 /// Reads the template, the title template, the signature and the style for a
-/// tracker and a release type from the app bundle (`ai/description_template.md`).
-/// One folder per tracker holds the files.
+/// tracker and a release type from the app bundle
+/// (`ai/description_template.md`). One folder per tracker holds the files.
 ///
 /// The folder and the template file are named by the technical names, so the
 /// value `release.json` writes, the enum value and the asset path are the same

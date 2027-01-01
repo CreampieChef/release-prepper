@@ -15,9 +15,9 @@ import '../tab/tab_manager.dart';
 /// Image folder state and side effects (`ai/image_folder_upload.md`). It owns
 /// no `Listenable` (rule 3) and shows no messages (rule 13): the widget calls
 /// `scan()`, shows what came back, and maps a result to localized text. It
-/// reports what the run has copied through a plain callback the widget passes in,
-/// as the Upload and Screenshots controllers do, so an image is shown as it is
-/// written rather than when the run ends.
+/// reports what the run has copied through a plain callback the widget passes
+/// in, as the Upload and Screenshots controllers do, so an image is shown as it
+/// is written rather than when the run ends.
 ///
 /// One action rather than the Photoset section's two, because for this type the
 /// scan and the copy are the same thing: what the rule copies is every image in
@@ -58,12 +58,12 @@ class ImageFolderController {
   /// the photo records this run writes, so the poster and the records of other
   /// kinds are kept — the same rules as the photoset scan and pick.
   ///
-  /// [onProgress] reports what the run has copied, counted against the images the
-  /// scan counted: for this type the number is what the folder contains, not a
-  /// choice (`ai/image_folder_upload.md` §2). The item is recorded as the scan
-  /// reads it, the same rule as the photoset types (`ai/photoset_pack.md` §4),
-  /// so the row and the images appear while the run is going rather than at the
-  /// end of it.
+  /// [onProgress] reports what the run has copied, counted against the images
+  /// the scan counted: for this type the number is what the folder contains,
+  /// not a choice (`ai/image_folder_upload.md` §2). The item is recorded as the
+  /// scan reads it, the same rule as the photoset types (`ai/photoset_pack.md`
+  /// §4), so the row and the images appear while the run is going rather than
+  /// at the end of it.
   Future<ImageFolderResult> scan({
     required void Function(CopyProgress progress) onProgress,
   }) async {
@@ -318,9 +318,9 @@ final class ImageFolderSuccess extends ImageFolderResult {
   final List<String> unreadImages;
   final List<String> notCopied;
 
-  /// The records this run wrote, in filename order — the same records it reported
-  /// one by one while it was writing them, gathered for the caller that wants the
-  /// run as a whole rather than its reports.
+  /// The records this run wrote, in filename order — the same records it
+  /// reported one by one while it was writing them, gathered for the caller
+  /// that wants the run as a whole rather than its reports.
   final List<ImageRecord> written;
 }
 

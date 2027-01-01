@@ -165,8 +165,8 @@ class _FakeHttpClient implements HttpClient {
 void main() {
   // The part of the posting page the parser reads. The page this feature was
   // worked from is not in the repo because it carries an account name, so this
-  // is the trimmed shape of it: the page builds its form with JavaScript, so the
-  // token is in the assignment rather than in an input the form would have.
+  // is the trimmed shape of it: the page builds its form with JavaScript, so
+  // the token is in the assignment rather than in an input the form would have.
   const page = """
 <script>
 var form_token = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
@@ -252,14 +252,14 @@ var form_token = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
     );
   });
 
-  // A page served to a cookie the site does not accept is the login page, and it
-  // has no token. That is what `noToken` means.
+  // A page served to a cookie the site does not accept is the login page, and
+  // it has no token. That is what `noToken` means.
   test('a page with no token answers with nothing', () {
     expect(PornolabClient.formTokenFromPage('<h1>Login</h1>'), isNull);
   });
 
-  // A token is 32 hex characters; anything else is not one, so a value that only
-  // looks like the shape is not read as a token.
+  // A token is 32 hex characters; anything else is not one, so a value that
+  // only looks like the shape is not read as a token.
   test('a value that is not a token is not read as one', () {
     for (final html in [
       "var form_token = 'abc';",
@@ -527,7 +527,8 @@ var form_token = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
 
   // The case that failed: the page is in the site's charset, so the token is
   // read from the text after the bytes are decoded as the response declared.
-  // Reading them as UTF-8 is what threw, and the byte that threw is in the page.
+  // Reading them as UTF-8 is what threw, and the byte that threw is in the
+  // page.
   test(
     'the token is read from a page in the charset the response declared',
     () {
@@ -570,8 +571,8 @@ var form_token = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
       'location': ['https://pornolab.net/forum/index.php'],
     });
 
-    // The name is matched without case, so a site that writes `Set-Cookie` as it
-    // is commonly spelled is left out too.
+    // The name is matched without case, so a site that writes `Set-Cookie` as
+    // it is commonly spelled is left out too.
     expect(
       PornolabClient.logHeaders({
         'Set-Cookie': ['session=abc'],
@@ -801,7 +802,8 @@ var form_token = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
 
   // The login form is what a browser sends: the fields in the order the form
   // declares them, the button's label as its value, and the whole body encoded
-  // from the charset the page is in rather than UTF-8 (`ai/pornolab_login.md` §4).
+  // from the charset the page is in rather than UTF-8 (`ai/pornolab_login.md`
+  // §4).
   test('the login body is the form fields encoded in Windows-1251', () {
     expect(
       PornolabClient.loginBody(username: 'user', password: 'pass'),
@@ -838,8 +840,8 @@ var form_token = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
     // leaves as they are stay.
     expect(PornolabClient.encodeCp1251('a b-c_~.'), 'a+b-c_~.');
 
-    // A character the codepage has no byte for is not dropped: it is sent as its
-    // UTF-8 bytes, as a browser sends it when the form's charset cannot
+    // A character the codepage has no byte for is not dropped: it is sent as
+    // its UTF-8 bytes, as a browser sends it when the form's charset cannot
     // represent it.
     expect(PornolabClient.encodeCp1251('é'), '%C3%A9');
 
@@ -888,8 +890,8 @@ var form_token = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
   });
 
   // The captcha is the shape a login page has after failed logins from the same
-  // address. The code field's name is a hash that changes with the page, so it is
-  // read from the page rather than assumed, and the image address is written
+  // address. The code field's name is a hash that changes with the page, so it
+  // is read from the page rather than assumed, and the image address is written
   // without a scheme (`ai/pornolab_login.md` §6).
   test('the captcha is the three parts the form carries', () {
     final captcha = PornolabClient.captchaFromPage(captchaPage);
@@ -918,8 +920,8 @@ var form_token = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
 
   // A `Set-Cookie` on its own is not proof, because the site sets one for an
   // anonymous visitor too, so the judgement is the shape of the answer
-  // (`ai/pornolab_login.md` §6). These are the shapes the login handler has, not
-  // shapes observed on the live site.
+  // (`ai/pornolab_login.md` §6). These are the shapes the login handler has,
+  // not shapes observed on the live site.
   test('a login answer is read as the shape it is', () {
     final accepted = PornolabClient.loginResult(
       status: 302,
@@ -1011,8 +1013,8 @@ var form_token = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
   });
 
   // A login entry: the two credentials are the marker, the form's two constants
-  // are recorded as themselves, `read` is the cookie — which is never recorded as
-  // its value even though the body is now read for the judgement — and
+  // are recorded as themselves, `read` is the cookie — which is never recorded
+  // as its value even though the body is now read for the judgement — and
   // `Set-Cookie` is not recorded at all (§9).
   test('a login entry holds the marker, not the credentials or the cookie', () async {
     final directory = Directory.systemTemp.createTempSync(
@@ -1083,9 +1085,10 @@ var form_token = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
   });
 
   // A captcha entry: the two form fields the page gave are recorded as their
-  // values — `cap_sid` is a value read out of a page, as a form token is, and the
-  // code is not a credential but something the user read from an image — while the
-  // cookie the same answer set is the marker, as every cookie is (§9).
+  // values — `cap_sid` is a value read out of a page, as a form token is, and
+  // the code is not a credential but something the user read from an image —
+  // while the cookie the same answer set is the marker, as every cookie is
+  // (§9).
   test('a captcha entry records the code and the sid, not the cookie', () async {
     final directory = Directory.systemTemp.createTempSync(
       'pornolab_login_test',
@@ -1159,8 +1162,8 @@ var form_token = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
     directory.deleteSync(recursive: true);
   });
 
-  // The first login request carries the User-Agent and no Cookie header, and its
-  // Content-Type names no charset, as a browser's does not (§4, §9).
+  // The first login request carries the User-Agent and no Cookie header, and
+  // its Content-Type names no charset, as a browser's does not (§4, §9).
   test('the first login request sends no Cookie header', () async {
     final directory = Directory.systemTemp.createTempSync(
       'pornolab_login_test',
@@ -1197,8 +1200,8 @@ var form_token = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
   });
 
   // The app has no cookie jar, so the request with a code is the one place a
-  // login sends a Cookie header: the cookie the page that asked for the code set,
-  // as a browser would send it (§9).
+  // login sends a Cookie header: the cookie the page that asked for the code
+  // set, as a browser would send it (§9).
   test(
     'the request with a code sends the cookie the captcha page gave',
     () async {
@@ -1247,9 +1250,9 @@ var form_token = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
     },
   );
 
-  // The form token belongs to the session the cookie is for, so a login is a new
-  // session and the cached token is dropped (§7): the next run reads the page
-  // again.
+  // The form token belongs to the session the cookie is for, so a login is a
+  // new session and the cached token is dropped (§7): the next run reads the
+  // page again.
   test('a login drops the cached form token', () async {
     final directory = Directory.systemTemp.createTempSync(
       'pornolab_login_test',

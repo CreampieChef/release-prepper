@@ -8,7 +8,8 @@ import 'package:flutter/material.dart';
 ///
 /// A row is drawn only once a run has started, because before a run there is
 /// nothing to show, and after one the results the run produced are what the
-/// section shows — the same rule the Torrent section follows (`ai/torrents.md`).
+/// section shows — the same rule the Torrent section follows
+/// (`ai/torrents.md`).
 ///
 /// The words for a run's progress are per release type, so the caller resolves
 /// them and passes what they say. Presentational only: no state, so no

@@ -112,10 +112,10 @@ void main() {
   // given and what it reports. `isLinux` is the flag the page draws the store
   // section on, so a test can ask for either branch.
   //
-  // The wrappers are given rather than the results, so the one place that builds
-  // a controller is this, and a test that needs a wrapper of its own — one that
-  // records what it was given, or one that does not answer — is still built
-  // through it.
+  // The wrappers are given rather than the results, so the one place that
+  // builds a controller is this, and a test that needs a wrapper of its own —
+  // one that records what it was given, or one that does not answer — is still
+  // built through it.
   SystemCheckController systemCheckController({
     required Ffmpeg ffmpeg,
     required Ffprobe ffprobe,
@@ -139,8 +139,8 @@ void main() {
     isLinux: isLinux,
   );
 
-  // The controller a store check is made with: the tools are the fakes that print
-  // nothing, because a test about the store makes no tool call.
+  // The controller a store check is made with: the tools are the fakes that
+  // print nothing, because a test about the store makes no tool call.
   SystemCheckController storeController(
     SecretStore store, {
     ToolLog? log,
@@ -212,9 +212,9 @@ void main() {
   });
 
   // The page draws one row per entry of `calls()`, so that list is the order
-  // the check runs the tools in and the order the rows appear in. The credential
-  // store is not in it: it is not a tool, so it has no row here and is drawn as
-  // its own section instead.
+  // the check runs the tools in and the order the rows appear in. The
+  // credential store is not in it: it is not a tool, so it has no row here and
+  // is drawn as its own section instead.
   test('the tools are listed in the order the page shows them', () {
     expect(
       systemCheckController(
@@ -731,15 +731,15 @@ void main() {
         ),
       );
 
-      // The check is made when the section is built, which is the same moment the
-      // page starts its calls, so at the first frame nothing has answered and
-      // every row — the five tool rows and the section's — is the mark as a
+      // The check is made when the section is built, which is the same moment
+      // the page starts its calls, so at the first frame nothing has answered
+      // and every row — the five tool rows and the section's — is the mark as a
       // spinner.
       expect(find.byType(CircularProgressIndicator), findsNWidgets(6));
 
       // Building again is what shows each row's own answer. The calls here are
-      // the fakes, so nothing waits on the filesystem, and settling is what lets
-      // each one come back.
+      // the fakes, so nothing waits on the filesystem, and settling is what
+      // lets each one come back.
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('secretStoreSection')), findsOneWidget);
@@ -751,7 +751,8 @@ void main() {
 
       // The section titles itself with `SectionTitle`, the row every section
       // titles itself with, rather than with the page title style the table
-      // follows, and a failure is drawn with the error colour as an error row is.
+      // follows, and a failure is drawn with the error colour as an error row
+      // is.
       final title = tester.widget<Text>(
         find.text(l10n.systemCheckSecretStoreTitle),
       );
@@ -775,15 +776,15 @@ void main() {
             .error,
       );
 
-      // The mark is the shared one: the tool rows all answered, so the error mark
-      // here is the section's, and the row keeps the shape a waiting row has once
-      // its answer arrives.
+      // The mark is the shared one: the tool rows all answered, so the error
+      // mark here is the section's, and the row keeps the shape a waiting row
+      // has once its answer arrives.
       expect(find.byIcon(Icons.error_outline), findsOneWidget);
       expect(find.byIcon(Icons.check_circle_outline), findsNWidgets(5));
       expect(find.byType(CircularProgressIndicator), findsNothing);
 
-      // What the check wrote is removed again, so the section's check leaves the
-      // store as it found it.
+      // What the check wrote is removed again, so the section's check leaves
+      // the store as it found it.
       expect(store.values, isEmpty);
     },
   );

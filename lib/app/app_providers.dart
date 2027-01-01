@@ -107,8 +107,8 @@ List<SingleChildWidget> appProviders() => [
   // recent list. `ToolRunner` needs a directory to write the tool log to, and
   // outside a release there is no release directory, so the check's calls are
   // logged under the app data directory; the function is given here, the same
-  // reason `SettingsStore` is given one. The platform is read here and passed to
-  // the controller, the same reason `ToolLocator`'s is read here, so the
+  // reason `SettingsStore` is given one. The platform is read here and passed
+  // to the controller, the same reason `ToolLocator`'s is read here, so the
   // Linux-only part of the page can be tested on a machine that is not Linux.
   Provider<SystemCheckController>(
     create: (context) => SystemCheckController(
@@ -159,8 +159,9 @@ List<SingleChildWidget> appProviders() => [
   // PornoLab, over the same client, for the Upload draft section
   // (`ai/uploading_draft.md`). The cookie is not a dependency of the client for
   // the same reason the API key is not one. This is the first stateful service
-  // in the app: the form token it caches is the app's session on the site rather
-  // than something a release owns, so it is one instance for the whole app.
+  // in the app: the form token it caches is the app's session on the site
+  // rather than something a release owns, so it is one instance for the whole
+  // app.
   Provider<PornolabClient>(
     create: (context) => HttpPornolabClient(
       client: context.read<HttpClient>(),
@@ -202,9 +203,9 @@ List<SingleChildWidget> appProviders() => [
     create: (context) => VideoScanner(probe: context.read<Ffprobe>()),
   ),
 
-  // The font the app ships, materialised into the app data directory so the tool
-  // can open it by path (`ai/bundled_native_tools.md`). The asset bundle and the
-  // directory are passed in for the same reason `TemplateStore` and
+  // The font the app ships, materialised into the app data directory so the
+  // tool can open it by path (`ai/bundled_native_tools.md`). The asset bundle
+  // and the directory are passed in for the same reason `TemplateStore` and
   // `SettingsStore` are.
   Provider<FontStore>(
     create: (_) => FontStore(

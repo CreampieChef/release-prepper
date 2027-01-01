@@ -44,8 +44,8 @@ List<FieldProblem> validateFields(FieldList fieldList, FieldValues fields) {
 /// chosen by, the same way `fieldLabel` chooses the words for a name.
 ///
 /// A section that owns a row asks for the one field it has, because the shape
-/// rule for the parent forum is its gate and the required set of its type is not
-/// known (`ai/uploading_draft.md` §4).
+/// rule for the parent forum is its gate and the required set of its type is
+/// not known (`ai/uploading_draft.md` §4).
 FieldProblem? fieldProblem(FieldSpec field, String raw) {
   final value = raw.trim();
 

@@ -105,12 +105,12 @@ void main() {
     tabId: tabId,
   );
 
-  // The same bound as the other feature tests: the wait is on what the run shows,
-  // and a run that does not finish within it fails rather than passing by luck. A
-  // test that looks at what a run shows while it is going waits on the count its
-  // progress row says, so it uses `waitUntil` by itself. Both only work inside
-  // `runAsync`, because the scan reads on another isolate and the event loop is
-  // only real there.
+  // The same bound as the other feature tests: the wait is on what the run
+  // shows, and a run that does not finish within it fails rather than passing
+  // by luck. A test that looks at what a run shows while it is going waits on
+  // the count its progress row says, so it uses `waitUntil` by itself. Both
+  // only work inside `runAsync`, because the scan reads on another isolate and
+  // the event loop is only real there.
   Future<void> waitUntil(WidgetTester tester, Finder until) async {
     final deadline = DateTime.now().add(const Duration(seconds: 10));
 
@@ -129,10 +129,10 @@ void main() {
     );
   }
 
-  // The same wait for the other direction: what a run takes away. A run's end is
-  // what the widget shows when it is over, so a test that asserts what a run
-  // leaves behind has to wait for that rather than for the last report before it
-  // — the last report is not the end, and the two are not the same moment.
+  // The same wait for the other direction: what a run takes away. A run's end
+  // is what the widget shows when it is over, so a test that asserts what a run
+  // leaves behind has to wait for that rather than for the last report before
+  // it — the last report is not the end, and the two are not the same moment.
   Future<void> waitUntilGone(WidgetTester tester, Finder until) async {
     final deadline = DateTime.now().add(const Duration(seconds: 10));
 
@@ -475,11 +475,11 @@ void main() {
       // The tile for the second image is there when its file is copied.
       await waitUntil(tester, find.text('b.png'));
 
-      // Then the end of the run, which is the last thing it changes: the row for
-      // a run that is not going is not drawn, and that is what the assertions
-      // below are about. Waiting on the last copy would leave the run going — its
-      // last report is before the manifest is written — and the test would pass by
-      // luck rather than because the run is over.
+      // Then the end of the run, which is the last thing it changes: the row
+      // for a run that is not going is not drawn, and that is what the
+      // assertions below are about. Waiting on the last copy would leave the
+      // run going — its last report is before the manifest is written — and the
+      // test would pass by luck rather than because the run is over.
       await waitUntilGone(tester, find.byType(ProgressRow));
     });
 
@@ -490,12 +490,12 @@ void main() {
   });
 
   // A photo that could not be copied does not move the count the row shows: the
-  // number is what the run wrote, not what it tried, as the Upload section's bar
-  // follows (`ai/upload_images.md`).
+  // number is what the run wrote, not what it tried, as the Upload section's
+  // bar follows (`ai/upload_images.md`).
   test('a photo that could not be copied does not move the count', () async {
     // Only the second file is on disk. The reader counts both, because a reader
-    // is what says what a photo is, and the copy is what finds the first one gone
-    // and reports it.
+    // is what says what a photo is, and the copy is what finds the first one
+    // gone and reports it.
     writePhoto('b.png');
 
     final controller = testController(
@@ -528,14 +528,14 @@ void main() {
 }
 
 /// A test that is not about what a run reports while it works takes a function
-/// that does nothing with the report, so the tests that are about it are the ones
-/// that read it — the same arrangement the photoset tests use.
+/// that does nothing with the report, so the tests that are about it are the
+/// ones that read it — the same arrangement the photoset tests use.
 void discardCopyProgress(CopyProgress progress) {}
 
-/// A reader that reports the names it is given and waits on one of them, so a test
-/// can look at what the section shows between two copies, or at a name the folder
-/// no longer has. A reader is called on another isolate, so it holds nothing an
-/// isolate cannot take: plain values and the files it reads.
+/// A reader that reports the names it is given and waits on one of them, so a
+/// test can look at what the section shows between two copies, or at a name the
+/// folder no longer has. A reader is called on another isolate, so it holds
+/// nothing an isolate cannot take: plain values and the files it reads.
 class _SlowReader implements PhotosetReader {
   _SlowReader({required this.names, this.slow});
 
@@ -544,9 +544,9 @@ class _SlowReader implements PhotosetReader {
   /// rather than racing it, and it stays inside the bound the test's wait uses.
   static const delay = Duration(seconds: 5);
 
-  /// The photos this reader counts, in the order it gives them. A name it counts
-  /// that is not on disk is counted anyway, because the reader is what says what a
-  /// photo is, and the copy is what finds it gone and reports it.
+  /// The photos this reader counts, in the order it gives them. A name it
+  /// counts that is not on disk is counted anyway, because the reader is what
+  /// says what a photo is, and the copy is what finds it gone and reports it.
   final List<String> names;
 
   /// The name this reader waits on, so the ones before it have been copied and

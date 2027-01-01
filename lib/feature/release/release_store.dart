@@ -133,17 +133,19 @@ class ReleaseStore {
   }
 
   /// The block shape, or the default when the key is absent or names a shape
-  /// this version does not know. A manifest written before the choice existed is
-  /// not an error, and the default is the shape those files were written with.
+  /// this version does not know. A manifest written before the choice existed
+  /// is not an error, and the default is the shape those files were written
+  /// with.
   static ScreenshotLayout _layout(Object? value) =>
       ScreenshotLayout.values.firstWhere(
         (layout) => layout.name == value,
         orElse: () => ScreenshotLayout.byHoster,
       );
 
-  /// A flag, or [defaultValue] when the key is absent or is not a flag. The same
-  /// rule as the block shape: a manifest written before the choice existed is not
-  /// an error, and the default is the state those files were written with.
+  /// A flag, or [defaultValue] when the key is absent or is not a flag. The
+  /// same rule as the block shape: a manifest written before the choice existed
+  /// is not an error, and the default is the state those files were written
+  /// with.
   static bool _flag(Object? value, bool defaultValue) =>
       value is bool ? value : defaultValue;
 

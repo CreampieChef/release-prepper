@@ -358,8 +358,9 @@ void main() {
   });
 
   // The app signature is the app's own text, read as a block variable the
-  // template places (`ai/description_template.md` §App signature). The values it
-  // reads are the ones the message reads, plus the version the app is running.
+  // template places (`ai/description_template.md` §App signature). The values
+  // it reads are the ones the message reads, plus the version the app is
+  // running.
   test('the app signature is rendered from its file and placed by the '
       'template', () async {
     final fields = completeFields();
@@ -385,8 +386,8 @@ void main() {
 
   // The checkbox is what decides whether the block is in the post, so a release
   // that does not include it generates the message without it. The line the
-  // template writes for it produces nothing, and the blank before it is the last
-  // line, so it is trimmed rather than left behind.
+  // template writes for it produces nothing, and the blank before it is the
+  // last line, so it is trimmed rather than left behind.
   test(
     'a release that does not include the signature generates none',
     () async {
@@ -631,9 +632,9 @@ void main() {
   });
 
   // The pack is the type that groups per item, so its block is the shape the
-  // release chose, and the default is the one by hoster (`ai/video_pack.md` §7).
-  // An item is a nested spoiler: the title line, the two stream lines, then its
-  // images, with the screenlist last.
+  // release chose, and the default is the one by hoster (`ai/video_pack.md`
+  // §7). An item is a nested spoiler: the title line, the two stream lines,
+  // then its images, with the screenlist last.
   test(
     'the pack block is one spoiler per hoster, and inside it one per item',
     () async {
@@ -814,8 +815,8 @@ void main() {
     },
   );
 
-  // Only the pack can choose a shape, because the shapes name a video, so a type
-  // with items but no video to name keeps the flat block.
+  // Only the pack can choose a shape, because the shapes name a video, so a
+  // type with items but no video to name keeps the flat block.
   test(
     'a photoset pack keeps the flat block, because the shapes name a video',
     () async {
@@ -1157,8 +1158,8 @@ void main() {
     expect(result, isA<MessageGenerated>());
   });
 
-  // The box shows what a render produced from the values, so the controller keeps
-  // what the last render read and says whether the values are still those
+  // The box shows what a render produced from the values, so the controller
+  // keeps what the last render read and says whether the values are still those
   // (`ai/description_template.md` §Section).
   test(
     'a generation records what it read, and a change to it is stale',
@@ -1223,7 +1224,8 @@ void main() {
   );
 
   // A generation run writes files but no URLs, and the block shows only what is
-  // uploaded, so a record with nothing uploaded is not a change the render reads.
+  // uploaded, so a record with nothing uploaded is not a change the render
+  // reads.
   test('a record with no urls is not a change the render reads', () async {
     final images = _FakeImagesStore(const ImagesManifest.empty());
 

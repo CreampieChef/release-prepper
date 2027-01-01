@@ -38,9 +38,9 @@ class MessageStore {
         .writeAsString(text, flush: true);
   }
 
-  /// Removes one of the two files. A reset leaves nothing to show, and the files
-  /// always match what the section shows, so an empty box means no file. A file
-  /// that is not there is not an error: there is nothing to remove.
+  /// Removes one of the two files. A reset leaves nothing to show, and the
+  /// files always match what the section shows, so an empty box means no file.
+  /// A file that is not there is not an error: there is nothing to remove.
   Future<void> delete(String directoryPath, String fileName) async {
     final file = File(filePath(directoryPath, fileName));
 

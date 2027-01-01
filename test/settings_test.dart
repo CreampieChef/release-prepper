@@ -126,7 +126,8 @@ void main() {
   // Closing the tab is what runs the last commit point, and the controller is
   // still there for it because the provider outlives the page. A test that has
   // typed into a field and not committed it has to close the page before it
-  // ends, or that commit reaches a controller the provider has already disposed.
+  // ends, or that commit reaches a controller the provider has already
+  // disposed.
   Future<void> closePage(
     WidgetTester tester,
     SettingsController settings,
@@ -337,12 +338,12 @@ void main() {
     settings.dispose();
   });
 
-  // The expanded path is built from segments with the context's separator rather
-  // than by appending what the user wrote to the home: the `~` form is written
-  // with `/` on every machine, and on Windows that leaves a `/` inside a path
-  // whose other separators are `\`. The Windows context is named here because a
-  // rule that reads the platform can only be tested on the platform it reads,
-  // and this machine is not Windows.
+  // The expanded path is built from segments with the context's separator
+  // rather than by appending what the user wrote to the home: the `~` form is
+  // written with `/` on every machine, and on Windows that leaves a `/` inside
+  // a path whose other separators are `\`. The Windows context is named here
+  // because a rule that reads the platform can only be tested on the platform
+  // it reads, and this machine is not Windows.
   test('the expanded path is built with the context separator', () {
     expect(
       resolveUserPath(
@@ -906,8 +907,9 @@ void main() {
   });
 
   // The field list is the record the app reads back, and the mask flag is a
-  // display rule rather than a storage rule: every entry here is stored the same
-  // way, and the username is the one shown plainly (`ai/pornolab_login.md` §2).
+  // display rule rather than a storage rule: every entry here is stored the
+  // same way, and the username is the one shown plainly (`ai/pornolab_login.md`
+  // §2).
   test('the field list holds the keys and the mask flag', () {
     expect(SettingsField.values.map((field) => field.name).toList(), [
       'stashdb',
@@ -992,9 +994,9 @@ void main() {
     await closePage(tester, settings, tabManager);
   });
 
-  // Below the width where the three controls fit, each is its own row. The width
-  // is not a page breakpoint: it is what the three controls need, so it moves
-  // with a longer word in the other language.
+  // Below the width where the three controls fit, each is its own row. The
+  // width is not a page breakpoint: it is what the three controls need, so it
+  // moves with a longer word in the other language.
   testWidgets('the row stacks when the three controls do not fit', (
     tester,
   ) async {
@@ -1054,10 +1056,10 @@ void main() {
     expect(password.width, equals(key.width));
   });
 
-  // A field commits when it loses focus or when the page closes; the button is a
-  // third commit point, so a request is never built from values the model does
-  // not hold. A login that worked says nothing, because the row itself shows the
-  // change, and a credential cannot change while a session exists.
+  // A field commits when it loses focus or when the page closes; the button is
+  // a third commit point, so a request is never built from values the model
+  // does not hold. A login that worked says nothing, because the row itself
+  // shows the change, and a credential cannot change while a session exists.
   testWidgets('the button commits the fields before it calls the site', (
     tester,
   ) async {
@@ -1223,9 +1225,9 @@ void main() {
     expect(find.text('Log out'), findsOneWidget);
   });
 
-  // Logging out does not call the site: the app has no session of its own beyond
-  // the value it stored, so removing the value is what logging out means for it,
-  // and the next login is a new call.
+  // Logging out does not call the site: the app has no session of its own
+  // beyond the value it stored, so removing the value is what logging out means
+  // for it, and the next login is a new call.
   testWidgets('logging out removes the value and makes no request', (
     tester,
   ) async {
@@ -1265,9 +1267,9 @@ void main() {
   });
 
   // The captcha is what the answer asked for, so the word comes first and the
-  // image and the field after it. The image is not stored anywhere: each captcha
-  // is a different URL, so the widget resolves it from the page that asked for it
-  // (`ai/pornolab_login.md` §3, §6).
+  // image and the field after it. The image is not stored anywhere: each
+  // captcha is a different URL, so the widget resolves it from the page that
+  // asked for it (`ai/pornolab_login.md` §3, §6).
   testWidgets('the page shows the captcha the answer asked for', (
     tester,
   ) async {
@@ -1360,9 +1362,9 @@ void main() {
     ]);
   });
 
-  // A captcha is kept only for the answer that asked for it: the code belongs to
-  // the page that asked, so a new captcha is a new code and an answer that does
-  // not ask for one clears it.
+  // A captcha is kept only for the answer that asked for it: the code belongs
+  // to the page that asked, so a new captcha is a new code and an answer that
+  // does not ask for one clears it.
   testWidgets('a captcha is kept only for the answer that asked for it', (
     tester,
   ) async {

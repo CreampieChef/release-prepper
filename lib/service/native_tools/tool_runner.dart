@@ -47,13 +47,13 @@ class ToolRunner {
   /// during a long run. A plain callback the caller passes, not a listener
   /// (rule 3). Without it the call behaves exactly as it did before.
   ///
-  /// [timeout] is how long the call may run before it is stopped. It defaults to
-  /// `callTimeout`, and a caller that knows its call can legitimately run longer
-  /// than that passes its own: hashing a whole release is not the same kind of
-  /// long run as an upload with retries, so `Mkbrr.create()` asks for 60 minutes
-  /// (`ai/torrents.md`). The window is the whole call, from the process being
-  /// started to it exiting, not a period of silence — a call that keeps writing
-  /// output is still stopped when it runs past its window.
+  /// [timeout] is how long the call may run before it is stopped. It defaults
+  /// to `callTimeout`, and a caller that knows its call can legitimately run
+  /// longer than that passes its own: hashing a whole release is not the same
+  /// kind of long run as an upload with retries, so `Mkbrr.create()` asks for
+  /// 60 minutes (`ai/torrents.md`). The window is the whole call, from the
+  /// process being started to it exiting, not a period of silence — a call that
+  /// keeps writing output is still stopped when it runs past its window.
   Future<ToolRunResult> run(
     NativeTool tool,
     List<String> arguments, {
