@@ -530,6 +530,31 @@
     "torrentPrivateValueNotPrivate": "не приватный",
     "torrentPrivateConfirm": "Изменить",
     "torrentPrivateNotReadable": "Файл не читается как торрент, поэтому его флаг прочитать нельзя.",
+    "torrentSizeEstimate": "Ожидаемый размер файла торрента: {size} при длине куска {piece}.",
+    "@torrentSizeEstimate": {
+        "placeholders": {
+            "size": {
+                "type": "String"
+            },
+            "piece": {
+                "type": "String"
+            }
+        }
+    },
+    "torrentSizeError": "Торрент из этих файлов создать нельзя: даже при наибольшей возможной длине куска ({piece}) файл был бы {size}, что больше предела {limit}, который разрешает трекер.",
+    "@torrentSizeError": {
+        "placeholders": {
+            "size": {
+                "type": "String"
+            },
+            "piece": {
+                "type": "String"
+            },
+            "limit": {
+                "type": "String"
+            }
+        }
+    },
     "mkbrrNotAvailable": "mkbrr недоступен. Он входит в состав приложения, поэтому установка неполная.",
     "mkbrrRunFailed": "mkbrr завершился с кодом {code}.",
     "@mkbrrRunFailed": {
@@ -548,6 +573,7 @@
             }
         }
     },
+    "mkbrrPlanUnreadable": "mkbrr не напечатал план, который можно прочитать, поэтому размер неизвестен.",
     "configErrorTitle": "Файл tracker_config.json некорректный.",
     "configNotReadable": "Приложение не смогло прочитать файл tracker_config.json, поэтому mkbrr не был запущен. Сделайте файл читаемым и перезапустите приложение.",
     "configNotJson": "Файл tracker_config.json не является файлом JSON, поэтому mkbrr не был запущен. Измените файл и перезапустите приложение.",

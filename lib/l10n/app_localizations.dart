@@ -1724,6 +1724,18 @@ abstract class AppLocalizations {
   /// **'The file is not a readable torrent, so its flag cannot be read.'**
   String get torrentPrivateNotReadable;
 
+  /// No description provided for @torrentSizeEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated torrent file: {size}, at a piece length of {piece}.'**
+  String torrentSizeEstimate(String size, String piece);
+
+  /// No description provided for @torrentSizeError.
+  ///
+  /// In en, this message translates to:
+  /// **'The torrent these files would make cannot be created: even at the largest piece length that could be asked for ({piece}) the file would be {size}, over the {limit} this tracker allows.'**
+  String torrentSizeError(String size, String piece, String limit);
+
   /// No description provided for @mkbrrNotAvailable.
   ///
   /// In en, this message translates to:
@@ -1747,6 +1759,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'mkbrr could not change the flag: {reason}.'**
   String mkbrrModifyFailed(String reason);
+
+  /// No description provided for @mkbrrPlanUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'mkbrr did not print a plan that can be read, so the size is not known.'**
+  String get mkbrrPlanUnreadable;
 
   /// No description provided for @configErrorTitle.
   ///

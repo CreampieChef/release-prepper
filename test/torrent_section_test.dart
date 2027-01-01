@@ -24,11 +24,21 @@ import 'test_bencode.dart';
 import 'test_runner.dart';
 
 // The wrapper answers with the result the test gives instead of running the
-// tool. Only `create()` and `modify()` are overridden, so the arguments stay
-// the ones the app builds.
+// tool. Only `create()`, `plan()` and `modify()` are overridden, so the
+// arguments stay the ones the app builds.
 class _FakeMkbrr extends Mkbrr {
-  _FakeMkbrr(this.result, {this.progress = const [], this.writeFile = false})
-    : super(runner: testRunner());
+  _FakeMkbrr(
+    this.result, {
+    this.progress = const [],
+    this.writeFile = false,
+    // What each plan answers with, in the order the calls are made. The default
+    // is an answer the rules accept, so a test that does not look at the size
+    // check sees the section as one that has an answer for its source, and
+    // Create is not gated by a refusal the test did not ask for.
+    this.plans = const [
+      MkbrrPlanned(pieceLengthExponent: 18, predictedSize: 8192),
+    ],
+  }) : super(runner: testRunner());
 
   final MkbrrResult result;
 
@@ -39,6 +49,9 @@ class _FakeMkbrr extends Mkbrr {
   /// looks at what the row shows after the change needs the file to hold the
   /// new flag, and the fake does not run the tool.
   final bool writeFile;
+
+  /// What each plan answers with, in the order the calls are made.
+  final List<MkbrrResult> plans;
 
   /// Set when a test wants to look at the section while the run is going.
   Completer<void>? gate;
@@ -54,16 +67,27 @@ class _FakeMkbrr extends Mkbrr {
   /// not run the tool, so the value it records is what the controller passed.
   final maxes = <int?>[];
 
+  /// What each run was given as the piece length the check found, which is the
+  /// exponent itself, asked for as a value rather than as a maximum.
+  final pieces = <int?>[];
+
+  /// What each plan was given, as the exponent it was asked for, or nothing
+  /// when the tool was left to choose.
+  final asked = <int?>[];
+
   @override
   Future<MkbrrResult> create({
     required String releaseDirectory,
     required String sourcePath,
     required String outputPath,
+    required bool private,
     required void Function(MkbrrProgress progress) onProgress,
     int? maxPieceLength,
+    int? pieceLengthExponent,
   }) async {
     calls.add([sourcePath, outputPath]);
     maxes.add(maxPieceLength);
+    pieces.add(pieceLengthExponent);
 
     for (final segment in progress) {
       onProgress(segment);
@@ -72,6 +96,21 @@ class _FakeMkbrr extends Mkbrr {
     if (gate != null) await gate!.future;
 
     return result;
+  }
+
+  @override
+  Future<MkbrrResult> plan({
+    required String releaseDirectory,
+    required String sourcePath,
+    required bool private,
+    int? maxPieceLength,
+    int? pieceLengthExponent,
+  }) async {
+    asked.add(pieceLengthExponent);
+
+    if (gate != null) await gate!.future;
+
+    return plans[asked.length - 1];
   }
 
   @override
@@ -140,6 +179,10 @@ class _FakeStore extends TrackerConfigStore {
 // lambda.
 void ignoreSourceChanged(void Function() rebuild) {}
 
+// The same for the notice the pick is, which is the point the size check is
+// asked for.
+void ignoreSourcePick(void Function() onPicked) {}
+
 // The same for the write path the editor owns for what `release.json` stores.
 void ignorePrivateChanged(bool private) {}
 
@@ -176,6 +219,8 @@ void main() {
     // what the source row says does not need it, so the default is the no-op
     // above.
     void Function(void Function()) subscribeSourceChanged = ignoreSourceChanged,
+    // The same for the pick notice, the one the size check is asked for.
+    void Function(void Function()) subscribeSourcePick = ignoreSourcePick,
     // The same for the write paths: a test that does not look at what they
     // record does not need them.
     void Function(bool) onPrivateChanged = ignorePrivateChanged,
@@ -200,6 +245,7 @@ void main() {
           child: TorrentSection(
             release: release,
             subscribeSourceChanged: subscribeSourceChanged,
+            subscribeSourcePick: subscribeSourcePick,
             onPrivateChanged: onPrivateChanged,
             onPrivateSaved: onPrivateSaved,
             onFileWritten: onFileWritten,
@@ -210,17 +256,19 @@ void main() {
   );
 
   // A release with the flag the test asks for. The tests share one release
-  // object, and a write path that changes it would carry the change into the
-  // next test, so a test that looks at the flag builds its own.
+  // object, and a write path that would carry the change into the next test, so
+  // a test that looks at the flag builds its own. The type is the single video
+  // one unless a test needs another, because which rules apply is the type's.
   Release releaseWith({
     required bool torrentPrivate,
     String directoryPath = '/tmp/release_prepper_test',
     String source = '/home/user/videos/movie.mp4',
+    ReleaseType releaseType = ReleaseType.singleVideo,
   }) => Release(
     name: 'my release',
     directoryPath: directoryPath,
     tracker: Tracker.pornolab,
-    releaseType: ReleaseType.singleVideo,
+    releaseType: releaseType,
     source: source,
     fields: FieldValues(),
     items: [],
@@ -288,13 +336,18 @@ void main() {
     },
   );
 
-  // A file the reader rejects gates the run, so nothing is asked for and the
+  // A file the reader rejects gates the call, so nothing is asked for and the
   // popup says what the configuration is. Each case has its own words, which is
-  // what the mapping is for, so each is shown here. The section keeps a run's
-  // outcome as its own state, so each case needs its own widget: the same tree
-  // pumped again would still show the first outcome. The words are the popup's,
+  // what the mapping is for, so each is shown here. The section keeps a call's
+  // answer as its own state, so each case needs its own widget: the same tree
+  // pumped again would still show the first answer. The words are the popup's,
   // so once it is closed nothing is left in the section — the popup is the
   // answer, and a line under it would be the same thing said twice.
+  //
+  // For a type the check runs for, the popup is what the check shows, because
+  // the check is asked for when the section opens with a source recorded, and
+  // the run that needs the same rules is refused with it: nothing can be built
+  // from rules that cannot be read, so there is no press left to make.
   testWidgets(
     'a rejected configuration is not run, and each case has its own words in the popup',
     (tester) async {
@@ -343,9 +396,11 @@ void main() {
           ),
         );
 
-        await tester.tap(find.text(l10n.torrentButton));
         await tester.pumpAndSettle();
 
+        // The check was refused, and the run that needed the same rules with
+        // it, so nothing was walked and nothing was run.
+        expect(mkbrr.asked, isEmpty, reason: 'the case is $problem');
         expect(mkbrr.calls, isEmpty, reason: 'the case is $problem');
         expect(
           find.byType(AlertDialog),
@@ -427,7 +482,6 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text(l10n.torrentButton));
       await tester.pumpAndSettle();
 
       expect(find.text(l10n.configNotExpressible(key, values)), findsOneWidget);
@@ -450,8 +504,6 @@ void main() {
     tester.view.physicalSize = const Size(1200, 1200);
     tester.view.devicePixelRatio = 1.0;
 
-    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
-
     const key = 'trackers.pornolab.maxPieceLength';
 
     await tester.pumpWidget(
@@ -466,7 +518,6 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text(l10n.torrentButton));
     await tester.pumpAndSettle();
 
     // The box the dialog builds from the constraints it is given, which is the
@@ -491,7 +542,9 @@ void main() {
 
   // The file the section is about is the one a run would write, and a run the
   // configuration refused wrote nothing, so the notice the editor is not told
-  // for it.
+  // for it. The run is asked for here through the type the size check does not
+  // run for, because for a checked type the gate refused the check at open and
+  // there is no press left to make.
   testWidgets(
     'a run the configuration refused does not make the notice a run makes',
     (tester) async {
@@ -506,7 +559,11 @@ void main() {
         app(
           mkbrr: _FakeMkbrr(const MkbrrCreated(path: 'out.torrent')),
           opener: _FakePathOpener(const PathOpened()),
-          release: release,
+          release: releaseWith(
+            torrentPrivate: true,
+            source: '/home/user/images',
+            releaseType: ReleaseType.imageFolderUpload,
+          ),
           onFileWritten: () => notices++,
           rules: const TrackerConfigRejected(
             problem: TrackerConfigProblem.notJson,
@@ -519,49 +576,6 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(notices, 0);
-    },
-  );
-
-  testWidgets(
-    'the Create button is below the private checkbox, and there is no bar before a run',
-    (tester) async {
-      tester.view.physicalSize = const Size(1200, 1200);
-      tester.view.devicePixelRatio = 1.0;
-
-      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
-
-      await tester.pumpWidget(
-        app(
-          mkbrr: _FakeMkbrr(const MkbrrCreated(path: 'out.torrent')),
-          opener: _FakePathOpener(const PathOpened()),
-          release: release,
-        ),
-      );
-
-      expect(find.byType(SectionTitle), findsOneWidget);
-      expect(find.text(l10n.torrentSectionTitle), findsOneWidget);
-      expect(find.text(l10n.torrentButton), findsOneWidget);
-      final sectionRect = tester.getRect(
-        find.byKey(const ValueKey('torrentSection')),
-      );
-      expect(sectionRect.width, closeTo(1000, 0.5));
-      expect(
-        find.ancestor(
-          of: find.widgetWithText(FilledButton, l10n.torrentButton),
-          matching: find.byType(SectionTitle),
-        ),
-        findsNothing,
-      );
-      final flagRect = tester.getRect(
-        find.byKey(const ValueKey('torrentPrivate')),
-      );
-      final createRect = tester.getRect(
-        find.widgetWithText(FilledButton, l10n.torrentButton),
-      );
-      expect(createRect.top, greaterThan(flagRect.bottom));
-
-      // Nothing has run, so there is nothing to show.
-      expect(find.byType(LinearProgressIndicator), findsNothing);
     },
   );
 
@@ -668,6 +682,495 @@ void main() {
     expect(find.text(l10n.torrentPickFileFirst), findsNothing);
   });
 
+  // The lines are what the answer is, so the text the test expects is built
+  // from the same helpers the section uses: the human form of a byte count, and
+  // 2^n for an exponent. They are not copies of the section's expressions, so
+  // the test checks what the section says rather than how it says it.
+  String estimate(AppLocalizations l10n, int size, int exponent) =>
+      l10n.torrentSizeEstimate(
+        humanFileSize(size.toString()),
+        humanFileSize((1 << exponent).toString()),
+      );
+
+  String refused(AppLocalizations l10n, int size, int exponent, int limit) =>
+      l10n.torrentSizeError(
+        humanFileSize(size.toString()),
+        humanFileSize((1 << exponent).toString()),
+        humanFileSize(limit.toString()),
+      );
+
+  // The button is the last thing in the section, so the answer about the size
+  // is what the user reads before the action that is gated on it. The test
+  // keeps what it checked before: the section cap, the button not being in the
+  // title row, and no bar before a run.
+  testWidgets('the Create button is the last thing the section draws', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 1200);
+    tester.view.devicePixelRatio = 1.0;
+
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+
+    await tester.pumpWidget(
+      app(
+        mkbrr: _FakeMkbrr(const MkbrrCreated(path: 'out.torrent')),
+        opener: _FakePathOpener(const PathOpened()),
+        release: release,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SectionTitle), findsOneWidget);
+    expect(find.text(l10n.torrentSectionTitle), findsOneWidget);
+    expect(find.text(l10n.torrentButton), findsOneWidget);
+
+    final sectionRect = tester.getRect(
+      find.byKey(const ValueKey('torrentSection')),
+    );
+    expect(sectionRect.width, closeTo(1000, 0.5));
+    expect(
+      find.ancestor(
+        of: find.widgetWithText(FilledButton, l10n.torrentButton),
+        matching: find.byType(SectionTitle),
+      ),
+      findsNothing,
+    );
+
+    final lineRect = tester.getRect(find.text(estimate(l10n, 8192, 18)));
+    final flagRect = tester.getRect(
+      find.byKey(const ValueKey('torrentPrivate')),
+    );
+    final createRect = tester.getRect(
+      find.widgetWithText(FilledButton, l10n.torrentButton),
+    );
+    expect(createRect.top, greaterThan(flagRect.bottom));
+    expect(createRect.top, greaterThan(lineRect.bottom));
+
+    // Nothing has run, so there is nothing to show.
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+  });
+
+  // The size check is asked for at the points a source is chosen: the section
+  // opening with one already recorded, and the pick. The row being typed into
+  // is not one of them, because a path typed one keystroke at a time is not
+  // something to walk once per character (`ai/torrents.md` §The size check).
+  testWidgets(
+    'the check is asked for when a source is picked, and not when the '
+    'row is typed into',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 1200);
+      tester.view.devicePixelRatio = 1.0;
+
+      final mkbrr = _FakeMkbrr(const MkbrrNotPresent());
+
+      void Function()? picked;
+      void Function()? rebuild;
+
+      final chosen = releaseWith(torrentPrivate: true, source: '');
+
+      await tester.pumpWidget(
+        app(
+          mkbrr: mkbrr,
+          opener: _FakePathOpener(const PathOpened()),
+          release: chosen,
+          subscribeSourceChanged: (callback) => rebuild = callback,
+          subscribeSourcePick: (callback) => picked = callback,
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      // Nothing is asked for a source that is not there.
+      expect(mkbrr.asked, isEmpty);
+
+      // The pick is the point the check is asked for.
+      chosen.source = '/home/user/videos/movie.mp4';
+
+      picked!();
+      await tester.pumpAndSettle();
+
+      expect(mkbrr.asked, [null]);
+
+      // The row is written to again, which is not a pick: the tool is not asked
+      // to walk a path typed one character at a time.
+      chosen.source = '/home/user/videos/other.mp4';
+
+      rebuild!();
+      await tester.pumpAndSettle();
+
+      expect(mkbrr.asked, [null]);
+    },
+  );
+
+  // A release can be opened with a source already recorded, so the check is
+  // asked for when the section opens. The first call is the one a run would be
+  // built from: the tool's own choice, capped at the tracker's maximum.
+  testWidgets('the check is asked for when the section opens with a source '
+      'already recorded', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1200);
+    tester.view.devicePixelRatio = 1.0;
+
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+
+    final mkbrr = _FakeMkbrr(const MkbrrNotPresent());
+
+    await tester.pumpWidget(
+      app(
+        mkbrr: mkbrr,
+        opener: _FakePathOpener(const PathOpened()),
+        release: release,
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    expect(mkbrr.asked, [null]);
+
+    // The answer is the estimate, because the file it predicts is under the
+    // maximum the app knows for this tracker.
+    expect(find.text(estimate(l10n, 8192, 18)), findsOneWidget);
+  });
+
+  // An answer is the answer for the files the tool walked, so it is not shown
+  // for a different source until the tool has walked that one.
+  testWidgets('an answer is not shown for a source it was not computed for', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 1200);
+    tester.view.devicePixelRatio = 1.0;
+
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+
+    final mkbrr = _FakeMkbrr(const MkbrrNotPresent());
+
+    void Function()? rebuild;
+
+    final typed = releaseWith(
+      torrentPrivate: true,
+      source: '/home/user/videos/movie.mp4',
+    );
+
+    await tester.pumpWidget(
+      app(
+        mkbrr: mkbrr,
+        opener: _FakePathOpener(const PathOpened()),
+        release: typed,
+        subscribeSourceChanged: (callback) => rebuild = callback,
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    expect(find.text(estimate(l10n, 8192, 18)), findsOneWidget);
+
+    // The row is written to, which is not a pick, so nothing is walked for the
+    // new path and the first answer is not the answer for it.
+    typed.source = '/home/user/videos/other.mp4';
+
+    rebuild!();
+    await tester.pumpAndSettle();
+
+    expect(find.text(estimate(l10n, 8192, 18)), findsNothing);
+    expect(mkbrr.asked, [null]);
+  });
+
+  // The search goes upward through the exponents it can ask for and stops at
+  // the first answer the rules accept, which is the smallest the app can be
+  // asked for. The run is built from that answer, stated as a value because it
+  // is the app's choice rather than the tool's.
+  testWidgets('the search stops at the first answer the rules accept, and the run '
+      'is built from it', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1200);
+    tester.view.devicePixelRatio = 1.0;
+
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+
+    final mkbrr = _FakeMkbrr(
+      const MkbrrCreated(path: 'out.torrent'),
+      plans: [
+        const MkbrrPlanned(pieceLengthExponent: 16, predictedSize: 2097152),
+        const MkbrrPlanned(pieceLengthExponent: 17, predictedSize: 921600),
+      ],
+    );
+
+    await tester.pumpWidget(
+      app(
+        mkbrr: mkbrr,
+        opener: _FakePathOpener(const PathOpened()),
+        release: release,
+        rules: const TrackerConfigRead(
+          configs: {
+            Tracker.pornolab: TrackerConfig({
+              maxPieceLengthKey: 16 * 1024 * 1024,
+              maxFileSizeKey: 1024 * 1024,
+            }),
+          },
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    // The first answer is over the maximum, so the search asks for the exponent
+    // above it and stops at the answer it accepts.
+    expect(mkbrr.asked, [null, 17]);
+    expect(find.text(estimate(l10n, 921600, 17)), findsOneWidget);
+
+    await tester.tap(find.text(l10n.torrentButton));
+    await tester.pumpAndSettle();
+
+    expect(mkbrr.pieces, [17]);
+  });
+
+  // Nothing fits when the largest piece the rules allow still gives a file over
+  // the maximum: that is said as the reason, and Create is disabled because no
+  // run can make a file the tracker would accept.
+  testWidgets('the line names the reason Create is disabled when nothing fits', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 1200);
+    tester.view.devicePixelRatio = 1.0;
+
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+
+    final mkbrr = _FakeMkbrr(const MkbrrNotPresent());
+
+    await tester.pumpWidget(
+      app(
+        mkbrr: mkbrr,
+        opener: _FakePathOpener(const PathOpened()),
+        release: release,
+        rules: const TrackerConfigRead(
+          configs: {
+            Tracker.pornolab: TrackerConfig({
+              maxPieceLengthKey: 1 << 18,
+              maxFileSizeKey: 1024,
+            }),
+          },
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    // The tool's own choice is already the maximum the rules allow, so there is
+    // nothing to search and the answer is the one the search could not improve.
+    expect(mkbrr.asked, [null]);
+
+    final words = refused(l10n, 8192, 18, 1024);
+
+    expect(find.text(words), findsOneWidget);
+    expect(
+      Theme.of(tester.element(find.text(words))).colorScheme.error,
+      tester.widget<Text>(find.text(words)).style?.color,
+    );
+
+    final button = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, l10n.torrentButton),
+    );
+    expect(button.onPressed, null);
+  });
+
+  // A path typed into the row has no answer, because the check is asked for at
+  // a pick and not at every keystroke, so Create asks for it first. A search
+  // that refuses is not a run: the app does not guess a piece length it cannot
+  // know.
+  testWidgets(
+    'Create asks for the check for a typed path, and a refused search '
+    'is not a run',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 1200);
+      tester.view.devicePixelRatio = 1.0;
+
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+
+      final mkbrr = _FakeMkbrr(const MkbrrCreated(path: 'out.torrent'));
+
+      void Function()? rebuild;
+
+      final typed = releaseWith(torrentPrivate: true, source: '');
+
+      await tester.pumpWidget(
+        app(
+          mkbrr: mkbrr,
+          opener: _FakePathOpener(const PathOpened()),
+          release: typed,
+          subscribeSourceChanged: (callback) => rebuild = callback,
+          rules: const TrackerConfigRead(
+            configs: {
+              Tracker.pornolab: TrackerConfig({
+                maxPieceLengthKey: 1 << 18,
+                maxFileSizeKey: 1024,
+              }),
+            },
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      expect(mkbrr.asked, isEmpty);
+
+      // The path is written through the row, which is not a pick, so nothing is
+      // walked and Create is the point the check is asked for.
+      typed.source = '/home/user/videos/movie.mp4';
+
+      rebuild!();
+      await tester.pumpAndSettle();
+
+      expect(mkbrr.asked, isEmpty);
+
+      await tester.tap(find.text(l10n.torrentButton));
+      await tester.pumpAndSettle();
+
+      expect(mkbrr.asked, [null]);
+      expect(find.text(refused(l10n, 8192, 18, 1024)), findsOneWidget);
+
+      // Nothing was run, so the notice a run makes is not made and the message
+      // a run writes is not shown.
+      expect(mkbrr.calls, isEmpty);
+      expect(find.textContaining('Created'), findsNothing);
+    },
+  );
+
+  // The image folder is the type the check does not run for, so nothing about
+  // size is asked for or said for it, and its run is built from the tracker's
+  // maximum alone, as it was before the check existed.
+  testWidgets('the type the check does not run for says nothing about size', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 1200);
+    tester.view.devicePixelRatio = 1.0;
+
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+
+    final mkbrr = _FakeMkbrr(const MkbrrCreated(path: 'out.torrent'));
+
+    await tester.pumpWidget(
+      app(
+        mkbrr: mkbrr,
+        opener: _FakePathOpener(const PathOpened()),
+        release: Release(
+          name: 'my release',
+          directoryPath: '/tmp/release_prepper_test',
+          tracker: Tracker.pornolab,
+          releaseType: ReleaseType.imageFolderUpload,
+          source: '/home/user/images',
+          fields: FieldValues(),
+          items: [],
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    expect(mkbrr.asked, isEmpty);
+    expect(find.textContaining('Estimated torrent file'), findsNothing);
+
+    await tester.tap(find.text(l10n.torrentButton));
+    await tester.pumpAndSettle();
+
+    // The run is still built from the maximum, with no piece length stated,
+    // because there is no answer to build it from.
+    expect(mkbrr.pieces, [null]);
+    expect(mkbrr.maxes, [16 * 1024 * 1024]);
+  });
+
+  // A plan that cannot answer is said as the reason it cannot, with the same
+  // words that tool's answer has anywhere else (rule 13). It is not the error
+  // colour, because it is not a rule the app applied: it is a size the app does
+  // not know. It is still an answer a run cannot be built from, so the button
+  // is disabled for it too.
+  testWidgets('a plan the tool could not answer says what it said', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 1200);
+    tester.view.devicePixelRatio = 1.0;
+
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+
+    final mkbrr = _FakeMkbrr(
+      const MkbrrNotPresent(),
+      plans: const [MkbrrPlanUnreadable()],
+    );
+
+    await tester.pumpWidget(
+      app(
+        mkbrr: mkbrr,
+        opener: _FakePathOpener(const PathOpened()),
+        release: release,
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.mkbrrPlanUnreadable), findsOneWidget);
+
+    // The refusal is the line drawn in the error colour, because it is the
+    // reason Create is disabled. This one is not: it is not a rule the app
+    // applied, it is a size the app does not know, so it is the plain line a
+    // run's failure is.
+    final style = tester
+        .widget<Text>(find.text(l10n.mkbrrPlanUnreadable))
+        .style;
+
+    expect(
+      style?.color,
+      isNot(
+        Theme.of(tester.element(find.text(l10n.mkbrrPlanUnreadable)))
+            .colorScheme
+            .error,
+      ),
+    );
+
+    // But a run cannot be built from an answer that gives no piece length, so
+    // the button is disabled all the same.
+    final button = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, l10n.torrentButton),
+    );
+    expect(button.onPressed, null);
+  });
+
+  // A plan reports no progress, so a check has no bar: the line is the whole
+  // answer, and the rows are inactive while the tool is being used for it.
+  testWidgets(
+    'a check has no bar, and the rows are inactive while it is going',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 1200);
+      tester.view.devicePixelRatio = 1.0;
+
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+
+      final mkbrr = _FakeMkbrr(const MkbrrNotPresent());
+      mkbrr.gate = Completer<void>();
+
+      await tester.pumpWidget(
+        app(
+          mkbrr: mkbrr,
+          opener: _FakePathOpener(const PathOpened()),
+          release: release,
+        ),
+      );
+
+      await tester.pump();
+
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(tester.widget<Checkbox>(flagCheckbox()).onChanged, isNull);
+
+      final button = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, l10n.torrentButton),
+      );
+      expect(button.onPressed, null);
+
+      mkbrr.gate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<Checkbox>(flagCheckbox()).onChanged, isNotNull);
+    },
+  );
+
+  // The bar shows the percentage as the tool reports it, and the button is
+  // disabled while the run is going.
   testWidgets(
     'the bar shows the percentage as the tool reports it, and the button is '
     'disabled while the run is going',
@@ -682,9 +1185,9 @@ void main() {
         progress: [const MkbrrProgress(percent: 78)],
       );
 
-      // The run is held so the section can be looked at while it works.
+      // The check answers first, so the run is held on its own and the section
+      // can be looked at while it works.
       final gate = Completer<void>();
-      mkbrr.gate = gate;
 
       await tester.pumpWidget(
         app(
@@ -693,6 +1196,10 @@ void main() {
           release: release,
         ),
       );
+
+      await tester.pumpAndSettle();
+
+      mkbrr.gate = gate;
 
       await tester.tap(find.text(l10n.torrentButton));
 
@@ -740,7 +1247,6 @@ void main() {
     );
 
     final gate = Completer<void>();
-    mkbrr.gate = gate;
 
     await tester.pumpWidget(
       app(
@@ -749,6 +1255,11 @@ void main() {
         release: release,
       ),
     );
+
+    // The check answers first, so the run is held on its own.
+    await tester.pumpAndSettle();
+
+    mkbrr.gate = gate;
 
     await tester.tap(find.text(l10n.torrentButton));
     await tester.pump();
@@ -775,7 +1286,6 @@ void main() {
     );
 
     final gate = Completer<void>();
-    mkbrr.gate = gate;
 
     await tester.pumpWidget(
       app(
@@ -784,6 +1294,11 @@ void main() {
         release: release,
       ),
     );
+
+    // The check answers first, so the run is held on its own.
+    await tester.pumpAndSettle();
+
+    mkbrr.gate = gate;
 
     await tester.tap(find.text(l10n.torrentButton));
     await tester.pump();
@@ -1512,7 +2027,6 @@ void main() {
     final l10n = await AppLocalizations.delegate.load(const Locale('en'));
 
     final mkbrr = _FakeMkbrr(const MkbrrCreated(path: 'out.torrent'));
-    mkbrr.gate = Completer<void>();
 
     await tester.pumpWidget(
       app(
@@ -1521,6 +2035,11 @@ void main() {
         release: release,
       ),
     );
+
+    // The check answers first, so what is being held here is the run.
+    await tester.pumpAndSettle();
+
+    mkbrr.gate = Completer<void>();
 
     await tester.tap(find.text(l10n.torrentButton));
     await tester.pump();

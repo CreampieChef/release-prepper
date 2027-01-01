@@ -34,8 +34,22 @@ void main() {
       '[\u001B[32m=\u001B[0m\u001B[32m=\u001B[0m\u001B[32m=\u001B[0m] \u001B[0m'
       '\n\nWrote out.torrent (elapsed 506ms)\n';
 
+  // A plan answer as the committed binary prints it: one JSON object on stdout.
+  // The fields the app does not read are kept, so the reading is shown against
+  // the whole object. `output_path` is not in it, because the binary does not
+  // print one for a plan, and `tracker_size_limit` is 0 because no tracker URL
+  // is passed.
+  const planFixture =
+      '{"content_size":1999290368,"piece_length_exponent":18,'
+      '"piece_length_bytes":262144,"predicted_torrent_size":805312,'
+      '"tracker_size_limit":0,"notices":[]}';
+
+  // The flag is what the release has, not what the tool defaults to, because it
+  // is inside the info dictionary: a run asked for a different flag writes a
+  // different file.
   test(
-    'the arguments are the source, --private=true and the output path',
+    'the arguments are the source, the Private flag the release has, and the '
+    'output path',
     () async {
       final runner = _FakeRunner(const ToolRunSuccess(stdout: '', stderr: ''));
 
@@ -43,13 +57,14 @@ void main() {
         releaseDirectory: '/tmp/x',
         sourcePath: '/release/two.bin',
         outputPath: '/release/name.torrent',
+        private: false,
         onProgress: (_) {},
       );
 
       expect(runner.calls.first, [
         'create',
         '/release/two.bin',
-        '--private=true',
+        '--private=false',
         '--output',
         '/release/name.torrent',
       ]);
@@ -63,6 +78,7 @@ void main() {
       releaseDirectory: '/tmp/x',
       sourcePath: '/release/two.bin',
       outputPath: '/release/name.torrent',
+      private: true,
       onProgress: (_) {},
       maxPieceLength: 16 * 1024 * 1024,
     );
@@ -78,6 +94,181 @@ void main() {
     ]);
   });
 
+  // The two forms the tool takes for a piece length are never both stated: a
+  // run asks for the value the size check found as itself, and states the
+  // maximum only when the tool's own choice was the one accepted.
+  test(
+    'the piece length the check found is stated as the value, not the maximum',
+    () async {
+      final runner = _FakeRunner(const ToolRunSuccess(stdout: '', stderr: ''));
+
+      await Mkbrr(runner: runner).create(
+        releaseDirectory: '/tmp/x',
+        sourcePath: '/release/two.bin',
+        outputPath: '/release/name.torrent',
+        private: true,
+        onProgress: (_) {},
+        maxPieceLength: 16 * 1024 * 1024,
+        pieceLengthExponent: 22,
+      );
+
+      expect(runner.calls.first, [
+        'create',
+        '/release/two.bin',
+        '--private=true',
+        '--output',
+        '/release/name.torrent',
+        '--piece-length',
+        '22',
+      ]);
+    },
+  );
+
+  // The same arguments as a run, with `--plan` and no output path: the tool
+  // walks and filters the source exactly as a create does and prints the plan
+  // instead of hashing and writing, so no content is read and the call is not
+  // given the hashing window.
+  test(
+    'a plan is the same call with --plan and no output, at the default window',
+    () async {
+      final runner = _FakeRunner(
+        const ToolRunSuccess(stdout: planFixture, stderr: ''),
+      );
+
+      await Mkbrr(runner: runner).plan(
+        releaseDirectory: '/tmp/x',
+        sourcePath: '/release/two.bin',
+        private: false,
+      );
+
+      expect(runner.calls.first, [
+        'create',
+        '/release/two.bin',
+        '--private=false',
+        '--plan',
+      ]);
+
+      expect(runner.timeouts.first, ToolRunner.callTimeout);
+    },
+  );
+
+  test(
+    'a plan states the maximum, or the exponent the search raised to',
+    () async {
+      final runner = _FakeRunner(
+        const ToolRunSuccess(stdout: planFixture, stderr: ''),
+      );
+
+      await Mkbrr(runner: runner).plan(
+        releaseDirectory: '/tmp/x',
+        sourcePath: '/release/two.bin',
+        private: true,
+        maxPieceLength: 16 * 1024 * 1024,
+      );
+
+      expect(runner.calls.first, [
+        'create',
+        '/release/two.bin',
+        '--private=true',
+        '--plan',
+        '--max-piece-length',
+        '24',
+      ]);
+
+      await Mkbrr(runner: runner).plan(
+        releaseDirectory: '/tmp/x',
+        sourcePath: '/release/two.bin',
+        private: true,
+        pieceLengthExponent: 20,
+      );
+
+      expect(runner.calls.last, [
+        'create',
+        '/release/two.bin',
+        '--private=true',
+        '--plan',
+        '--piece-length',
+        '20',
+      ]);
+    },
+  );
+
+  // The plan is the answer, and the exit code is not enough on its own: a run
+  // that prints no plan is not a run that answered with one. Only the two
+  // fields the size check acts on are read, and `tracker_size_limit` is 0 in
+  // every answer because the app passes no tracker URL.
+  test('the plan answer is the JSON object the tool prints', () async {
+    final result =
+        await Mkbrr(
+          runner: _FakeRunner(
+            const ToolRunSuccess(stdout: planFixture, stderr: ''),
+          ),
+        ).plan(
+          releaseDirectory: '/tmp/x',
+          sourcePath: '/release/two.bin',
+          private: true,
+        );
+
+    expect(result, isA<MkbrrPlanned>());
+
+    final planned = result as MkbrrPlanned;
+    expect(planned.pieceLengthExponent, 18);
+    expect(planned.predictedSize, 805312);
+  });
+
+  test('output with no plan object is not an answer', () async {
+    final noObject =
+        await Mkbrr(
+          runner: _FakeRunner(
+            const ToolRunSuccess(
+              stdout:
+                  '\nInfo: Planning 1 file...\n\nWould write 805312 bytes\n',
+              stderr: '',
+            ),
+          ),
+        ).plan(
+          releaseDirectory: '/tmp/x',
+          sourcePath: '/release/two.bin',
+          private: true,
+        );
+
+    expect(noObject, isA<MkbrrPlanUnreadable>());
+
+    // An object is not an answer when it does not have what the app reads.
+    final noFields =
+        await Mkbrr(
+          runner: _FakeRunner(
+            const ToolRunSuccess(
+              stdout: '{"content_size":1999290368,"notices":[]}',
+              stderr: '',
+            ),
+          ),
+        ).plan(
+          releaseDirectory: '/tmp/x',
+          sourcePath: '/release/two.bin',
+          private: true,
+        );
+
+    expect(noFields, isA<MkbrrPlanUnreadable>());
+  });
+
+  // A source the tool cannot walk is a non-zero exit, as it is for a create, so
+  // the plan answers with the same case the run does.
+  test('a plan on a path the tool cannot walk is the failed run', () async {
+    final result = await Mkbrr(
+      runner: _FakeRunner(
+        const ToolRunFailure(
+          exitCode: 1,
+          stdout: '',
+          stderr: 'Error: invalid path "two.bin": no such file or directory',
+        ),
+      ),
+    ).plan(releaseDirectory: '/tmp/x', sourcePath: 'two.bin', private: true);
+
+    expect(result, isA<MkbrrRunFailed>());
+    expect((result as MkbrrRunFailed).exitCode, 1);
+  });
+
   // The values here are ones the reader accepts — a power of two with an
   // exponent in the range the tool takes — because that is the shape the format
   // states for the key, and the reader is what tests that shape
@@ -91,6 +282,7 @@ void main() {
         releaseDirectory: '/tmp/x',
         sourcePath: '/release/two.bin',
         outputPath: '/release/name.torrent',
+        private: true,
         onProgress: (_) {},
       );
 
@@ -123,6 +315,7 @@ void main() {
       releaseDirectory: '/tmp/x',
       sourcePath: '/release/two.bin',
       outputPath: '/release/name.torrent',
+      private: true,
       onProgress: (_) {},
     );
 
@@ -146,6 +339,7 @@ void main() {
           releaseDirectory: '/tmp/x',
           sourcePath: 'two.bin',
           outputPath: 'out.torrent',
+          private: true,
           onProgress: seen.add,
         );
 
@@ -170,6 +364,7 @@ void main() {
       releaseDirectory: '/tmp/x',
       sourcePath: 'two.bin',
       outputPath: 'out.torrent',
+      private: true,
       onProgress: seen.add,
     );
 
@@ -204,6 +399,7 @@ void main() {
       releaseDirectory: '/tmp/x',
       sourcePath: 'two.bin',
       outputPath: 'out.torrent',
+      private: true,
       onProgress: seen.add,
     );
 
@@ -222,6 +418,7 @@ void main() {
       releaseDirectory: '/tmp/x',
       sourcePath: 'two.bin',
       outputPath: 'out.torrent',
+      private: true,
       onProgress: seen.add,
     );
 
@@ -234,6 +431,7 @@ void main() {
           releaseDirectory: '/tmp/x',
           sourcePath: 'two.bin',
           outputPath: 'out.torrent',
+          private: true,
           onProgress: (_) {},
         );
 
@@ -253,6 +451,7 @@ void main() {
           releaseDirectory: '/tmp/x',
           sourcePath: 'two.bin',
           outputPath: 'out.torrent',
+          private: true,
           onProgress: (_) {},
         );
 
@@ -266,6 +465,7 @@ void main() {
           releaseDirectory: '/tmp/x',
           sourcePath: 'two.bin',
           outputPath: 'out.torrent',
+          private: true,
           onProgress: (_) {},
         );
 

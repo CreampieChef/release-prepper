@@ -124,6 +124,7 @@ class FieldList {
     required this.fields,
     this.itemFields = const [],
     this.validatesFields = false,
+    this.checksTorrentSize = false,
   });
 
   /// The type this field list is for. It is the technical name, so the value
@@ -156,6 +157,13 @@ class FieldList {
   /// not decided yet (`lib/TODO.MD`): a field list that has not stated its
   /// rules cannot be validated against them, so nothing is reported for them.
   final bool validatesFields;
+
+  /// Whether the size check runs for this type (`ai/torrents.md` §The size
+  /// check). It is a rule of the type, like `sourceKind`, so the section does
+  /// not decide it on its own. The image folder is the type it does not run
+  /// for, so nothing about size is said for it and its run is built from the
+  /// tracker's maximum alone, as it was before the check existed.
+  final bool checksTorrentSize;
 
   /// The fields the form shows. A field with no row is edited by another
   /// widget.
@@ -256,6 +264,7 @@ const singleVideoFieldList = FieldList(
   itemBoundary: ItemBoundary.source,
   itemType: itemTypeVideo,
   validatesFields: true,
+  checksTorrentSize: true,
   fields: [
     // The link to the scene this release is from. It is a field because a video
     // pack has a different one for each video, and `fields` is the name →
@@ -304,6 +313,7 @@ const photosetPackFieldList = FieldList(
   sourceKind: SourceKind.directory,
   itemBoundary: ItemBoundary.entries,
   itemType: itemTypePhotoset,
+  checksTorrentSize: true,
   fields: [
     // The name the post is titled with. A pack has no title for one set: the
     // per-item form does not exist, so the value is the release's own, and a
@@ -359,6 +369,7 @@ const videoPackFieldList = FieldList(
   sourceKind: SourceKind.directory,
   itemBoundary: ItemBoundary.entries,
   itemType: itemTypeVideo,
+  checksTorrentSize: true,
   fields: [
     FieldSpec(name: 'subsiteAndSite'),
     FieldSpec(name: 'cast'),
@@ -409,6 +420,7 @@ const singlePhotosetFieldList = FieldList(
   sourceKind: SourceKind.directory,
   itemBoundary: ItemBoundary.source,
   itemType: itemTypePhotoset,
+  checksTorrentSize: true,
   fields: [
     // The same name Single video has, because the scene the set is from is the
     // same value. Its row is the Stash row, which the form places at the top of
@@ -461,6 +473,10 @@ const singlePhotosetFieldList = FieldList(
 /// There are no item fields: the item is the picked folder and the counts
 /// describe it as a whole, so an item-level count would be the release-level
 /// count under another name.
+///
+/// This is the type the size check does not run for (`ai/torrents.md` §The size
+/// check), so the section says nothing about size for it and its run is built
+/// from the tracker's maximum alone.
 const imageFolderUploadFieldList = FieldList(
   releaseType: ReleaseType.imageFolderUpload,
   sourceKind: SourceKind.directory,
