@@ -7,22 +7,22 @@ import '../../service/videos/image_generator.dart';
 import '../image_tile.dart';
 import '../release/release.dart';
 import '../release/release_store.dart';
+import '../section_layout.dart';
 import '../section_title.dart';
 import 'images.dart';
 import 'images_store.dart';
 import 'screenshots_controller.dart';
 
-/// The Screenshots section below the editor form
-/// (`ai/doc.md` §2): its title row with the Generate button at
-/// the right, the slider for how many to generate, and the images that are on
-/// disk — the screenshots and the screenlist, shown as the run writes them
-/// rather than only when it ends, in two equal columns with the screenlist
-/// first. With no item it shows the placeholder saying what has to happen
-/// first, and its title row has no button, because nothing here can run without
-/// a video. The widget owns the slider value, the layout, and the images the
-/// run in progress has written; the controller owns the side effects. It
-/// resolves its dependencies from the provider scope and builds its own
-/// per-widget controller, as the editor does.
+/// The Screenshots section below the editor form (`ai/doc.md` §2): its title,
+/// the slider for how many to generate, the Generate button below the slider,
+/// and the images that are on disk — the screenshots and the screenlist, shown
+/// as the run writes them rather than only when it ends, in as many columns as
+/// the section width fits, with the screenlist first. With no item it shows the
+/// placeholder saying what has to happen first, and its title row has no
+/// button, because nothing here can run without a video. The widget owns the
+/// value, the layout, and the images the run in progress has written; the
+/// controller owns the side effects. It resolves its dependencies from the
+/// provider scope and builds its own per-widget controller, as the editor does.
 class ScreenshotsSection extends StatefulWidget {
   const ScreenshotsSection({
     required this.release,
@@ -50,12 +50,29 @@ class _ScreenshotsSectionState extends State<ScreenshotsSection> {
   /// run there can write only the screenlist.
   static const _minCount = 3;
 
-  /// The masonry's tile height for the name under each image, and the gap
-  /// between tiles — between the rows and between the columns, so the columns
-  /// are what is left after one gap is taken out. The name is a fixed height,
-  /// not a share of the column width, so the packing needs both as numbers.
-  static const _labelHeight = 20.0;
+  /// The widest a screenshot or screenlist tile is drawn.
+  static const _imageMaxWidth = 500.0;
+
+  /// The gap between the picture and its file-name label, and the gap between
+  /// the rows and columns of the grid.
+  static const _labelGap = 4.0;
   static const _gap = 12.0;
+
+  /// The label area at the current text scale: the gap and the actual height of
+  /// one file-name line. The masonry and the drawing both use this value.
+  double _labelHeight(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodySmall!;
+    final painter = TextPainter(
+      text: TextSpan(text: 'x', style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    );
+    painter.layout();
+    final height = painter.height;
+    painter.dispose();
+    return _labelGap + height;
+  }
 
   /// The slider value. Widget state: it decides what the section shows and is
   /// passed to the controller, which does not hold it.
@@ -203,25 +220,33 @@ class _ScreenshotsSectionState extends State<ScreenshotsSection> {
     );
   }
 
-  /// The images as a masonry in two equal columns (`ai/picking.md` §7): each
-  /// image placed where its column is free, at the shape its file reports. The
-  /// screenlist is first in the order the section builds, so it is the first
-  /// tile the packing places and the top of the left column.
+  /// The images as a masonry in as many columns as the section width fits
+  /// (`ai/picking.md` §7): each image is placed where its column is free, at
+  /// the shape its file reports. The screenlist is first in the order the
+  /// section builds, so it is the first tile the packing places and the top of
+  /// the left column. The shared minimum column width decides how many columns
+  /// fit, and each tile is capped at `_imageMaxWidth`.
   ///
-  /// Nothing spans here. The shared rule lets a photo wider than
-  /// `landscapeSpanRatio` take two columns, and a frame is above that ratio, so
-  /// with spans every tile would be as wide as the grid and the grid would be
-  /// one column — not two. So the packing is called with a maximum span of 1.
+  /// Nothing spans here: each frame stays in one column, so the packing is
+  /// called with a maximum span of 1.
   ///
-  /// The gap is between the columns as well as between the rows, so a column is
-  /// what is left after one gap is taken out of the width, and each column
-  /// starts at its own offset. The packing counts the gap in the height of each
-  /// tile, which is what keeps the rows apart; the columns need the same.
+  /// The gap is between the columns as well as between the rows. The packing
+  /// counts it in the height of each tile, which keeps the rows apart; the
+  /// drawing uses the same gap between columns.
   Widget _grid(List<ImageRecord> records) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columnWidth = (constraints.maxWidth - _gap) / 2;
+        final width = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : _imageMaxWidth * 2;
+        final columnCount = photoColumnCount(width: width, min: minColumnWidth);
+        final columnWidth = photoColumnWidth(
+          width: width - (columnCount - 1) * _gap,
+          columnCount: columnCount,
+          maxWidth: _imageMaxWidth,
+        );
 
+        final labelHeight = _labelHeight(context);
         final ratios = [
           for (final record in records)
             _controller.aspectRatio(_controller.absolutePath(record)),
@@ -229,9 +254,9 @@ class _ScreenshotsSectionState extends State<ScreenshotsSection> {
 
         final tiles = masonryPositions(
           ratios: ratios,
-          columnCount: 2,
+          columnCount: columnCount,
           columnWidth: columnWidth,
-          labelHeight: _labelHeight,
+          labelHeight: labelHeight,
           gap: _gap,
           maxSpan: 1,
         );
@@ -239,7 +264,7 @@ class _ScreenshotsSectionState extends State<ScreenshotsSection> {
         var gridHeight = 0.0;
 
         for (final tile in tiles) {
-          final bottom = tile.top + tile.height + _labelHeight + _gap;
+          final bottom = tile.top + tile.height + labelHeight + _gap;
 
           if (bottom > gridHeight) {
             gridHeight = bottom;
@@ -255,7 +280,7 @@ class _ScreenshotsSectionState extends State<ScreenshotsSection> {
                   left: tile.column * (columnWidth + _gap),
                   top: tile.top,
                   width: columnWidth,
-                  height: tile.height + _labelHeight + _gap,
+                  height: tile.height + labelHeight + _gap,
                   child: _tile(records[tile.index], tile.height),
                 ),
             ],
@@ -265,9 +290,8 @@ class _ScreenshotsSectionState extends State<ScreenshotsSection> {
     );
   }
 
-  /// The button for the title row. It is always the base, so its size is fixed
-  /// by its label and the title row does not reflow when the label changes to
-  /// "Regenerate". While busy it is disabled and the spinner is overlaid on
+  /// The button below the slider. It keeps its base size when the label changes
+  /// to "Regenerate". While busy it is disabled and the spinner is overlaid on
   /// top; the label is made transparent so only the spinner shows, but the
   /// button keeps its exact footprint.
   Widget _generateButton(AppLocalizations l10n, bool hasImages) {
@@ -331,34 +355,34 @@ class _ScreenshotsSectionState extends State<ScreenshotsSection> {
         if (record.kind == ImageKind.screenshot) record,
     ];
 
-    return Column(
-      key: const ValueKey('screenshotsSection'),
+    final controls = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // The button is in the title row because it is the action of the whole
-        // section, not one of the controls that set what it does.
-        SectionTitle(
-          title: l10n.screenshotsSectionTitle,
-          action: _generateButton(l10n, shown.isNotEmpty),
-        ),
-        const SizedBox(height: 12),
-        // The label, the slider and the count on one row, the same shape the
-        // Video pack section has. The row is only the label and the controls
-        // now that the button is in the title row, so it fits in one column
-        // width: the label is about 150 px with the app's font and the slider
-        // the rest. The count text has a fixed width so the number changing
-        // does not move the slider.
+        // The label, slider and count stay together. The shared section cap
+        // limits this controls block, not the image grid.
         Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Text(l10n.screenshotCountLabel),
-            Expanded(
-              child: Slider(
-                value: _count.toDouble(),
-                min: _minCount.toDouble(),
-                max: ImageGenerator.maxCount.toDouble(),
-                divisions: ImageGenerator.maxCount - _minCount,
-                label: '$_count',
-                onChanged: (value) => setState(() => _count = value.round()),
+            Flexible(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final sliderWidth = constraints.maxWidth.isFinite
+                      ? constraints.maxWidth
+                      : sectionMaxWidth;
+                  return SizedBox(
+                    width: sliderWidth,
+                    child: Slider(
+                      value: _count.toDouble(),
+                      min: _minCount.toDouble(),
+                      max: ImageGenerator.maxCount.toDouble(),
+                      divisions: ImageGenerator.maxCount - _minCount,
+                      label: '$_count',
+                      onChanged: (value) =>
+                          setState(() => _count = value.round()),
+                    ),
+                  );
+                },
               ),
             ),
             // A fixed width so the number changing does not move the slider.
@@ -368,6 +392,21 @@ class _ScreenshotsSectionState extends State<ScreenshotsSection> {
             ),
           ],
         ),
+        const SizedBox(height: 12),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: _generateButton(l10n, shown.isNotEmpty),
+        ),
+      ],
+    );
+
+    return Column(
+      key: const ValueKey('screenshotsSection'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionTitle(title: l10n.screenshotsSectionTitle),
+        const SizedBox(height: 12),
+        capSectionWidth(controls),
         const SizedBox(height: 16),
         if (shown.isEmpty)
           Text(l10n.noScreenshots, style: theme.textTheme.bodySmall)

@@ -236,16 +236,19 @@ The title is read-only in the section: it has no edit path, only a copy button.
 
 ## Section
 
-The Message section sits below Upload: a **Generate** button, the app signature
-checkbox, the title line, and a large text box.
+The Message section sits below Upload: the app signature checkbox, the screenshot
+layout option when the type has one, the **Generate** button below that row, the
+title line, and a large text box in a scrollable viewport capped at 1000 px high.
 
 * The text is generated when the user clicks the button.
-* The app signature checkbox is the first row after the section's title, above
-  the row of radio buttons where the type has one. Both rows are drawn only while
-  the Generate button is drawn (rule 14): before any image the message reads is
-  uploaded there is no render, so a signature has nothing to be part of and a shape
-  nothing to shape, and a row that sets a value nothing can use is noise. Not
-  drawing a row is not changing the value it would show — what the record holds
+* The app signature checkbox is the first row after the section's title. Where the
+  type has a screenshot layout option, the radio row follows the checkbox and
+  Generate is below that option; otherwise Generate is below the checkbox. Both
+  rows are drawn only while the Generate button is drawn (rule 14): before any image
+  the message reads is uploaded there is no render, so a signature has nothing to
+  be part of and a shape nothing to shape, and a row that sets a value nothing can
+  use is noise. Not drawing a row is not changing the value it would show — what
+  the record holds
   stays as it is, and the rows show the same values again when an upload run opens
   the gate. It is on by default, and its
   state is the release's (`includeAppSignature` in `release.json`), so a release

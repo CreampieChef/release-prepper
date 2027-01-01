@@ -2,15 +2,14 @@
 
 **Partly implemented: the field list, the form, the scan and the section are, including the videos as a
 table with expandable rows, the slider and the button that generate the images, and the table's flag
-columns for the screenlist and the screenshots; the per-item form that edits those values, the images in
-the expanded detail, the flag column for the additional data, and the message are not.** This is the
+columns for the screenlist and the screenshots; the per-item form that edits those values, the flag
+column for the additional data, and the message are not.** This is the
 second release type, after Single video. It follows `ai/release_structure.md`: the containers are
 one shape for every type, and a new type is a field list plus a template — plus a scan,
 because this type's derived values come from files rather than from a form.
 
 `ai/doc.md` describes what exists now (§2, §3, §5, §6, §7, §10). What is described here and not built
-is the per-item form, the images in the detail, and the message; the order in §10 is the order they are
-built in.
+is the per-item form and the message; the order in §10 is the order they are built in.
 
 ## 1. What this type is
 
@@ -73,7 +72,7 @@ App-generated, at the release level, in the order the field list writes them:
 | `videoResolutions` | the distinct resolutions, sorted |
 | `videoFormats` | the distinct formats, sorted |
 
-The order above is the order the form's column shows them in, the total first, because the form
+The order above is the Source folder section's order, the total first, because the section
 lists the aggregates in the order the field list writes them.
 
 App-generated, at the item level — the same names Single video has:
@@ -150,24 +149,19 @@ the scan's own output, because an item is what the scan produces.
 
 ## 5. The section
 
-`VideoPackSection` is the section for this type, in place of the Screenshots section: a Scan
-button, the slider and the button that generate the images, the videos as a table with one row
-each, and what the two runs could not do, listed by name. Nothing is shown before a scan,
-because opening a release is a read and changes nothing — but a release opened from a manifest
-shows the items its file records, because those are what the file holds. The form itself shows
-only the four aggregates.
+`VideoPackSection` is the section for this type, in place of the Screenshots section: its title,
+the Number of screenshots slider, the Scan and Generate buttons below the slider, the videos as a
+table with one row each, and what the two runs could not do, listed by name. Nothing is shown before
+a scan, because opening a release is a read and changes nothing — but a release opened from a
+manifest shows the items its file records, because those are what the file holds.
 
-- **The section is one form column wide**, which is what lets it be one of the form's columns
-  for this type, as the Single video section is for its type (`ai/doc.md` §2); when there is no
-  room for it as a column it is below the form instead, at the same width. A table is read at
-  the whole width by the types whose section is a masonry, so this is the one table read at a
-  column width, and the cost is that its value columns are about 48 px each there and a number
-  such as a size wraps inside its cell. That is accepted, because the page is the same shape for
-  the two video types.
-- **The generate button's label is the short word**, because the title row is the title and the
-  two buttons, and at one column width it cannot hold a title such as "Videos and screenshots"
-  and a long label at the same time. The row is shared UI, so the fix is the label and not the
-  row.
+- **The section is below Release Info and the Source folder section at full width**, in the stacked
+  layout shared with Single video (`ai/doc.md` §2). It follows the Source folder section and
+  replaces the Single video Video section as the next entry, followed by Upload images, Message,
+  Torrent and Upload draft when present; there is no separate Screenshots section for a video pack.
+  The table uses the full section width, while only the controls are capped at 1000 px.
+- **The Scan and Generate buttons are below the slider**, not in the title row. The title is
+  "Videos and screenshots", which is also the navigation entry's label.
 
 The table has a header row and one row per video. A row shows the name, the size, the duration, whether
 the item has a screenlist and how many screenshots it has; clicking it shows the values the row does not.
@@ -199,12 +193,17 @@ Which values are in the row and which in the detail is the widget's layout, not 
   resolution, the format and the two stream lines. The stream lines are long, so they cannot be
   columns, and each needs a label to be read at all. The values that are in the row are not repeated in
   the detail.
-- **The detail also shows the images the run wrote for that item**, in the same block: the screenlist at
-  the detail's full width, because it is the summary of the video and a grid is as tall as its rows, and
-  the screenshots as small tiles in a wrap, because an expanded row of a table that lists many items has
-  to stay a row. Only the open row builds them, so a closed row costs nothing, and the names are not
-  repeated under the tiles, because the row already names the item. Only a record whose file is on disk is
-  shown, the same rule the flag columns follow.
+- **The detail also shows the images the run wrote for that item**, in the same block, as the grid the
+  Single video section builds: both kinds in one grid, capped at 500 px at their own ratios, with the
+  screenlist as its first tile so it is the top of the left column and a frame can be in that same row;
+  as two blocks they could never share a row, because a flow starts below whatever is above it.
+  Each tile stays in one column, because a column is never stretched past the cap. The block is as tall
+  as the tallest column the packing produced, and a tile is drawn in the height the packing computed
+  from the ratio it is drawn at, so a picture cannot take more height than the box it was given. The
+  pictures are contained rather than cropped, and an unreadable header uses a square fallback. Only the
+  open row builds them, so a closed row costs nothing, and the names are not repeated under the tiles,
+  because the row already names the item. Only a record whose file is on disk is shown, the same rule
+  the flag columns follow.
 - **A value the model does not have is shown as nothing**, because a file the probe could not read has
   none, and the report line says which files those are.
 - **Which rows are open is widget state**, keyed by the item path, because the path is the record ID and
@@ -225,7 +224,7 @@ The section shows the values without editing them: the per-item form that edits 
 
 ### Generating
 
-The slider and the button below Scan generate the images for every item. The rules that write the files
+The Generate button below the slider generates the images for every item. The rules that write the files
 are the service's (`lib/service/videos/image_generator.dart`, `ai/doc.md` §2); the
 controller runs it per item and records what it wrote, because a record is a file plus the item it
 belongs to, which is the feature's, not the tools'.
@@ -250,13 +249,14 @@ belongs to, which is the feature's, not the tools'.
 What the scan could not take is shown as lines in the section rather than as a message, because a
 scan that ran and excluded files is not an error: the files outside the extension list, the files the
 probe could not read, the subfolders with no video in them, and the folders the walk could not read.
-Only the cases where nothing can happen at all — no source, a source that is not there, a source that
-cannot be read — are messages, and those are the same three the photoset section uses. While a scan
-is going the section draws the shared progress row under its title row, as the photoset block does
-(`ai/picking.md` §7), and the placeholder is not drawn while a run is going, because the row is what
-a section shows during a run. The rows are drawn as the scan reports them, so a table during a scan
-is the items read so far: a row appears when its item is reported, and it is complete only after its
-probe, which is when the controller records it.
+Only the cases where nothing can happen at all — no source, a source that is not there, a source
+that cannot be read — are messages, and those are the same three the photoset feature uses. While a
+scan is going the section draws the shared progress row under its title in the capped controls, as the
+photoset scan action does at the end of the Source folder section (`ai/picking.md` §7), and the
+placeholder is not drawn while a run is going,
+because the row is what a section shows during a run. The rows are drawn as the scan reports them, so
+a table during a scan is the items read so far: a row appears when its item is reported,
+and it is complete only after its probe, which is when the controller records it.
 
 When a folder could not be read the aggregates above the section are known to be incomplete, because
 the scan cannot say what that folder contained. It says which folders it could not read rather than
@@ -266,17 +266,19 @@ The report lines come after the videos, because they say what is not among them.
 
 ## 6. The form
 
-Four columns when the window has room for them, as the Single video type's form is, and two when it
-does not (`ai/doc.md` §2). The poster box, and no second box: a pack has no single video, so there
-is no thumbnail. The Stash section is not shown — a pack is not one scene.
+The stacked Release Info uses the same fixed two-column layout as Single video, including at
+narrow widths (`ai/doc.md` §2). The poster area is above the field columns, with the same 35%
+display cap. Single video keeps its placeholder-only second slot; a video pack can add more
+placeholder slots, each with its own remove button. The shared Release Info title is above the
+field row, so the first fields start at the same height without moving fields between columns. The
+Stash section is not shown — a pack is not one scene.
 
-The four aggregate rows carry `filledByApp`, so they read as text the app wrote. Which fields are
-in which column is the widget's layout, and the column lists them in the order the field list
-writes them, the total first. The second column is the source row, the four aggregates and the
-Torrent section at its end, and it is titled "Source folder" because it is the folder the user
-picked and the values taken from it, not one value inside it; a single video's column in the same
-position is named Video, because there the row is one video. The section is the third column when
-there is room for it as one, and below the form at the same width when there is not.
+The four aggregate rows carry `filledByApp`, so they read as text the app wrote. The first Release
+Info column keeps the other user-provided fields; the second column contains only `description` and
+`additionalInfo`. The Source folder section follows Release Info: its path row is full width, and
+the four aggregates are below that path in a block capped at 1000 px. The combined Videos and
+screenshots section follows the Source folder section; Torrent follows Message in the stacked
+section order rather than remaining at the end of this column.
 
 ## 7. The message
 
@@ -296,8 +298,9 @@ titled with the file name, the duration, the resolution and the size, and holds 
 lines before its images; the words for those lines are constants in `message_controller.dart`, not
 l10n keys, for the same reason the block titles are.
 
-The choice is made with a row of radio buttons at the top of the Message section, below its title,
-and it is stored on the release as `screenshotLayout` in `release.json`. A file without the key
+The choice is made with a row of radio buttons below the app signature checkbox in the Message
+section, and Generate follows that row. It is stored on the release as `screenshotLayout` in
+`release.json`. A file without the key
 reads as the default, so a release written before the choice existed is not an error. The row is
 drawn only for this type, because the two shapes name a video and the other types have no video to
 name, so they keep the flat block. Choosing a shape is written through the editor's single write
@@ -329,12 +332,12 @@ Done:
 4. `lib/feature/video_pack/` — the controller and the section: the scan button, the table with
    expandable rows, and the reports. The controller reads the items back for the section, because the
    section shows what the release stores rather than what the last scan produced.
-5. `release_editor.dart` — the column layout arm for the type, the column title for it, and the
-   section list.
+5. `release_editor.dart` — the stacked video layout and navigation for the type, the Source folder
+   section's title, and the section list.
 6. l10n keys in both arb files: `releaseTypeVideoPack`, `videoFolderLabel`, `videoPackSectionTitle`,
    `fileNameLabel` for the table's name column, `scanVideos`, `noVideos`, `totalSizeLabel`,
    `videoCountLabel`, `videoResolutionsLabel`, `videoFormatsLabel`, the four report keys for what the
-   scan could not take, the three source messages, `columnTitleSourceFolder` for the column title, and
+   scan could not take, the three source messages, `columnTitleSourceFolder` for the Source folder section title, and
    `uploadNeedsScreenlistsFirst` for the placeholder. The last two are keys of their own rather than
    the shared ones, because a single video's column of the same position is called Video and its
    placeholder names the screenshots. `totalSizeLabel` is a key of its own rather than
@@ -343,7 +346,8 @@ Done:
    The source row label cannot come from `sourceKind` alone, because a folder with videos is a
    different thing to pick than a folder with photosets, so it is resolved per release type.
 7. Tests: the field list, the walk, the extension list, the two sorts, the size the walk sums, the
-   reports, the form, the rows the table shows, opening one, the column title, the order the
+   reports, the form, the rows the table shows, opening one, the Source folder section title, more than
+   two placeholder slots with independent removal, detail images at their own ratios, and the order the
    aggregate rows are shown in, the size shown in the human form, and the upload gate for the type.
    The folder the walk could not read is not tested, as the photoset spec's unreadable entry is not:
    it depends on file permissions, which a test process may ignore. A file the walk could not stat
@@ -369,8 +373,9 @@ Done:
     one rule (`AGENTS.md` rule 5), so they live in one file; the generation counter stays each widget's
     own state, because each widget owns its own re-resolve. The box height is a parameter because the
     photoset packing sizes the box, not the picture inside it.
-13. The images in the expanded detail: the screenlist at the detail's full width, the screenshots as
-    small tiles in a wrap, built only for the row that is open.
+13. The images in the expanded detail: the screenlist and screenshots capped at 500 px at their own
+    ratios as one grid, with the screenlist as its first tile and the height of the tallest column,
+    built only for the row that is open.
 14. The message templates for the type: `assets/templates/pornolab/videoPack.txt` and
     `videoPack.title.txt`. The post is the release block and the image block, so it needs nothing
     the renderer does not already do.

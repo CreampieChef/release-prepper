@@ -13,6 +13,10 @@
 * Renamed files: the record ID is the relative path, so a rename loses the
   record and its URLs. Moving the data to the new name is not built; the app
   accepts the data is gone.
+* Multiple posters in Release Info: single video keeps its placeholder-only
+  second slot, and a video pack can add more placeholder slots, each with its
+  own remove button. Real additional poster records, equal-priority posters,
+  and backup links for both are not built.
 * Validation for the other release types, per tracker, and how many posters a
   release may have. Only the single video field list states rules, so nothing is
   checked for the others, and the required set a tracker wants is not known

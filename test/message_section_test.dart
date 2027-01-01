@@ -431,10 +431,10 @@ void main() {
   });
 
   // While nothing has been generated there is nothing to show, so the section
-  // is its title row with the Generate button and the placeholder: no title
-  // line, no box, and no copy button, because a row that holds nothing is not
-  // part of the section. The button is there because the images the message reads
-  // are already uploaded, which is the state `pump` gives by default; the
+  // has its title, signature checkbox, Generate button, and placeholder: no
+  // title line, no box, and no copy button, because a row that holds nothing is
+  // not part of the section. The button is there because the images the message
+  // reads are already uploaded, which is the state `pump` gives by default; the
   // placeholder is the one that says what has been generated, not the one that
   // says what has to happen first.
   testWidgets(
@@ -450,17 +450,21 @@ void main() {
 
       expect(find.widgetWithText(FilledButton, 'Generate'), findsOneWidget);
 
-      // The button is in the title row, at the right of the section's title,
-      // because it is the action of the whole section. It is the part that
-      // stays when there is nothing else to show, so in this case the title row
-      // is the whole section.
+      // Generate is below the app signature checkbox, not in the title row.
       expect(
         find.ancestor(
           of: find.widgetWithText(FilledButton, 'Generate'),
           matching: find.byType(SectionTitle),
         ),
-        findsOneWidget,
+        findsNothing,
       );
+      final signature = tester.getRect(
+        find.byKey(const ValueKey('appSignature')),
+      );
+      final generate = tester.getRect(
+        find.widgetWithText(FilledButton, 'Generate'),
+      );
+      expect(generate.top, greaterThan(signature.bottom));
     },
   );
 
@@ -689,6 +693,64 @@ void main() {
 
   // The row of shapes is what the block is built with, so it is drawn only for
   // the type that can group per item (`ai/video_pack.md` §7).
+  testWidgets(
+    'Generate follows the screenshot layout option for a video pack',
+    (tester) async {
+      await pump(
+        tester,
+        template: '{{videoTitle}}',
+        releaseType: ReleaseType.videoPack,
+      );
+
+      final signature = tester.getRect(
+        find.byKey(const ValueKey('appSignature')),
+      );
+      final layout = tester.getRect(
+        find.byKey(const ValueKey('screenshotLayout')),
+      );
+      final generate = tester.getRect(
+        find.widgetWithText(FilledButton, 'Generate'),
+      );
+
+      expect(layout.top, greaterThan(signature.bottom));
+      expect(generate.top, greaterThan(layout.bottom));
+      expect(
+        find.ancestor(
+          of: find.widgetWithText(FilledButton, 'Generate'),
+          matching: find.byType(SectionTitle),
+        ),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets('the message text area is capped and scrollable', (tester) async {
+    await tester.runAsync(() async {
+      await MessageStore().save(
+        directory.path,
+        MessageStore.messageFile,
+        List.filled(200, 'line').join('\n'),
+      );
+    });
+
+    await pump(tester, template: '{{videoTitle}}');
+
+    final viewport = tester.getRect(
+      find.byKey(const ValueKey('messageTextScroll')),
+    );
+    expect(viewport.height, lessThanOrEqualTo(1000));
+
+    final scroll = tester.state<ScrollableState>(
+      find
+          .descendant(
+            of: find.byKey(const ValueKey('messageTextScroll')),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(scroll.position.maxScrollExtent, greaterThan(0));
+  });
+
   testWidgets('the row of shapes is drawn only for the type that can choose', (
     tester,
   ) async {

@@ -15,9 +15,9 @@ import '../section_title.dart';
 import 'draft_controller.dart';
 
 /// The Upload draft section (`ai/uploading_draft.md`, `ai/pornolab_upload.md`):
-/// its title row with the two actions at the right, the parent forum row with
-/// the name the site gives for the forum it holds, the outcome of the last run,
-/// and the links the release has, each with the label that says what it is and
+/// its title row with the Publish action, the parent forum row with the Upload
+/// button below it, the outcome of the last run, and the links the release has,
+/// each with the label that says what it is and
 /// the copy button.
 ///
 /// Which release types this section is drawn for is the editor's decision,
@@ -352,26 +352,19 @@ class _DraftSectionState extends State<DraftSection> {
       key: const ValueKey('draftSection'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Both buttons are in the title row because both are actions of the
-        // whole section. Neither is there when there is nothing to send, and
-        // each is disabled while something it reads is missing.
+        // Publish stays in the title row. Upload is below the parent forum
+        // field; both are absent when there is nothing to send, and each is
+        // disabled while something it reads is missing.
         SectionTitle(
           title: l10n.draftSectionTitle,
-          action: hasMessage
+          action: hasMessage && publish != null
               ? Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (needs != null)
-                      Tooltip(message: needs, child: upload)
+                    if (needsPublish != null)
+                      Tooltip(message: needsPublish, child: publish)
                     else
-                      upload,
-                    if (publish != null) ...[
-                      const SizedBox(width: 8),
-                      if (needsPublish != null)
-                        Tooltip(message: needsPublish, child: publish)
-                      else
-                        publish,
-                    ],
+                      publish,
                   ],
                 )
               : null,
@@ -384,6 +377,14 @@ class _DraftSectionState extends State<DraftSection> {
           Text(l10n.draftNeedsMessageFirst, style: theme.textTheme.bodySmall),
         ] else ...[
           _forumRow(l10n, problem),
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: needs != null
+                ? Tooltip(message: needs, child: upload)
+                : upload,
+          ),
+          const SizedBox(height: 12),
 
           // The name the page gave for the forum the value names, drawn only
           // when there is a name to draw, as the label above a link is.

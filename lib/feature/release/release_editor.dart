@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -21,12 +22,15 @@ import '../draft/draft_section.dart';
 import '../image_folder/image_folder_section.dart';
 import '../message/message_section.dart';
 import '../message/screenshot_layout.dart';
-import '../photosets/photoset_block.dart';
-import '../photosets/photoset_gallery.dart';
 import '../photosets/photoset_group.dart';
+import '../photosets/photoset_list_section.dart';
+import '../photosets/photoset_scan_action.dart';
+import '../photosets/photoset_section.dart';
 import '../photosets/photosets_controller.dart';
 import '../screenshots/images_store.dart';
 import '../screenshots/screenshots_section.dart';
+import '../section_layout.dart';
+import '../section_title.dart';
 import '../stashdb/stash_section.dart';
 import '../tab/tab_manager.dart';
 import '../text_width.dart';
@@ -63,11 +67,44 @@ class ReleaseEditor extends StatefulWidget {
 class _ReleaseEditorState extends State<ReleaseEditor> {
   late final ReleaseEditorController _controller;
 
-  /// The controller and the generation the photoset widgets read. It belongs to this
-  /// widget rather than to either of them, because for a pack the block and the
-  /// gallery are two grid cells and cannot share one widget's state (`AGENTS.md`
-  /// §5). Only the two photoset types have it: the other types have no photosets,
-  /// so there is no controller for them to read.
+  /// The rail has its own controller so it does not inherit the content area's
+  /// page controller. The targets are keyed here so a click can find the
+  /// section it names without adding a controller to any of the sections.
+  final ScrollController _navigationController = ScrollController();
+  final Map<String, GlobalKey> _navigationTargets = {
+    'releaseInfo': GlobalKey(debugLabel: 'releaseInfo'),
+    'sourceFolder': GlobalKey(debugLabel: 'sourceFolder'),
+    'video': GlobalKey(debugLabel: 'video'),
+    'screenshots': GlobalKey(debugLabel: 'screenshots'),
+    'photosets': GlobalKey(debugLabel: 'photosets'),
+    'photosetList': GlobalKey(debugLabel: 'photosetList'),
+    'upload': GlobalKey(debugLabel: 'upload'),
+    'message': GlobalKey(debugLabel: 'message'),
+    'torrent': GlobalKey(debugLabel: 'torrent'),
+    'draft': GlobalKey(debugLabel: 'draft'),
+  };
+
+  static const _navigationWidth = 200.0;
+
+  /// The state the three places the photoset feature draws read: the section
+  ///
+  /// showing the pictures, the list of sets, and the scan action at the end of
+  /// the
+  ///
+  /// Source folder section. Only the two photoset types have it: the other
+  /// types
+  ///
+  /// have no photosets, so there is no controller for them to read. It is built
+  ///
+  /// here rather than inside one of them because its controller is what the
+  /// app's
+  ///
+  /// dependency injection hands out, and the same state is what the tile
+  /// drawing
+  ///
+  /// reads and what more than one widget shows, so it is not a widget's own
+  ///
+  /// counter (`AGENTS.md` §5, `ai/picking.md` §7).
   PhotosetState? _photosets;
 
   /// The field list of the type this release is. It is what says which names
@@ -99,6 +136,17 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
   /// cache entry is not enough on its own — see the note on the image cache in
   /// `ai/doc.md`.
   int _posterGeneration = 0;
+
+  /// Whether the placeholder-only second poster slot is shown for single video.
+  /// Real second-poster records and backup behavior are tracked in
+  /// `lib/TODO.MD`.
+  bool _secondPosterSlot = false;
+
+  /// Additional placeholder slots for a video pack. Each entry is a slot ID, so
+  /// removing one placeholder does not renumber or remove the others. These are
+  /// placeholders only; real additional poster records remain future work.
+  final List<int> _videoPackPosterPlaceholders = [];
+  int _nextVideoPackPosterSlot = 1;
 
   /// The fields the last generation refused, as the rule sees them
   /// (`ai/description_template.md` §Validation). The Message section reports
@@ -201,31 +249,18 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
     }
   }
 
-  /// A photoset run wrote files. The block that runs and the pictures that show
-  /// what it wrote are two widgets in two grid cells, so the generation the
-  /// pictures are keyed with lives in the state this widget built, and the only
-  /// way the gallery sees a run is for this widget to build again — the same as
-  /// the sections that show images being told when a run ends (`AGENTS.md` §5).
-  /// A run that records photos changes what the registered sections read, so
-  /// this is such a change too: the notice is the same one they call, and
-  /// without it the run that completes the pair the Upload placeholder waits
-  /// for never reaches that section (`ai/picking.md` §7).
-  void _photosetsRunWritten() {
-    setState(() {});
-
-    _imagesChanged();
-  }
-
   /// Which fields are in which column is the widget's layout, not the field
   /// model. The switch is exhaustive over the release types, so a type added to
   /// `ReleaseType` has to be given a layout here; the compiler says so, which
   /// is what a runtime fallback used to do silently.
   ///
-  /// For the two photoset types these are the two blocks of their first
-  /// column — the fields the user writes and the values the scan wrote —
-  /// placed one above the other. Only the first is drawn as a column of rows:
-  /// the second belongs to the Photosets block, which draws its rows under its
-  /// heading (`ai/picking.md` §7).
+  /// Every stacked type has the fields the user writes split between its two
+  /// Release Info columns, with description and additionalInfo in the second
+  /// (`ai/doc.md` §2). What the scan or the probe counted is not a column: for
+  /// the types whose source is a folder it is the Source folder section's
+  /// block, and for single video it is the Video section's rows. The image
+  /// folder has no field the user writes, so its second column is what the scan
+  /// counted, and it is the only type whose form still has a column of values.
   List<List<FieldSpec>> _columns() {
     List<FieldSpec> rows(List<String> names) => [
       for (final name in names) _fieldList.field(name),
@@ -245,41 +280,26 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
         rows(_singlePhotosetLeft),
         rows(_singlePhotosetRight),
       ],
-      // The catch-all type has no fields the user writes, so the left column is
-      // the poster box and nothing else; the right column is what the scan
-      // counted, as it is for every other type (`ai/image_folder_upload.md`
-      // §4).
+      // Its first column is the poster box and nothing else; the values the
+      // scan counted are its second (`ai/image_folder_upload.md` §4).
       ReleaseType.imageFolderUpload => [const [], rows(_imageFolderRight)],
     };
   }
 
   /// The title each column of the form has: what its rows are. A switch, like
   /// `fieldLabel`, so a type added to `ReleaseType` has to say what its columns
-  /// are called. The image folder type has no column of fields, so its left
-  /// column — the poster box and nothing else — has no title.
-  List<String?> _columnTitles(
-    AppLocalizations l10n,
-  ) => switch (_fieldList.releaseType) {
-    ReleaseType.singleVideo => [
-      l10n.columnTitleReleaseInfo,
-      l10n.columnTitleVideo,
-    ],
-    // A pack's second column is the folder the user picked and the three
-    // counts the scan took from it, so it is named by the folder rather than
-    // by what one value in it is, as the other types name theirs
-    // (`ai/video_pack.md` §6).
-    ReleaseType.videoPack => [
-      l10n.columnTitleReleaseInfo,
-      l10n.columnTitleSourceFolder,
-    ],
-    // The two photoset types have the fields the user writes in their first
-    // column, so that is the only column this widget titles. Their second
-    // column is the Photosets block, which titles itself as a section does,
-    // and the photo area titles itself too (`ai/picking.md` §7).
-    ReleaseType.photosetPack ||
-    ReleaseType.singlePhotoset => [l10n.columnTitleReleaseInfo, null],
-    ReleaseType.imageFolderUpload => [null, l10n.columnTitleImages],
-  };
+  /// are called. A stacked type's second column holds only the two optional
+  /// fields, so it has no title, and the sections below the form title
+  /// themselves. The image folder has no column of fields, so its first column
+  /// — the poster box and nothing else — has no title.
+  List<String?> _columnTitles(AppLocalizations l10n) =>
+      switch (_fieldList.releaseType) {
+        ReleaseType.singleVideo ||
+        ReleaseType.photosetPack ||
+        ReleaseType.videoPack ||
+        ReleaseType.singlePhotoset => [l10n.columnTitleReleaseInfo, null],
+        ReleaseType.imageFolderUpload => [null, l10n.columnTitleImages],
+      };
 
   static const _singleVideoLeft = [
     'videoTitle',
@@ -288,12 +308,15 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
     'siteNumber',
     'productionDate',
     'genreTags',
-    'description',
-    'additionalInfo',
   ];
 
   static const _singleVideoRight = [
     'videoQuality',
+    'description',
+    'additionalInfo',
+  ];
+
+  static const _singleVideoVideo = [
     'fileSize',
     'duration',
     'videoType',
@@ -303,17 +326,20 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
   ];
 
   // The name the post is titled with is the first row of the column, because it
-  // is the first name the field list lists (`ai/photoset_pack.md` §3).
+  // is the first name the field list lists (`ai/photoset_pack.md` §3). The two
+  // optional fields are the second column's rows, as they are for every stacked
+  // type, and the counts the scan took are the Source folder section's block
+  // (`ai/doc.md` §2, `ai/picking.md` §7).
   static const _photosetPackLeft = [
     'titleOrActress',
     'siteOrJournal',
     'period',
     'genreTags',
-    'description',
-    'additionalInfo',
   ];
 
-  static const _photosetPackRight = [
+  static const _photosetPackRight = ['description', 'additionalInfo'];
+
+  static const _photosetPackAggregates = [
     'photosetCount',
     'totalPhotoCount',
     // What the pick wrote, next to the count the scan took, because the two are
@@ -324,43 +350,41 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
     'maxResolution',
   ];
 
-  // The names a video pack has are the ones the other two types already have,
-  // so the left column reads like the other forms; only the four aggregates are
-  // this type's (`ai/video_pack.md` §3), and the right column lists them in the
-  // order the field list writes them, the total first.
+  // The user-provided fields are split between the two Release Info columns;
+  // description and additionalInfo are the only rows in the second. The
+  // aggregates move to the Source folder section below its path row
+  // (`ai/video_pack.md` §3).
   static const _videoPackLeft = [
     'subsiteAndSite',
     'cast',
     'period',
     'genreTags',
-    'description',
-    'additionalInfo',
   ];
 
-  static const _videoPackRight = [
+  static const _videoPackRight = ['description', 'additionalInfo'];
+
+  static const _videoPackAggregates = [
     'totalSize',
     'videoCount',
     'videoResolutions',
     'videoFormats',
   ];
 
-  // The same shape as the other forms: the fields the user writes on the left,
-  // the values the scan counted on the right (`ai/single_photoset.md` §3). The
-  // names are the ones the other types already have, so the left column reads
-  // like them.
+  // The same shape as the pack's: the fields the user writes on the left, the
+  // two optional ones on the right, and the values the scan counted in the
+  // Source folder section (`ai/single_photoset.md` §3). The names are the ones
+  // the other types already have, so the left column reads like them.
   static const _singlePhotosetLeft = [
     'cast',
     'videoTitle',
     'siteOrJournal',
     'productionDate',
     'genreTags',
-    'description',
-    // The row the other forms have, because the field is the same value
-    // (`ai/single_photoset.md` §3).
-    'additionalInfo',
   ];
 
-  static const _singlePhotosetRight = [
+  static const _singlePhotosetRight = ['description', 'additionalInfo'];
+
+  static const _singlePhotosetAggregates = [
     'totalPhotoCount',
     // The same row the pack has, because for this type the item is the folder
     // the pick wrote into, so the two counts are the same pair (`ai/picking.md`
@@ -373,15 +397,30 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
   ];
 
   // The names are the ones the photoset types already have, so this is the same
-  // right column; only the words differ, and those are `fieldLabel`'s
-  // (`ai/image_folder_upload.md` §4). There is no left column: this type has no
-  // field the user writes.
+  // column of values; only the words differ, and those are `fieldLabel`'s
+  // (`ai/image_folder_upload.md` §4). There is no column of fields: this type
+  // has no field the user writes, and its path row is a row of this column.
   static const _imageFolderRight = [
     'totalPhotoCount',
     'minResolution',
     'maxResolution',
     'imageFormats',
   ];
+
+  /// The values the Source folder section shows below its path row: what the
+  /// scan or the probe counted for the folder the user picked. A switch, like
+  /// the other per-type rules. Single video has no Source folder section,
+  /// because its source is one file and its values are the rows of its Video
+  /// section, and the image folder keeps its path row and its counts as rows of
+  /// the form, because its scan is the section that shows its pictures
+  /// (`ai/image_folder_upload.md` §4).
+  List<String>? _sourceFolderFields(ReleaseType type) => switch (type) {
+    ReleaseType.singleVideo => null,
+    ReleaseType.photosetPack => _photosetPackAggregates,
+    ReleaseType.videoPack => _videoPackAggregates,
+    ReleaseType.singlePhotoset => _singlePhotosetAggregates,
+    ReleaseType.imageFolderUpload => null,
+  };
 
   @override
   void initState() {
@@ -434,6 +473,12 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
           tabId: widget.tabId,
           log: context.read<ToolLog>(),
         ),
+        // The runs are not inside a widget any more, so the write path and the
+        //
+        // notice are given to the state the three places the feature draws
+        // read.
+        onApplyValues: _applyFieldValues,
+        onImagesChanged: _imagesChanged,
       );
     }
   }
@@ -479,7 +524,138 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
     }
 
     _sourceController.dispose();
+    _navigationController.dispose();
+
+    // The state is built here, so it is disposed here (`AGENTS.md` §5). It is a
+    //
+    // `Listenable` now, because the three places the photoset feature draws
+    // watch
+    //
+    // what a run reports.
+    _photosets?.dispose();
+
     super.dispose();
+  }
+
+  /// Scrolls the content area's page to the section the rail names. The move
+  /// uses the same short, gentle animation as the page's keyboard navigation.
+  void _scrollToSection(String name) {
+    final targetContext = _navigationTargets[name]!.currentContext;
+
+    if (targetContext == null) {
+      return;
+    }
+
+    unawaited(
+      Scrollable.ensureVisible(
+        targetContext,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+        alignment: 0,
+      ),
+    );
+  }
+
+  /// Whether the type's page is the stacked layout: the Release Info fields as
+  /// two columns, then its sections below them in the order the rail lists
+  /// them. A switch, like the other per-type rules, so a type added to
+  /// `ReleaseType` has to say. Only the image folder is not: its form has no
+  /// fields the user writes, and its pictures are a masonry that cannot be read
+  /// at one column width, so it keeps the whole width below the form
+  /// (`ai/image_folder_upload.md` §5).
+  bool _isStacked(ReleaseType type) => switch (type) {
+    ReleaseType.singleVideo => true,
+    ReleaseType.photosetPack => true,
+    ReleaseType.videoPack => true,
+    ReleaseType.singlePhotoset => true,
+    ReleaseType.imageFolderUpload => false,
+  };
+
+  /// The key the rail is drawn with, per type. The photoset types are the same
+  /// feature, so they share one key (`ai/single_photoset.md` §7).
+  String _navigationKey(ReleaseType type) => switch (type) {
+    ReleaseType.singleVideo => 'singleVideoNavigation',
+    ReleaseType.photosetPack ||
+    ReleaseType.singlePhotoset => 'photosetNavigation',
+    ReleaseType.videoPack => 'videoPackNavigation',
+    ReleaseType.imageFolderUpload => '',
+  };
+
+  Widget _navigationRow(String label, String target, String prefix) {
+    return InkWell(
+      key: ValueKey('$prefix-$target'),
+      onTap: () => _scrollToSection(target),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Text(label, style: Theme.of(context).textTheme.bodyMedium),
+      ),
+    );
+  }
+
+  /// The rail for a stacked type: the titles of the sections the page stacks,
+  /// in the order the page stacks them, reusing the titles those sections
+  /// already draw (`ai/doc.md` §2). A switch, like the other per-type rules, so
+  /// a type added to `ReleaseType` has to say what its rail lists. Single video
+  /// lists its Video section and its Screenshots section; the three types whose
+  /// source is a folder list the Source folder section, then the section that
+  /// shows what their scan read. The two photoset types list the same rows,
+  /// because the same feature draws both, and the section showing their
+  /// pictures is named with the word the app uses for every release's pictures.
+  /// The pack has one row more, because a pack is the type with a list of sets:
+  /// a single photoset is one set, so there is nothing to list
+  /// (`ai/single_photoset.md` §4, `ai/picking.md` §7).
+  Widget _navigationList(AppLocalizations l10n) {
+    final type = _controller.release.releaseType;
+    final prefix = _navigationKey(type);
+
+    final entries = switch (type) {
+      ReleaseType.singleVideo => [
+        (l10n.columnTitleReleaseInfo, 'releaseInfo'),
+        (l10n.columnTitleVideo, 'video'),
+        (l10n.screenshotsSectionTitle, 'screenshots'),
+        (l10n.uploadSectionTitle, 'upload'),
+        (l10n.messageSectionTitle, 'message'),
+        (l10n.torrentSectionTitle, 'torrent'),
+      ],
+      ReleaseType.videoPack => [
+        (l10n.columnTitleReleaseInfo, 'releaseInfo'),
+        (l10n.columnTitleSourceFolder, 'sourceFolder'),
+        (l10n.videoPackSectionTitle, 'video'),
+        (l10n.uploadSectionTitle, 'upload'),
+        (l10n.messageSectionTitle, 'message'),
+        (l10n.torrentSectionTitle, 'torrent'),
+      ],
+      ReleaseType.photosetPack => [
+        (l10n.columnTitleReleaseInfo, 'releaseInfo'),
+        (l10n.columnTitleSourceFolder, 'sourceFolder'),
+        (l10n.photosetListSectionTitle, 'photosetList'),
+        (l10n.screenshotsSectionTitle, 'photosets'),
+        (l10n.uploadSectionTitle, 'upload'),
+        (l10n.messageSectionTitle, 'message'),
+        (l10n.torrentSectionTitle, 'torrent'),
+      ],
+      ReleaseType.singlePhotoset => [
+        (l10n.columnTitleReleaseInfo, 'releaseInfo'),
+        (l10n.columnTitleSourceFolder, 'sourceFolder'),
+        (l10n.screenshotsSectionTitle, 'photosets'),
+        (l10n.uploadSectionTitle, 'upload'),
+        (l10n.messageSectionTitle, 'message'),
+        (l10n.torrentSectionTitle, 'torrent'),
+      ],
+      // The image folder has no rail, so this arm is never reached.
+      ReleaseType.imageFolderUpload => const [],
+    };
+
+    return Column(
+      key: ValueKey('${prefix}List'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (label, target) in entries)
+          _navigationRow(label, target, prefix),
+        if (_hasDraftSection(_controller.release))
+          _navigationRow(l10n.draftSectionTitle, 'draft', prefix),
+      ],
+    );
   }
 
   /// The single write path for the source row, the same rule as for a field:
@@ -1076,6 +1252,69 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
     setState(() {});
   }
 
+  void _addPosterSlot() {
+    setState(() {
+      if (_fieldList.releaseType == ReleaseType.videoPack) {
+        _videoPackPosterPlaceholders.add(_nextVideoPackPosterSlot++);
+      } else {
+        _secondPosterSlot = true;
+      }
+    });
+  }
+
+  void _removeSecondPoster() {
+    setState(() => _secondPosterSlot = false);
+  }
+
+  void _removeVideoPackPosterSlot(int slot) {
+    setState(() => _videoPackPosterPlaceholders.remove(slot));
+  }
+
+  /// The second slot for single video is deliberately only a placeholder.
+  /// Its trashcan removes the slot; a real second poster record is future work
+  /// (`lib/TODO.MD`).
+  Widget _secondPosterPlaceholder(AppLocalizations l10n) {
+    return SizedBox(
+      key: const ValueKey('secondPosterSlot'),
+      child: _imageBox(
+        l10n.posterImageLabel,
+        Icons.image_outlined,
+        l10n.noImageSelected,
+        maxImageHeight: _imageMaxHeight,
+        actions: IconButton(
+          key: const ValueKey('removeSecondPosterButton'),
+          tooltip: l10n.removeImage,
+          onPressed: _removeSecondPoster,
+          icon: const Icon(Icons.delete_outline),
+        ),
+      ),
+    );
+  }
+
+  /// One additional video-pack placeholder. The second keeps the existing key
+  /// so the original slot tests remain useful; later slots get their own keys.
+  Widget _videoPackPosterPlaceholder(AppLocalizations l10n, int slot) {
+    return SizedBox(
+      key: ValueKey(slot == 1 ? 'secondPosterSlot' : 'posterSlot-${slot + 1}'),
+      child: _imageBox(
+        l10n.posterImageLabel,
+        Icons.image_outlined,
+        l10n.noImageSelected,
+        maxImageHeight: _imageMaxHeight,
+        actions: IconButton(
+          key: ValueKey(
+            slot == 1
+                ? 'removeSecondPosterButton'
+                : 'removePosterSlot-${slot + 1}',
+          ),
+          tooltip: l10n.removeImage,
+          onPressed: () => _removeVideoPackPosterSlot(slot),
+          icon: const Icon(Icons.delete_outline),
+        ),
+      ),
+    );
+  }
+
   DateTime? _parseDate(String value) {
     try {
       return DateTime.parse(value.trim());
@@ -1131,7 +1370,7 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
   Widget _noImageContent(IconData icon, String message, {String? hint}) {
     final theme = Theme.of(context);
 
-    return Column(
+    final content = Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Icon(icon, size: 32, color: theme.colorScheme.outline),
@@ -1147,20 +1386,39 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
         ],
       ],
     );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // The icon, message and optional hint need more than a short 16:9 box
+        // can hold. Scale only that case; normal placeholders keep their
+        // layout.
+        if (constraints.maxHeight < 140) {
+          return FittedBox(fit: BoxFit.scaleDown, child: content);
+        }
+
+        return content;
+      },
+    );
   }
 
-  /// The poster or thumbnail box: the label with its buttons, then the space
-  /// the image takes.
+  /// The poster or thumbnail box: an optional label with its buttons, then the
+  /// space the image takes.
   ///
   /// The box is 16:9, the shape of the frames it shows, so a video frame fills
   /// it without being cropped. Its height comes from the width the column gives
-  /// it.
+  /// it, unless a display cap limits the image area. A height-matched thumbnail
+  /// instead uses available height, lowering it when width requires a shorter
+  /// box.
   ///
   /// The label row is the same height with or without buttons, so the two boxes
   /// in the two columns start at the same height: a row sizes itself to its
   /// tallest child, and an icon button is taller than a label. The height of an
   /// image box's label row, with or without buttons.
   static const _labelRowHeight = 48.0;
+
+  /// The poster's displayed image area is at most 35% of the screen height. The
+  /// label row and its gap are additional, and image processing is unchanged.
+  double get _imageMaxHeight => MediaQuery.sizeOf(context).height * 0.35;
 
   Widget _imageBox(
     String label,
@@ -1170,6 +1428,9 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
     Widget? actions,
     VoidCallback? onTap,
     String? hint,
+    double? maxImageHeight,
+    bool showLabel = true,
+    bool matchHeight = false,
   }) {
     final theme = Theme.of(context);
     final radius = BorderRadius.circular(8);
@@ -1184,35 +1445,91 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
           : ClipRRect(borderRadius: radius, child: image),
     );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SizedBox(
-          height: _labelRowHeight,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(child: Text(label, style: theme.textTheme.labelMedium)),
-              ?actions,
-            ],
+    final imageBox = AspectRatio(
+      aspectRatio: 16 / 9,
+      child: onTap == null ? box : InkWell(onTap: onTap, child: box),
+    );
+    final labelRow = SizedBox(
+      height: _labelRowHeight,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(child: Text(label, style: theme.textTheme.labelMedium)),
+          ?actions,
+        ],
+      ),
+    );
+
+    if (matchHeight) {
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final imageHeight = math.min(
+            constraints.maxHeight,
+            constraints.maxWidth * 9 / 16,
+          );
+          final imageWidth = imageHeight * 16 / 9;
+
+          return Align(
+            alignment: Alignment.center,
+            child: SizedBox(
+              width: imageWidth,
+              height: imageHeight,
+              child: imageBox,
+            ),
+          );
+        },
+      );
+    }
+
+    if (maxImageHeight == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (showLabel) labelRow,
+          if (showLabel) const SizedBox(height: 8),
+          imageBox,
+        ],
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final imageHeight = math.min(
+          constraints.maxWidth * 9 / 16,
+          maxImageHeight,
+        );
+        final imageWidth = imageHeight * 16 / 9;
+
+        return Align(
+          alignment: Alignment.center,
+          child: SizedBox(
+            width: imageWidth,
+            height: imageHeight + (showLabel ? _labelRowHeight + 8 : 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (showLabel) labelRow,
+                if (showLabel) const SizedBox(height: 8),
+                SizedBox(
+                  width: imageWidth,
+                  height: imageHeight,
+                  child: imageBox,
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
-        AspectRatio(
-          aspectRatio: 16 / 9,
-          // Clicking the box does the same as the button in the label row,
-          // because that is the place the user is looking at. An InkWell with
-          // an onTap is focusable, which is where Ctrl+V will paste from the
-          // clipboard.
-          child: onTap == null ? box : InkWell(onTap: onTap, child: box),
-        ),
-      ],
+        );
+      },
     );
   }
 
   /// The poster box: the label with its buttons, then the poster itself.
   /// The remove button is there only when a poster is.
-  Widget _posterBox(AppLocalizations l10n) {
+  Widget _posterBox(
+    AppLocalizations l10n, {
+    bool showAdd = false,
+    double? maxImageHeight,
+  }) {
     final posterPath = _controller.posterOnDisk();
 
     final image = posterPath == null
@@ -1239,6 +1556,7 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
       l10n.noImageSelected,
       image: image,
       hint: l10n.posterHint,
+      maxImageHeight: maxImageHeight,
       actions: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1258,6 +1576,14 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
               tooltip: l10n.pasteFromUrl,
               onPressed: () => _pastePosterFromUrl(l10n),
               icon: const Icon(Icons.link_outlined),
+            ),
+          ],
+          if (showAdd) ...[
+            IconButton(
+              key: const ValueKey('addPosterButton'),
+              tooltip: l10n.addPoster,
+              onPressed: _addPosterSlot,
+              icon: const Icon(Icons.add),
             ),
           ],
           if (posterPath != null)
@@ -1280,12 +1606,14 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
   static const _headingItemGap = 8.0;
 
   /// What a badge takes beyond its label: the padding the box draws the label
-  /// with, and the glyph with the gap between the glyph and the label. These
-  /// are the numbers `_badge` draws with, so the point where the heading stops
-  /// fitting is measured with the same numbers the row uses.
+  /// with, and the glyph with the gap between the glyph and the label, and the
+  /// border on both sides. These are the numbers `_badge` draws with, so the
+  /// point where the heading stops fitting is measured with the same numbers
+  /// the row uses.
   static const _badgePadding = 10.0;
   static const _badgeIconSize = 16.0;
   static const _badgeIconGap = 6.0;
+  static const _badgeBorderWidth = 1.0;
 
   /// What a button takes beyond its label: the padding it draws the label with,
   /// and the narrowest it is drawn at. The app's theme overrides neither, so
@@ -1303,6 +1631,7 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
         Theme.of(context).textTheme.labelLarge!,
       ) +
       _badgePadding * 2 +
+      _badgeBorderWidth * 2 +
       (hasIcon ? _badgeIconSize + _badgeIconGap : 0);
 
   /// The width a button takes at a label: the label measured at the style the
@@ -1325,7 +1654,10 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
         vertical: 6,
       ),
       decoration: BoxDecoration(
-        border: Border.all(color: theme.colorScheme.outlineVariant),
+        border: Border.all(
+          color: theme.colorScheme.outlineVariant,
+          width: _badgeBorderWidth,
+        ),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
@@ -1494,33 +1826,21 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
 
   /// The gap between the columns and between the sections, and the narrowest a
   /// column may be. Both are the shared values in
-  /// `lib/service/images/masonry.dart`, so a section placed as the columns after
-  /// the form lays out exactly those columns.
+  /// `lib/service/images/masonry.dart`, so the form's columns and the grid the
+  /// photoset section draws are read from the same two widths as the rest of
+  /// the page (`ai/picking.md` §7).
   static const _columnGap = columnGap;
   static const _minColumnWidth = minColumnWidth;
 
-  /// Whether the type's section can be one of the columns after the form. A
-  /// switch, like the other per-type rules, so a type added to `ReleaseType`
-  /// has to say. The two video types can, because the page is the same shape
-  /// for them. The two photoset types can too: their block is the second column
-  /// and their pictures the space after it, and the grid that draws those
-  /// pictures is fitted from the space it is placed in rather than read at the
-  /// whole width (`ai/picking.md` §7). The image folder cannot: a masonry is
-  /// read at the whole width, so its section stays below the form
-  /// (`ai/image_folder_upload.md` §5).
-  bool _sectionsAreColumns(ReleaseType type) => switch (type) {
-    ReleaseType.singleVideo => true,
-    ReleaseType.videoPack => true,
-    ReleaseType.photosetPack || ReleaseType.singlePhotoset => true,
-    ReleaseType.imageFolderUpload => false,
-  };
-
   /// How many columns of at least the minimum width fit in the space the page
-  /// has.
-  int _columnCount(double width, int maxColumns) {
+  /// has, which is two at most: the two of the form. The only type that is
+  /// asked is the image folder, because a stacked type's Release Info is the
+  /// fixed two columns and its section is a masonry that cannot be read at one
+  /// column width (`ai/image_folder_upload.md` §5).
+  int _columnCount(double width) {
     var count = 1;
 
-    while (count < maxColumns &&
+    while (count < 2 &&
         width >= (count + 1) * _minColumnWidth + count * _columnGap) {
       count += 1;
     }
@@ -1554,9 +1874,9 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
     );
   }
 
-  /// The sections stacked with the gap between them, as the page places them.
-  /// No gap before the first one, because as a column it starts at the top like
-  /// the form columns do.
+  /// The sections stacked with the gap between them, as the page places them
+  /// below Release Info. No gap before the first one, because the gap after the
+  /// form is the one the page adds there.
   Widget _stack(List<Widget> sections) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1581,14 +1901,24 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
         release: release,
         onImagesChanged: _imagesChanged,
       ),
-      // The half of the feature that draws the photos, as the grid the feature
-      // fits from the two widths it gives; its data block is the page's second
-      // column, where `build` places it (`ai/picking.md` §7). It is not told how
-      // many columns the page has, because its grid is fitted from the space it
-      // is placed in. Both photoset types show their pictures here, so neither
-      // block draws them.
+      // The section that draws the pictures a pick wrote, as the grid the
+      // feature
+      //
+      // fits from the two widths it gives (`ai/picking.md` §7). It is the same
+      //
+      // section for both photoset types, and both name it with the same word;
+      // only
+      //
+      // the strings for a list differ, and those are the list section's
+      //
+      // (`ai/single_photoset.md` §4). The runs are not asked for here: they go
+      //
+      // through the state the editor built, which is the state the three places
+      // the
+      //
+      // feature draws read.
       ReleaseType.photosetPack ||
-      ReleaseType.singlePhotoset => PhotosetGallery(state: _photosets!),
+      ReleaseType.singlePhotoset => PhotosetSection(state: _photosets!),
       ReleaseType.videoPack => VideoPackSection(
         release: release,
         tabId: widget.tabId,
@@ -1634,6 +1964,8 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
       Icons.smart_display_outlined,
       message,
       image: image,
+      showLabel: false,
+      matchHeight: true,
       // The hint is only for the box that has nothing in it, and only for the
       // case where clicking it is what fills it.
       hint: hasVideo ? null : l10n.videoHint,
@@ -1642,89 +1974,239 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
   }
 
   /// Whether this release has the Upload draft section. The field list is what
-  /// says which types have the field — the image folder type has no title to send
-  /// — and the tracker is what says whether the release is on the site the feature
-  /// belongs to (`ai/uploading_draft.md` §4).
+  /// says which types have the field — the image folder type has no title to
+  /// send — and the tracker is what says whether the release is on the site the
+  /// feature belongs to (`ai/uploading_draft.md` §4).
   bool _hasDraftSection(Release release) =>
       release.tracker == Tracker.pornolab &&
       fieldListFor(release.releaseType).hasField('parentForum');
+
+  /// The single-video Video section: thumbnail and specs side by side, with
+  /// the wide path row below both. The specs column determines the height;
+  /// the thumbnail fills that height without its label row.
+  Widget _singleVideoVideoSection({
+    required Widget thumbnail,
+    required List<Widget> rows,
+    required Widget source,
+    required String? title,
+    required double columnWidth,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (title != null) ...[
+          Row(
+            children: [
+              SizedBox(
+                width: columnWidth,
+                child: Text(
+                  title,
+                  key: const ValueKey('columnTitle'),
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+        ],
+        Stack(
+          alignment: Alignment.topLeft,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(width: columnWidth + _columnGap),
+                SizedBox(width: columnWidth, child: _column(rows, title: null)),
+              ],
+            ),
+            Positioned(
+              left: 0,
+              top: 0,
+              width: columnWidth,
+              bottom: 0,
+              child: thumbnail,
+            ),
+          ],
+        ),
+        SizedBox(height: _columnGap),
+        source,
+      ],
+    );
+  }
+
+  /// The Source folder section, below Release Info, for the types whose source
+  /// is a folder. The path row keeps the full section width; only the values
+  /// the scan or the probe counted are capped at the shared 1000 px section
+  /// width, because that is what a section that is not a page column is capped
+  /// at (`ai/doc.md` §2, `ai/video_pack.md` §3, `ai/picking.md` §7).
+  ///
+  /// The two photoset types give it an action: the run that counted those
+  /// values is asked for at the end of the section they are written in, below
+  /// them, as the Screenshots section asks for its run below the values it
+  /// controls. The other types have no action here, because the section that
+  /// shows what their scan read is the one that runs it (`ai/picking.md` §7).
+  Widget _sourceFolderSection(
+    AppLocalizations l10n,
+    List<String> names, {
+    Widget? action,
+  }) {
+    return Column(
+      key: const ValueKey('sourceFolderSection'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionTitle(title: l10n.columnTitleSourceFolder),
+        const SizedBox(height: 12),
+        _sourceRow(l10n),
+        const SizedBox(height: 12),
+        capSectionWidth(
+          _column(
+            [
+              for (final name in names)
+                _fieldWidget(_fieldList.field(name), l10n),
+            ],
+            title: null,
+            imageBox: null,
+          ),
+        ),
+        if (action != null) ...[
+          // The gap a row of the form has, because the action is the last row
+          // of
+          //
+          // this section rather than a section of its own.
+          const SizedBox(height: 16),
+          capSectionWidth(action),
+        ],
+      ],
+    );
+  }
+
+  /// The shared title above the stacked Release Info columns. The Stash row
+  /// stays in the first column, so the second column starts on that same row
+  /// when the first column has a Stash row.
+  Widget _stackedColumnHeader(String? title) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (title != null) ...[
+          Text(
+            title,
+            key: const ValueKey('columnTitle'),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 4),
+        ],
+      ],
+    );
+  }
+
+  /// The stacked Release Info poster area and its two field columns. A single
+  /// poster slot is centered; additional slots wrap at the column width. The
+  /// shared title is above the field row, so the second column starts on the
+  /// first column's StashDB row when there is one; otherwise the first fields
+  /// start together.
+  Widget _stackedReleaseInfo({
+    required List<Widget> posters,
+    required Widget leftHeader,
+    required Widget left,
+    required Widget right,
+    required double columnWidth,
+  }) {
+    final posterArea = posters.length == 1
+        ? Row(
+            children: [
+              const Spacer(),
+              SizedBox(width: columnWidth, child: posters.single),
+              const Spacer(),
+            ],
+          )
+        : Wrap(
+            alignment: WrapAlignment.center,
+            spacing: _columnGap,
+            runSpacing: _columnGap,
+            children: [
+              for (final poster in posters)
+                SizedBox(width: columnWidth, child: poster),
+            ],
+          );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        posterArea,
+        const SizedBox(height: _columnGap),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: SizedBox(width: columnWidth, child: leftHeader),
+        ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(width: columnWidth, child: left),
+            const SizedBox(width: _columnGap),
+            SizedBox(width: columnWidth, child: right),
+          ],
+        ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final release = _controller.release;
     final fieldList = _fieldList;
+    final type = fieldList.releaseType;
 
-    // The Stash row and the video thumbnail belong to a release whose source is
-    // one file, so neither is part of a pack form: a pack is not one scene and
-    // has no single video to take a frame from. The poster belongs to the
+    // The Stash row is drawn for the types whose field list names the scene
+    // link, because that widget is the row the field has — the single video and
+    // the single photoset (`ai/single_photoset.md` §9). The video pack has the
+    // name in its per-item list, so it has no row until that form exists
+    // (`ai/release_structure.md` §3). The video thumbnail belongs to a release
+    // whose source is one file, so no pack has one. The poster belongs to the
     // release rather than to an item, so every type has it
     // (`ai/release_structure.md` §4, `ai/video_pack.md` §6).
-    final isSingleVideo = fieldList.releaseType == ReleaseType.singleVideo;
-    // The row is drawn for the types whose field list names the scene link,
-    // because that widget is the row the field has — the single video and the
-    // single photoset (`ai/single_photoset.md` §9). The video pack has the name
-    // in its per-item list, so it has no row until that form exists
-    // (`ai/release_structure.md` §3).
     final hasStashRow = fieldList.hasField('sceneUrl');
-    // Both photoset types are the same feature: the block that lists what the
-    // scan read, and the area that draws the pictures. Only the strings differ
-    // (`ai/single_photoset.md` §4).
-    final isPhotoset =
-        fieldList.releaseType == ReleaseType.photosetPack ||
-        fieldList.releaseType == ReleaseType.singlePhotoset;
-    // Only the single set puts its Torrent section below its block, because for
-    // that type the block is the rows the editor gives it and nothing else, so
-    // it is the source section the section follows (`ai/torrents.md`). A pack
-    // keeps the section with the fields, above the Upload section, as the first
-    // section of the form.
-    final singlePhotoset = fieldList.releaseType == ReleaseType.singlePhotoset;
-    final sectionColumns = _sectionsAreColumns(fieldList.releaseType);
+    final stacked = _isStacked(type);
     final hasDraftSection = _hasDraftSection(release);
     final columns = _columns();
 
-    return Focus(
-      onKeyEvent: _handleKey,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final width = constraints.maxWidth;
-            // A type whose section can be a column has as many columns as fit:
-            // the ones the form has, its section, and the Upload section with
-            // the Message section. The other types stop at two, because their
-            // section is a masonry that cannot be read at one column width. For
-            // a photoset the form has one column and the rest of the row is the
-            // photo area, so the count is what keeps the fields' column at the
-            // minimum and gives what the page has left to the photos
-            // (`ai/picking.md` §7).
-            final count = _columnCount(width, sectionColumns ? 4 : 2);
-            final columnWidth = (width - _columnGap * (count - 1)) / count;
+    // A keyed SizedBox gives ensureVisible a render object to scroll to. A type
+    // without a rail keeps its widgets as they are.
+    Widget target(String name, Widget child) => stacked
+        ? SizedBox(key: _navigationTargets[name]!, child: child)
+        : child;
 
-            // The width the block's column is. For the two photoset types that
-            // is the cap this feature gives it, or the page's column width when
-            // it is narrower, so the cap only ever makes the block smaller. The
-            // width the page has left is the photo area's, so the cap does not
-            // leave an empty strip beside the block (`ai/picking.md` §7). For
-            // the other types the second block of the form is a page column as
-            // any other.
-            final blockColumnWidth = isPhotoset
-                ? math.min(photosetBlockMaxWidth, columnWidth)
-                : columnWidth;
+    final content = SingleChildScrollView(
+      key: stacked ? const ValueKey('releaseEditorContent') : null,
+      padding: const EdgeInsets.all(24),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          // A stacked type's Release Info is the fixed two columns, because its
+          // sections are below the form rather than beside it. The image folder
+          // keeps the responsive count, and stops at two because its section is
+          // a masonry that cannot be read at one column width
+          // (`ai/image_folder_upload.md` §5).
+          final count = stacked ? 2 : _columnCount(width);
+          final columnWidth = (width - _columnGap * (count - 1)) / count;
+          final titles = _columnTitles(l10n);
 
-            final titles = _columnTitles(l10n);
-
-            // The section the type has. Whether it is one of the columns after the
-            // form or the whole width below it is what the placement below decides;
-            // the pack's grid is not told the number either way, because it fits its
-            // own columns from the space it is placed in (`ai/picking.md` §7).
-            final typeSection = _typeSection(l10n);
-            final upload = UploadSection(
+          // The section the type has, at the width the page gives a section.
+          // The photoset grid is not told how many columns the page has,
+          // because it fits its own from the space it is placed in
+          // (`ai/picking.md` §7).
+          final typeSection = _typeSection(l10n);
+          final upload = target(
+            'upload',
+            UploadSection(
               release: release,
               subscribeImagesChanged: _registerImageRebuild,
               onImagesChanged: _imagesChanged,
-            );
-            final message = MessageSection(
+            ),
+          );
+          final message = target(
+            'message',
+            MessageSection(
               release: release,
               subscribeImagesChanged: _registerImageRebuild,
               subscribeFieldsChanged: _registerFieldRebuild,
@@ -1732,259 +2214,288 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
               onScreenshotLayoutChanged: _writeScreenshotLayout,
               onAppSignatureChanged: _writeIncludeAppSignature,
               onMessageChanged: _messageChanged,
-            );
-            // The Upload draft section is drawn for the types its field list has
-            // the field for, and only for the site it is the site's feature
-            // (`ai/uploading_draft.md` §4).
-            final draft = hasDraftSection
-                ? DraftSection(
+            ),
+          );
+          // The Upload draft section is drawn for the types its field list has
+          // the field for, and only for the site it is the site's feature
+          // (`ai/uploading_draft.md` §4).
+          final draft = hasDraftSection
+              ? target(
+                  'draft',
+                  DraftSection(
                     release: release,
                     onApply: _applyFieldValues,
                     subscribeMessageChanged: _registerMessageRebuild,
                     subscribeFileWritten: _registerFileRebuild,
-                  )
-                : null;
-            final torrent = TorrentSection(
+                  ),
+                )
+              : null;
+          final torrent = target(
+            'torrent',
+            TorrentSection(
               release: release,
               subscribeSourceChanged: _registerSourceRebuild,
               onPrivateChanged: _writeTorrentPrivate,
               onPrivateSaved: _saveTorrentPrivate,
               onFileWritten: _fileWritten,
-            );
+            ),
+          );
 
-            // Whether the Message section is inside a column rather than the
-            // whole width below everything: a photoset's first column
-            // (`ai/picking.md` §7), or the fourth column for the types that
-            // can have one (`ai/description_template.md`).
-            final messageInColumn =
-                isPhotoset || (sectionColumns && count == 4);
-
-            final left = _column(
-              [
-                // The scene link row is the first one, because it is what the
-                // form is filled from, and the poster box is the top of this
-                // column.
-                if (hasStashRow) _stashRow(l10n),
-                for (final field in columns[0]) _fieldWidget(field, l10n),
-              ],
-              title: titles[0],
-              imageBox: _posterBox(l10n),
-            );
-
-            // The rows the second block of the first column has: the path the user
-            // picked, where the path field has always been, and the values the scan
-            // counted.
-            final rightRows = [
-              _sourceRow(l10n),
-              for (final field in columns[1]) _fieldWidget(field, l10n),
-            ];
-
-            // For the two photoset types these rows are part of its Photosets
-            // block, which draws them between its heading and the lines it lists,
-            // so the block is what this place holds instead (`ai/picking.md` §7).
-            final block = isPhotoset
-                ? PhotosetBlock(
-                    state: _photosets!,
-                    onApplyValues: _applyFieldValues,
-                    onRunWritten: _photosetsRunWritten,
-                    rows: rightRows,
-                  )
-                : null;
-
-            // The second block of the form. The Torrent section is the last
-            // thing in it for every type except the pack, whose second column
-            // is its block and whose first column is the one that stacks the
-            // sections below the fields, so for the pack the section is drawn
-            // there instead, above the Upload section. For the single set this
-            // column is its block, so the section stays here, below it, as it
-            // does for the other types (`ai/torrents.md`).
-            final right = Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                block ??
-                    _column(
-                      rightRows,
-                      title: titles[1],
-                      imageBox: isSingleVideo ? _thumbnailBox(l10n) : null,
-                    ),
-                if (!isPhotoset || singlePhotoset) ...[
-                  const SizedBox(height: _columnGap),
-                  torrent,
-                ],
-              ],
-            );
-
-            // The block's column, at the width worked out above. A fixed width
-            // is only kept when the surrounding column does not stretch it, so
-            // wherever it is placed it is held in a row that holds its width.
-            final blockColumn = Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [SizedBox(width: blockColumnWidth, child: right)],
-            );
-
-            // One column when there is room for one, two when there is room for
-            // two. A photoset's two blocks are placed by the grid branch below,
-            // because for it the second column is the block and what the row has
-            // left is the photo area (`ai/picking.md` §7).
-            final form = count == 1
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      left,
-                      SizedBox(height: _columnGap),
-                      blockColumn,
-                    ],
-                  )
-                : Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(width: columnWidth, child: left),
-                      SizedBox(width: _columnGap),
-                      blockColumn,
-                    ],
-                  );
-
-            // The sections stacked at one column width, which is what lets them
-            // be a column of the page.
-            Widget sectionColumn(List<Widget> sections) =>
-                SizedBox(width: columnWidth, child: _stack(sections));
-
-            final Widget grid;
-
-            if (isPhotoset) {
-              // A photoset's columns: the fields, the Photosets block at the
-              // most the width this feature gives it, and the photo area for
-              // what the row has left. The sections that need a column's width
-              // — the Upload section, the Message section, the draft — are
-              // stacked below the fields, because the block's column is too
-              // narrow for their rows (`ai/picking.md` §7). The Torrent section
-              // is at the top of that stack, above the Upload section, for a
-              // pack; for the single set it is not here at all, because it is
-              // inside the block's column, after the block it follows
-              // (`ai/torrents.md`).
-              final fieldsColumn = sectionColumn([
-                left,
-                if (!singlePhotoset) torrent,
-                upload,
-                message,
-                ?draft,
-              ]);
-
-              // The photo area is beside them only when what the row has left
-              // can hold one column of the grid; otherwise it is below the row
-              // at the whole width, and the space beside the block is empty —
-              // that is what a strict maximum costs at a narrow window. With
-              // one column there is no row, so the block is stacked after the
-              // fields, at its cap as well, and the section stays with it for
-              // the single set because it is part of the block's column; for a
-              // pack it is in the same stack as the other sections.
-              final photoArea =
-                  width - columnWidth - blockColumnWidth - 2 * _columnGap;
-
-              grid = count == 1
-                  ? _stack([
-                      left,
-                      blockColumn,
-                      if (!singlePhotoset) torrent,
-                      upload,
-                      message,
-                      ?draft,
-                      typeSection,
-                    ])
-                  : photoArea >= photosetColumnWidth
-                  ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        fieldsColumn,
-                        const SizedBox(width: _columnGap),
-                        blockColumn,
-                        const SizedBox(width: _columnGap),
-                        SizedBox(width: photoArea, child: typeSection),
-                      ],
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            fieldsColumn,
-                            const SizedBox(width: _columnGap),
-                            blockColumn,
-                          ],
-                        ),
-                        const SizedBox(height: _columnGap),
-                        typeSection,
-                      ],
-                    );
-            } else if (sectionColumns && count >= 3) {
-              grid = Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  form,
-                  SizedBox(width: _columnGap),
-                  // Without a fourth column the Upload section is below the
-                  // type's section in the same column.
-                  sectionColumn(
-                    count == 4 ? [typeSection] : [typeSection, upload],
+          // The Source folder section: the path row at the full width, then the
+          // values the scan or the probe counted at the shared cap. It is the
+          // section the types whose source is a folder have, and it is what the
+          // rail lists before the section that shows what the scan read. The
+          // two photoset types ask for their scan here, below the values the
+          // run writes, because a run belongs with the values it counted
+          // (`ai/picking.md` §7). The other types have no action here: their
+          // run is asked for in the section that shows what it read.
+          final sourceFields = _sourceFolderFields(type);
+          final sourceAction = switch (type) {
+            ReleaseType.photosetPack || ReleaseType.singlePhotoset =>
+              PhotosetScanAction(state: _photosets!),
+            ReleaseType.singleVideo ||
+            ReleaseType.videoPack ||
+            ReleaseType.imageFolderUpload => null,
+          };
+          final sourceFolder = sourceFields == null
+              ? null
+              : target(
+                  'sourceFolder',
+                  _sourceFolderSection(
+                    l10n,
+                    sourceFields,
+                    action: sourceAction,
                   ),
-                  if (count == 4) ...[
-                    SizedBox(width: _columnGap),
-                    // The Upload draft section is the part of the Message section's
-                    // column below it, because it is the section that sends what
-                    // that one shows (`ai/uploading_draft.md` §5).
-                    sectionColumn([upload, message, ?draft]),
+                );
+
+          final stash = hasStashRow ? _stashRow(l10n) : null;
+          final leftColumn = _column(
+            [
+              // The scene link row is the first one, because it is what the
+              // form is filled from. A stacked type has the poster area above
+              // the columns instead, so its title is the shared header above
+              // both.
+              if (stash != null) ...[stash],
+              for (final field in columns[0]) _fieldWidget(field, l10n),
+            ],
+            title: stacked ? null : titles[0],
+            imageBox: stacked ? null : _posterBox(l10n),
+          );
+          final leftHeader = stacked ? _stackedColumnHeader(titles[0]) : null;
+          final left = stacked ? leftColumn : target('releaseInfo', leftColumn);
+
+          // The form's second column: the two optional fields for a stacked
+          // type, and for the image folder the path row with what its scan
+          // counted, because that is the only block its form has. The image
+          // folder is the one type not stacked below the form, so the general
+          // rule of `ai/torrents.md` still applies to it: its Torrent section
+          // is the last thing in this column, while a stacked type has it after
+          // Message, in the order its rail lists it.
+          final valuesColumn = _column(
+            [
+              if (!stacked) ...[_sourceRow(l10n)],
+              for (final field in columns[1]) _fieldWidget(field, l10n),
+            ],
+            title: stacked ? null : titles[1],
+            imageBox: null,
+          );
+          final rightColumn = stacked
+              ? valuesColumn
+              : _stack([valuesColumn, torrent]);
+
+          // The sections below the form for a stacked type, in the order the
+          // rail lists them (`ai/doc.md` §2). The Source folder section comes
+          // first for the types whose source is a folder. Single video's Video
+          // section is its own, because the thumbnail and the rows the probe
+          // read are one section, and the Screenshots section follows it. The
+          // photoset list is a section of its own for the pack, because a pack
+          // is the type with a list of sets, and it is placed before the
+          // section drawing the pictures; both are at the full width like the
+          // other sections, and the single photoset has no list to place
+          // (`ai/picking.md` §7).
+          final stackedSections = switch (type) {
+            ReleaseType.singleVideo => [
+              // The rows the probe read with the thumbnail beside them, and the
+              // wide path row below both.
+              target(
+                'video',
+                _singleVideoVideoSection(
+                  thumbnail: _thumbnailBox(l10n),
+                  rows: [
+                    for (final name in _singleVideoVideo)
+                      _fieldWidget(_fieldList.field(name), l10n),
                   ],
-                ],
-              );
-            } else {
-              // A fixed width is only kept when the surrounding column does not
-              // stretch it, so the sections that can be a column sit in a row
-              // that holds their width.
-              final below = sectionColumns
-                  ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        sectionColumn([typeSection, upload]),
-                        const Spacer(),
-                      ],
-                    )
-                  : _stack([typeSection, upload]);
+                  source: _sourceRow(l10n),
+                  title: l10n.columnTitleVideo,
+                  columnWidth: columnWidth,
+                ),
+              ),
+              target('screenshots', typeSection),
+            ],
+            ReleaseType.videoPack => [target('video', typeSection)],
+            ReleaseType.photosetPack => [
+              target('photosetList', PhotosetListSection(state: _photosets!)),
+              target('photosets', typeSection),
+            ],
+            ReleaseType.singlePhotoset => [target('photosets', typeSection)],
+            // Not reached: the image folder is not stacked, and its section is
+            // placed below the form at the whole width.
+            ReleaseType.imageFolderUpload => const <Widget>[],
+          };
 
-              grid = Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  form,
-                  SizedBox(height: _columnGap),
-                  below,
-                ],
-              );
-            }
+          final posters = [
+            SizedBox(
+              key: const ValueKey('posterSlot'),
+              child: _posterBox(
+                l10n,
+                // Only the types that can show another poster slot have the
+                // plus button: single video's is the placeholder for a second
+                // poster record, and a video pack can add more, each with its
+                // own remove button. The photoset types have one poster, so
+                // there is nothing to add here, and the image folder's poster
+                // box is drawn with its column (`ai/doc.md` §2).
+                showAdd: switch (type) {
+                  ReleaseType.singleVideo => !_secondPosterSlot,
+                  ReleaseType.videoPack => true,
+                  ReleaseType.photosetPack ||
+                  ReleaseType.singlePhotoset => false,
+                  ReleaseType.imageFolderUpload => false,
+                },
+                maxImageHeight: _imageMaxHeight,
+              ),
+            ),
+            if (type == ReleaseType.singleVideo && _secondPosterSlot)
+              _secondPosterPlaceholder(l10n),
+            if (type == ReleaseType.videoPack)
+              for (final slot in _videoPackPosterPlaceholders)
+                _videoPackPosterPlaceholder(l10n, slot),
+          ];
 
-            return Column(
+          final form = stacked
+              ? target(
+                  'releaseInfo',
+                  _stackedReleaseInfo(
+                    posters: posters,
+                    leftHeader: leftHeader!,
+                    left: left,
+                    right: rightColumn,
+                    columnWidth: columnWidth,
+                  ),
+                )
+              : count == 1
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    left,
+                    SizedBox(height: _columnGap),
+                    rightColumn,
+                  ],
+                )
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(width: columnWidth, child: left),
+                    SizedBox(width: _columnGap),
+                    SizedBox(width: columnWidth, child: rightColumn),
+                  ],
+                );
+
+          final Widget grid;
+
+          if (stacked) {
+            // Release Info is the two columns, and every section stays intact
+            // below it at the full width, in the order the rail lists them.
+            grid = Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _heading(l10n, width),
-                // The heading is the title of the page rather than of a column,
-                // so it keeps the gap a section title has before its content.
-                const SizedBox(height: 12),
-                grid,
-                // The Message section, below the form and the sections, at the
-                // whole width, unless it is in a column: the fourth one when there
-                // is room for four (`ai/description_template.md`), or the pack's
-                // first column, where the sections that follow it are
-                // (`ai/picking.md` §7). The Upload draft section follows it in
-                // whichever of the places that is (`ai/uploading_draft.md` §5).
-                if (!messageInColumn) ...[
-                  const SizedBox(height: 24),
+                form,
+                const SizedBox(height: 24),
+                _stack([
+                  ?sourceFolder,
+                  ...stackedSections,
+                  upload,
                   message,
-                  if (draft != null) ...[const SizedBox(height: 24), draft],
-                ],
+                  torrent,
+                  ?draft,
+                ]),
               ],
             );
-          },
-        ),
+          } else {
+            // The image folder: the poster column and the column of values,
+            // then its section at the whole width below the form, because a
+            // masonry is read at the whole width (`ai/image_folder_upload.md`
+            // §5).
+            grid = Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                form,
+                SizedBox(height: _columnGap),
+                _stack([typeSection, upload]),
+              ],
+            );
+          }
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _heading(l10n, width),
+              // The heading is the title of the page rather than of a column,
+              // so it keeps the gap a section title has before its content.
+              const SizedBox(height: 12),
+              grid,
+              // For the image folder the Message section is below the form and
+              // the sections, at the whole width, because it is not one of the
+              // columns; a stacked type has it in the order the rail lists it,
+              // and the Upload draft section follows it in both.
+              if (!stacked) ...[
+                const SizedBox(height: 24),
+                message,
+                if (draft != null) ...[const SizedBox(height: 24), draft],
+              ],
+            ],
+          );
+        },
       ),
+    );
+
+    if (!stacked) {
+      return Focus(onKeyEvent: _handleKey, child: content);
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxHeight = math.min(
+          constraints.maxHeight,
+          MediaQuery.sizeOf(context).height,
+        );
+
+        final navigationKey = ValueKey(_navigationKey(type));
+
+        return Focus(
+          onKeyEvent: _handleKey,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                key: navigationKey,
+                width: _navigationWidth,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: maxHeight),
+                  child: SingleChildScrollView(
+                    controller: _navigationController,
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: _navigationList(l10n),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: _columnGap),
+              Expanded(child: content),
+            ],
+          ),
+        );
+      },
     );
   }
 }

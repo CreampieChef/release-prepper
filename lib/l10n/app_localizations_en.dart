@@ -310,9 +310,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get columnTitleImages => 'Images';
 
   @override
-  String get photosetPackSectionTitle => 'Photosets';
-
-  @override
   String get photosetListSectionTitle => 'Photoset List';
 
   @override
@@ -320,9 +317,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get photosetListCountHeader => 'Photos (picked / total)';
-
-  @override
-  String get singlePhotosetSectionTitle => 'Photoset';
 
   @override
   String get scanPhotosets => 'Scan';
@@ -533,6 +527,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get removeImage => 'Remove image';
+
+  @override
+  String get addPoster => 'Add poster';
 
   @override
   String get posterFileNotFound => 'The poster file was not found.';

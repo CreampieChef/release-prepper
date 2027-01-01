@@ -178,80 +178,81 @@ What is left unfinished is not a compile error but missing behaviour:
   one line when its parts fit and the buttons are the line below when they do
   not, because the point where a row stops is what its parts need rather than a
   page breakpoint, the same rule §3 states for the settings page's rows; the
-  widths are measured with `TextPainter`, which is the shared helper in
-  `lib/feature/text_width.dart`. A failed open is said in a snackbar, because
+  widths, including each badge's border, are measured with `TextPainter`, which
+  is the shared helper in `lib/feature/text_width.dart`. A failed open is said
+  in a snackbar, because
   the heading is the page's title and has no body to say an outcome in.
-  The heading has 12 px below it before the form: the gap a section title has
-  before its content, because the heading titles the page and not a column. The
-  form is as many columns of at least 430 px as the window has room for — the
-  form's own columns plus the sections' columns for the
-  types that can be one of them, so four columns appear at about 1792 px. The
-  page uses the whole window width with the margins it
-  has always had, so a wide window can really be four columns; there is no
-  maximum width, because a form capped at 1000 px could not
-  be. The minimum column width and the gap between columns are constants in
-  `lib/service/images/masonry.dart`, so that a section
-  drawn as the page's columns draws exactly those columns rather than its own —
-  the photoset grid is the exception, because it lays
-  its own columns out from the two widths `photoset_group.dart` gives it (§7).
-  The columns after the form's are only ever the
-  sections' columns, and only for the types `release_editor.dart` says can be
-  one of them — the two video types, because the page is
-  the same shape for them, and the two photoset types, whose page is the fields'
-  column, then the Photosets block's
-  column at the most the width this feature gives it, then the photo area for
-  what the row has left; the Upload
-  section, the Message section and the draft are stacked below the fields in the
-  fields' column, because the block's
-  column is too narrow for their rows. The Torrent section is at the top of that
-  stack for a pack, and at the end of the block's column for a single
-  photoset, below the block, as it is for the other types (`ai/torrents.md`).
-  Nothing in this placement branches on the
-  type. A masonry cannot be read at
-  one column width, so the image folder keeps the whole width below the form.
-  Any type's section goes below the form
-  too, left-aligned at one column width, when there is no room for it as a
-  column; for a photoset the
-  photo area goes below the row at
-  the whole width when what the row has left cannot hold one column of its grid,
-  and the space beside the capped block is left empty
-  (§7). The Message
-  section is the whole width below everything unless it is one of those columns,
-  which for a photoset
-  it is never, being part of the
-  form's column. Each column is titled by what it holds, with the same title
-  style the sections use: "Release Info" for the column
-  of fields the user writes, and for the column of values the scan or the probe
-  read the name of what that type holds — Video for a
-  single video, Images for the image folder. A photoset is the exception: the
-  only column the editor titles is the one with its
-  fields, because its Photosets block titles itself as a section does, in its
-  own column, and so does the photo area, for both
-  photoset types. The word the block titles itself with is per type, because one
-  folder of photos and a folder of sets are said
-  differently, while the area says the same word for both: what it shows is the
-  pictures. The pack's block also names the list of sets it draws with a header
-  of its own, and a single photoset has no list to name. So the word the block
-  is called is said twice for a pack, as its heading and as the label of the
-  count row inside it, and once for a single photoset, where the count of one
-  item is the item rather than a field (`ai/picking.md` §7).
-  A video pack's second column is the folder the user picked and the values the
-  scan took
-  from it, so it is titled by the folder rather than by one value
-  inside it. The image folder type has no column of fields, so the column that
-  is the poster box and nothing else has no title. A
-  section titles itself with `lib/feature/section_title.dart`: the title at the
-  left and the button that runs in that section at the
-  right, because the button is the action of the whole section and not of one
-  row inside it. The action is drawn at least
+  The heading has 12 px below it before Release Info. The types whose sections
+  are stacked below Release Info — the single video, the two photoset types and
+  the video pack — use a fixed two-column Release Info. The image folder is the
+  only type that is not stacked: its form has no fields the user writes, and its
+  section is a masonry that cannot be read at one column width, so it keeps the
+  whole width below the form (`ai/image_folder_upload.md` §5). Its form is as
+  many columns of at least 430 px as the window has room for, and stops at two,
+  because a masonry is read at the whole width rather than at one column. The
+  page uses the whole window width with the margins it has always had; there is
+  no maximum width, because a form capped at 1000 px could not be. The minimum
+  column width and the gap between columns are constants in
+  `lib/service/images/masonry.dart`, so that a section drawn as the page's
+  columns draws exactly those columns rather than its own — the photoset grid is
+  the exception, because it lays its own columns out from the two widths
+  `photoset_group.dart` gives it (§7).
+  For the stacked types there are no columns after the form's: each section is
+  kept whole below it, in the order its navigation lists them, at the width the
+  page gives. A section that is not one of the page's columns is capped at the
+  shared 1000 px section width, and that cap is a maximum rather than a fixed
+  width, so a section takes the width of the place it is in when that is
+  narrower. Nothing branches on the release type except which section a type
+  has, and the order the page stacks is the order the navigation lists, so the
+  two cannot disagree (`ai/picking.md` §7).
+  The order a stacked page stacks is: Release Info, then the Source folder
+  section for the types whose source is a folder, then the section that shows
+  what that scan read, then Upload images, Message, Torrent, and Upload draft
+  when that section exists. Single video has no Source folder section, because
+  its source is one file, and what shows what it read is its Video section
+  followed by the Screenshots section. A video pack has its combined Videos and
+  screenshots section, with no separate Screenshots entry. A photoset pack puts
+  the list of sets between the Source folder section and the section showing the
+  pictures, because a pack is the type with a list, and its rail has a row for
+  it; a single photoset is one set, so it has no list and no such row. The two
+  photoset types share the rail key and the rest of the rows, because the same
+  code draws both, and the row for the pictures reads the same word that section
+  titles itself with (`ai/picking.md` §7, `ai/single_photoset.md` §4). The
+  Message section is at the whole width: in the stack of sections for a stacked
+  type, and below the form and the sections for the image folder, and the Upload
+  draft section follows it in both. Each column is titled by what it holds, with
+  the same title style the sections use. A stacked form titles its two columns
+  with one shared title above them, "Release Info", because the two are one
+  section; a section below the form titles itself, and the Source folder
+  section, the list of sets and the section showing the picked photos are three
+  of those. The image folder is not stacked, so the column that is the poster
+  box and nothing else has no title, and the column of the values its scan
+  counted is titled "Images". A video pack's second column holds only
+  description and additionalInfo, so it has no title either. The section showing
+  the pictures titles itself with the word the app uses for a release's
+  pictures, which is the same for every type that shows pictures, and that word
+  is the same as the navigation row for the section, so a type's title row and
+  its navigation cannot disagree. The list of sets titles itself with the words
+  naming a list, and it is drawn only for the pack: a single photoset is one
+  set, so it has no list to name and the words a list would need are null for it
+  (`ai/picking.md` §7, `ai/single_photoset.md` §3, §4). A section titles itself
+  with `lib/feature/section_title.dart`: the title at the left and the button
+  runs in that section at the right, because the button is the action of the
+  whole section and not of one row inside it. The action is drawn at least
   `SectionTitle.actionMinWidth` wide, so a short label is the same shape as a
-  longer one; that is the width of the action, not of
-  each button inside it. A form column has no such button, so it draws its title
-  without that row. The gap a title has to the first
-  row of its column is 4 px, not the 12 px a section uses, because the first row
-  of a form column is an image box whose label row
-  has its own space above its label, so the same gap reads as a bigger one here
-  than in a section whose first content is plain text.
+  longer one; that is the width of the action, not of each button inside it. A
+  form column has no such button, so it draws its title without that row. The
+  gap a title has to the first row of a form column is 4 px, not the 12 px a
+  section uses, because the first row of a form column is an image box whose
+  label row has its own space above its label.
+  A button that a section draws as a row rather than as its title-row action
+  keeps that same width at the left of its row, because a row stretches a
+  control it does not fill. That is how the two photoset run buttons are
+  drawn, and Pick is the row below its section's title rather than the title
+  row's action, which is the shape that section's layout gives it
+  (`ai/picking.md` §7).
+  Single video's Release Info columns have no image box inside them in the new
+  layout; the Video section below Release Info keeps the thumbnail's 4 px gap.
   The poster box shows the image the user chose; the video thumbnail shows the
   frame ffmpeg writes for the video, and clicking that
   box picks the video, as clicking the poster box picks an image. Neither is
@@ -265,11 +266,15 @@ What is left unfinished is not a compile error but missing behaviour:
   (`ai/release_structure.md` §2). release directory. The poster box also takes a
   link from the clipboard and processes the image it
   points at the same way as a picked file; pasting the image itself is not
-  implemented (see §10). Fields are editable text boxes
+  implemented (see §10). The displayed poster image is capped at 35% of the
+  screen height; the label row and its gap are additional. The inner image and
+  label row share a narrower width inside the full-width slot, without changing
+  image processing. Fields are editable text boxes
   except the six the app fills from the movie file (items 8, 9, 11, 12, 13, 16),
   which are read-only, and except `sceneUrl`, whose
-  row is the Stash row at the top of the form's left column, under the poster
-  box, and `parentForum`, whose row is the Upload draft
+  row is the Stash row below the poster area in the first column for single
+  video, and under the poster box for the other types, and `parentForum`, whose
+  row is the Upload draft
   section's, because a field is where the action that uses it is. Field state
   lives in `ReleaseEditorController`; the form is filled
   from `release.json` on open, Ctrl+S saves it back — a handler nearer in the
@@ -282,8 +287,63 @@ What is left unfinished is not a compile error but missing behaviour:
   a generation is refused the rows the user can fill
   show the rule as it stands, so an error goes away when the field is filled
   (`ai/description_template.md` §Validation).
-- The StashDB row is the first row of the form's left column, under the poster
-  box, for the types whose field list names the scene link field — a single
+- Every type that is stacked below Release Info draws a sticky left navigation
+  rail: the single video, the two photoset types and the video pack. It is a
+  simple vertical list of the section titles, reusing the titles the sections
+  already draw, in the same order as the content stack, so a type's rail and its
+  page cannot disagree; the list is a switch over the type, like the other
+  per-type rules. The two photoset types share one rail key and the same rows,
+  because they are one feature; the pack lists one row more, for the list of
+  sets it is the type that has. Single video's order is Release Info, Video,
+  Screenshots, Upload images, Message, Torrent, and Upload draft when that
+  section exists. A video pack's order is Release Info, Source folder, Videos
+  and screenshots, Upload images, Message, Torrent, and Upload draft when that
+  section exists; its second entry is Source folder and its third uses
+  `videoPackSectionTitle`, with no separate Screenshots entry. A photoset's
+  order is Release Info, Source folder, the section showing the pictures, Upload
+  images, Message, Torrent, and Upload draft when that section exists, with the
+  list of sets named before the pictures for the pack only. A
+  click calls `Scrollable.ensureVisible` on the section's keyed target, with the
+  same 200 ms ease-out move as the page's keyboard navigation. The rail has its
+  own `ScrollController`, is capped to the content area's height (and the window
+  height when the layout is unbounded), and scrolls its own list when the window
+  is short or the page is long. The content keeps its existing
+  `SingleChildScrollView` and column placement, so the page keyboard controller
+  still moves that content; the rail does not inherit that controller. The image
+  folder is the only type that does not draw the rail, because it is the only
+  type that is not stacked.
+- Single video's Release Info uses a fixed two-column layout. The poster area
+  is above the field columns: the existing poster or its placeholder starts
+  centered, and the plus button adds a placeholder-only second slot above the
+  other column. The first column keeps the other fields; the second starts with
+  `videoQuality`, followed by `description` and `additionalInfo`. The shared
+  Release Info title is above both columns, so the second column starts on the
+  first column's StashDB row when there is one; otherwise the first fields start
+  together without moving fields between columns. The Video section moves below
+  Release Info at the full width: its thumbnail is on the left, video specs are
+  on the right, and the wide path row is below both. The thumbnail has no label
+  row; its height matches the specs column, lowering when its width requires a
+  shorter 16:9 box. Screenshots, Message, and Upload draft remain full-width;
+  Upload images and Torrent use the shared 1000 px section cap. Poster slots
+  are capped at 35% of the screen height, with their label rows and gaps
+  additional. Real second-poster records, equal-priority posters, and backup
+  links for both remain in `lib/TODO.MD`.
+- A video pack uses the same stacked Release Info and poster treatment. Its first
+  column keeps `subsiteAndSite`, `cast`, `period` and `genreTags`; the second
+  contains only `description` and `additionalInfo`. The Source folder section
+  follows Release Info: its path row is full width, and `totalSize`, `videoCount`,
+  `videoResolutions` and `videoFormats` are below it in a 1000 px-capped block. The
+  combined Videos and screenshots section follows the Source folder section, then
+  Upload images, Message, Torrent and Upload draft when present. Upload images and
+  Torrent use the shared 1000 px cap; Message and Upload draft remain full width.
+  The poster slots retain the 35% display cap. Single video keeps its
+  placeholder-only second slot; a video pack can add more placeholder slots,
+  each with its own remove button. The shared Release Info title is above the
+  field row, so the first fields start at the same height without moving fields
+  between columns. Real additional poster records remain in `lib/TODO.MD`.
+- The StashDB row is the first row of the first column below the poster area for
+  single video, and under the poster box for the other types, for the types whose
+  field list names the scene link field — a single
   video and a single photoset (`ai/single_photoset.md` §9) — because the row is
   the widget that field has, so the field list is what decides whether it is
   drawn: the field for
@@ -414,13 +474,11 @@ What is left unfinished is not a compile error but missing behaviour:
 - The Screenshots section is the width of one form column,
   which is what lets it be one of the form's columns; when there is no room for
   it as a
-  column it is below the form instead (§2). Its title row is the title with the
-  Generate button at the
-  right. The row below it is the label, the slider and the count on one line,
-  the same shape the Video
-  pack section has: with the button in the title row, they fit in one column
-  width. The count
-  text has a fixed width so the row does not move while a run goes. On click the
+  column it is below the form instead (§2). Its title is followed by the label,
+  the slider and the count on one line, with the Generate button below the
+  slider. The shared 1000 px cap limits the controls, not the image grid, and
+  the count text has a fixed width so the row does not move while a run goes.
+  On click the
   app runs
   ffmpeg once per screenshot, each at an evenly spread seek time, at the
   original resolution, as a JPEG, evenly spread along the duration (the centre
@@ -438,13 +496,11 @@ What is left unfinished is not a compile error but missing behaviour:
   `_rp_screenshotNN.jpg`
   and `_rp_screenlist.jpg` in `images/<item path>/`, the same folder the
   thumbnail
-  uses, and the section shows them in two equal columns of its own, packed as a
-  masonry
-  (§7), with the screenlist first so it is the top of the left column. Nothing
-  spans in that
-  grid: every frame is above the span ratio, so spans would make every tile as
-  wide as the
-  grid and the grid would be one column. With no video picked the section shows
+  uses, and the section shows them in as many columns as its width fits, packed
+  as a masonry (§7), with each tile capped at 500 px and the screenlist first
+  so it is the top of the left column. Nothing spans in that grid: every frame
+  is above the span ratio, so each tile stays in one column. With no video
+  picked the section shows
   the
   placeholder saying what has to happen first, rather than controls that cannot
   run, and its title row
@@ -494,71 +550,71 @@ What is left unfinished is not a compile error but missing behaviour:
   generation is not an image the Upload section counts, and one removed is still
   counted. A section
   that is itself what changes such a state calls the same notice when its run
-  writes something, so
-  there is one path for the notice and one place where the rebuilds happen: at
-  the end of the run for
-  the sections that show their own images, and on each photo it copies for the
-  Photosets block,
-  because a photoset's pictures are drawn by another widget in another grid cell
-  and build only when the
-  editor does (`ai/picking.md` §7).
-- For a photoset, either type, the feature is the Photosets block and the photo
-  widgets because they are in two grid cells (`ai/photoset_pack.md`,
-  `ai/picking.md` §7). The block is the page's second column, at the most the
-  width this feature gives it: its heading with the Scan and Pick buttons at the
-  right — Pick opens the popup the picking is asked through: the count, the way
-  it is divided, and whether the extremes must be kept (`ai/picking.md` §1, §4,
-  §7) — the rows the editor gives it — the path the user picked, the counts the
-  scan took, and the count the pick wrote — which every other type has as rows
-  of the form — and for the pack the header naming its list of sets, the row
-  naming its two columns, and the line naming each set the scan read, tinted as
-  the tables tint their rows (`ai/picking.md` §7); for a single photoset nothing
-  is drawn below the rows, because one set is nothing to list. The area is what
-  the row has left after the fields' column and the block's column, and it draws
-  the grid this feature
-  fits from the two widths it gives: the photos of every set together, grouped
-  by kind — the portraits in the columns of the portrait width and the
-  landscapes in the columns of the landscape width, never mixed, with the counts
-  deciding how many columns each kind gets (`ai/picking.md` §7) — so within a
-  kind the order is the order the source gives and across the grid it is not.
-  Each tile says which set its photo is from as well as its file name, except in
-  a grid with one set, which has no other set to tell its photos from
-  (`ai/picking.md` §7), and draws the run's preview thumbnail for that photo
-  when its file is on disk and the photo itself when it is not (`ai/picking.md`
-  §8): the pick run writes one beside each photo it copies, capped at 800 px on
-  the biggest side, skipped for a photo already within the cap, and recorded
-  nowhere, so the Upload section has nothing to send for it. Nothing is shown
-  before a run, because opening a release is a read and changes nothing. For the
-  pack a scan shows the sets as it reads them, as lines of its list; for a
-  single photoset a scan shows nothing, because that type draws no list: what it
-  read is said only by the values it writes and by the report lines. A set the
-  scan could not read, or one the chosen count did not reach — a share below one
-  photo, or no position inside it — is reported as what it is, and for the pack
-  it is a line with 0 against 0; a run that copied nothing answers 0 for the
-  count the write path is handed. With nothing grouping the photos there is no
-  column in the grid for a set with none in it.
+  writes something, so there is one path for the notice and one place where the
+  rebuilds happen: at the end of a run that wrote files, for the sections that
+  show their own images, including the section showing the picked photos, whose
+  pictures are its own rather than another widget's (`AGENTS.md` §5,
+  `ai/picking.md` §7).
+- For a photoset, either type, the feature is three parts
+  (`ai/photoset_pack.md`, `ai/picking.md` §7): the scan action at the end of the
+  Source folder section, the list of sets for the type that has one, and the
+  section showing the picked photos as one grid, at the width the page gives it.
+  Pick is the first row below that section's title, at the width a title-row
+  action is drawn at and at the left of the row (`ai/doc.md` §2). Pick opens
+  the popup the picking is asked through: the count, the way it is divided, and
+  whether the extremes must be kept (`ai/picking.md` §1, §4, §7). The state the
+  runs report into is the object the editor builds and gives to all three, and
+  it is observable because two of them show what one run reports (`AGENTS.md`
+  §5); the
+  popup's values are the popup's own widget state, as the other sections hold
+  theirs. The rows the feature used to draw are form rows and are the Source
+  folder section's now, as they are for every type whose source is a folder: the
+  path the user picked, the counts the scan took, and the count the pick wrote;
+  the scan is asked for at the end of that section, below the rows it writes.
+  What differs between the types is only the words and whether there is a list:
+  a pack draws the list of sets — the title it gives itself, the row naming its
+  two columns, and one line per set the scan read, tinted as the tables tint
+  their rows (`ai/picking.md` §7) — and a single photoset has no list, because
+  one set is nothing to list and the words a list would need are null for that
+  type. The grid is the one this feature fits from the two widths it gives: the
+  photos of every set together, grouped by kind — the portraits in the columns
+  of the portrait width and the landscapes in the columns of the landscape
+  width, never mixed, with the counts deciding how many columns each kind gets
+  (`ai/picking.md` §7) — so within a kind the order is the order the source
+  gives and across the grid it is not. Each tile says which set its photo is
+  from as well as its file name, except in a grid with one set, which has no
+  other set to tell its photos from (`ai/picking.md` §7), and draws the run's
+  preview thumbnail for that photo when its file is on disk and the photo itself
+  when it is not (`ai/picking.md` §8): the pick run writes one beside each photo
+  it copies, capped at 800 px on the biggest side, skipped for a photo already
+  within the cap, and recorded nowhere, so the Upload section has nothing to
+  send for it. Nothing is shown before a run, because opening a release is a
+  read and changes nothing. For the pack a scan shows the sets as it reads them,
+  as lines of the list; for a single photoset a scan shows nothing, because that
+  type draws no list: what it read is said only by the values it writes and by
+  the report lines. A set the scan could not read, or one the chosen count did
+  not reach — a share below one photo, or no position inside it — is reported as
+  what it is, and for the pack it is a line with 0 against 0; a run that copied
+  nothing answers 0 for the count the write path is handed. With nothing
+  grouping the photos there is no column in the grid for a set with none in it.
   The scan decides which entries under the picked folder are items, counts the
   photos in each, and reads their dimensions from the file headers rather than
   by decoding the image; the minimum and the maximum are decided by pixel area
   across all photos, on the same comparison the picker uses, where an equal area
   is answered in favour of the landscape (`ai/photoset_pack.md` §3); what the
-  scan could not take is reported rather than guessed at. The values it counts
-  go through the editor's single write path; the items it records are the scan's
-  own output, because an item is what the scan produces. The block draws the
-  shared progress row with the count a run has reached while it is going, and
-  nothing else, and hands the count a pick wrote to the editor's write path at
-  the end of the run (`ai/picking.md` §7).
-- A single photoset (`ai/single_photoset.md`) is that same block with one item:
-  the picked folder
-  is the set itself, so the scan reads the photos directly inside it and records
-  one item named by
-  the folder. It is the same feature with the same photo area beside it and the
-  same
-  drawing, because nothing in the widgets or the placement branches on the type
-  (`ai/single_photoset.md` §7). Only the
-  strings are branched on the type, because "photosets" and "the folder with the
-  photosets" read
-  wrong for one set. Its fields are names the other types already have — a model
+  scan could not take is reported rather than guessed at. Each part draws only
+  the row of the run its own widget asked for, with the count that run has
+  reached, and the values the runs counted are handed to the editor's write path
+  at the end of a run through the two callbacks the state was given, because no
+  part of the feature writes a field itself (`ai/picking.md` §7).
+- A single photoset (`ai/single_photoset.md`) is that same section with one
+  item: the picked folder is the set itself, so the scan reads the photos
+  directly inside it and records one item named by the folder. It is the same
+  feature with the same drawing, because nothing in the widget or the placement
+  branches on the type (`ai/single_photoset.md` §7). Only the strings are
+  branched on the type, because "photosets" and "the folder with the photosets"
+  read wrong for one set. Its fields are names the other types already have — a
+  model
   is the same value
   as a cast, a set name the same value as a title — so only the words differ,
   and `fieldLabel`
@@ -593,23 +649,15 @@ What is left unfinished is not a compile error but missing behaviour:
   than by the scan, because the reader reports nothing it skipped and changing
   it would change what the
   photoset types report. The message is the image block alone.
-- For a video pack the Video pack section (`ai/video_pack.md`) is one form
-  column wide, which is
-  what lets it be one of the form's columns for that type; when there is no room
-  for it as a
-  column it is below the form instead (§2). Its title row with the Scan and
-  Generate buttons at
-  the right, the slider, the videos as a table with one row each, and what the
-  two runs could not
-  do, listed by name. Nothing is shown before a scan, for the same reason, but a
-  release opened
-  from a manifest shows the items its file records, because those are what the
-  file holds. The
-  title row fits at one column width only because the generate button's label is
-  the short word,
-  and the value columns are about 48 px each at that width, so a number such as
-  a size wraps
-  inside its cell. The table has a header row and one row per video; a row shows
+- For a video pack the Video pack section (`ai/video_pack.md`) is below Release
+  Info and the Source folder section at full width, in the stacked layout shared
+  with single video. Its title, the Number of screenshots slider, and the Scan and
+  Generate buttons below the slider, the videos as a table with one row each, and
+  what the two runs could not do, listed by name. Only the controls are capped at
+  1000 px; the table keeps the full width.
+  Nothing is shown before a scan, for the same reason, but a release opened from
+  a manifest shows the items its file records, because those are what the file
+  holds. The table has a header row and one row per video; a row shows
   the name, the size,
   the duration, whether the item has a screenlist and how many screenshots it
   has, and clicking it shows
@@ -634,9 +682,12 @@ What is left unfinished is not a compile error but missing behaviour:
   the format and the two stream lines, each with the label its field has,
   because the stream lines are
   long and cannot be columns — and does not repeat the ones the row already
-  shows. The images themselves
-  are not shown in the detail yet; when they are, they need the image rule in
-  full. The values are shown
+  shows. The detail also shows the images the run wrote for that item as one
+  grid, capped at 500 px at their own ratios, with the screenlist as its first
+  tile so it is the top of the left column and a frame can share that row; the
+  block is as tall as the tallest column the packing produced, so nothing is
+  drawn past the box it reserved, and the image rule is in full. The values are
+  shown
   as the model holds them, so a value the user corrected shows as corrected, and
   a value the model does
   not have is shown as nothing, because a file the probe could not read has none
@@ -697,19 +748,15 @@ What is left unfinished is not a compile error but missing behaviour:
   picked folder staying where it is. The per-item form that edits these values
   and the message for this
   type are not implemented yet (`ai/video_pack.md` §8).
-- In the same column, below the Screenshots section, is the Upload images
-  section
-  (`ai/upload_images.md`): the two sections are the width of one form column for
-  a single
-  video, and the whole width below the form for every other type. With room for
-  four
-  columns the Upload section is the fourth, and without room for it as a column
-  it is below
-  the Screenshots section (§2). The hoster list with
-  a checkbox each, every hoster the app has checked at first — the real
-  ones, or the mock ones when the app was started with `--dev` — and the Upload
-  button, in its title
-  row at the right. A
+- The Upload images section (`ai/upload_images.md`) follows the type's Videos and
+  screenshots or Screenshots section. For single video and video pack both sections
+  are below Release Info, with Upload capped at the shared 1000 px section width.
+  For the other types they retain their existing placement: the width of one form
+  column where the layout allows it, or the whole width below the form. With room
+  for four columns the Upload section is the fourth, and without room for it as a
+  column it is below the type's section (§2). The hoster list with a checkbox each, every hoster the app has
+  checked at first — the real ones, or the mock ones when the app was started
+  with `--dev` — and the Upload button below the hoster progress bars. A
   hoster whose script reads a credential is not
   selectable while that value is empty: its checkbox is inactive and says where
   to set it.
@@ -787,12 +834,12 @@ data (`ai/release_structure.md` §4). The URLs are stored per image and per
   font is written into the app data directory on first use and the tool is given
   the path of the file (`lib/service/fonts/font_store.dart`,
   `ai/bundled_native_tools.md`).
-- The Torrent section (`ai/torrents.md`) is the last thing in the form's second
-  column, under its fields, in every layout branch, rather than one of the
-  columns after the form, except for a photoset, for which the form's
-  second column is its data block, so the section is drawn in the column that
-  stacks the sections below the fields, directly above the Upload section
-  (`ai/torrents.md`). It calls `mkbrr`, the other tool the app ships. It
+- The Torrent section (`ai/torrents.md`) follows the Message section, in the
+  order the page lists its sections, for every type whose sections are stacked
+  below Release Info — the single video, the two photoset types and the video
+  pack — at the shared 1000 px section cap. The image folder is the only type
+  that is not stacked, so for it the section is the last thing in the column of
+  the values its scan counted.
   runs the tool on whatever the user picked — a file or a folder, which is what
   the tool accepts — and writes `<release_dir>/<release_name>.torrent`. The
   output is passed as `--output`, because the tool's default is the source
@@ -855,8 +902,9 @@ data (`ai/release_structure.md` §4). The URLs are stored per image and per
   (`ai/description_template.md`) — the
   fourth column when there is room for four, otherwise the whole width below
   everything
-  (§2): its title row with the Generate button at the right, the app signature
-  checkbox, the title line, and a large text box; the last two each have a copy
+  (§2): its title, the app signature checkbox, the screenshot layout option when
+  the type has one, the Generate button below that row, the title line, and a large
+  text box in a scrollable viewport capped at 1000 px high; the last two each have a copy
   button. The checkbox is on by default and decides whether the message ends
   with
   the app signature (`ai/description_template.md` §App signature). Its
@@ -1019,8 +1067,8 @@ data (`ai/release_structure.md` §4). The URLs are stored per image and per
   reads, so writing one does not make a rendered message stale.
   What is drawn is what there is: with nothing generated the section says what
   has to
-  happen first, and the row and the Upload button appear only when a message
-  exists — the
+  happen first, and the parent forum row with the Upload button below it appear
+  only when a message exists — the
   subject and the message a run sends are the two files the Message section
   owns, read with
   `MessageStore.loadSync`, not the text in the box. Whether a message exists is
@@ -1540,25 +1588,25 @@ lib/
                               controller; the gap below the row is the caller's,
   because the widget is
                               the row and not the section.
-    progress_row.dart ProgressRow, the row a section draws while one of its runs
-                              is going: the bar and the count next to it. Shared
-  by the
-                              Photoset block, the Image folder section, and the
-  Video pack section, because all three
-                              show a run the same way, with the same bar the
-  Upload
-                              section draws for each hoster. Drawn only while a
-  run is
-                              going, as the Torrent section's progress is:
-  before a run
+    section_layout.dart sectionMaxWidth and capSectionWidth, the shared 1000 px
+                              maximum for sections without page columns. The
+                              helper caps and left-aligns its child, leaving any
+                              unused width outside. Screenshots caps only its
+                              controls; Upload and Torrent cap the whole section.
+                              Message is not capped yet.
+    progress_row.dart         ProgressRow, the row a section draws while one of
+                              its runs is going: the bar and the count next to
+                              it. Shared by the two widgets a photoset run is
+                              asked from, the Image folder section and the Video
+                              pack section, because all show a run the same way,
+                              with the same bar the Upload section draws for
+                              each hoster. Drawn only while a run is going, as
+                              the Torrent section's progress is: before a run
                               there is nothing to show, and after one the
-  results the run
-                              produced are what the section shows. The words for
-  the
-                              count are per release type, so the caller resolves
-  them and
-                              passes what they say. Presentational only: no
-  state, so no
+                              results the run produced are what the section
+                              shows. The words for the count are per release
+                              type, so the caller resolves them and passes what
+                              they say. Presentational only: no state, so no
                               controller.
     pornolab_results.dart pornolabResultText, the words for a result the site
   gave. It is the
@@ -1755,72 +1803,71 @@ lib/
                                 call, and the three opens: the link the record
                                 holds, the path it holds joined with the release
                                 directory, and the folder that path is in
-      release_editor.dart editor UI: the title with the tracker and release-type
-                               badges after it, the field form built from the
-                               release type's field list, in as many columns of
-                               at least 430 px as the window has room for, each
-                               column titled by what its rows are — one column
-                               for a photoset, because the only column it titles
-                               is the one with the fields: its Photosets block
-                               is its second column and the photo area its
-                               third, and both title themselves — with the scene
-                               row at the top of the left column, the source row
-                               and the poster box, Ctrl+S saves, the sections
-                               the type has — one form column wide for the two
-                               video types, all the columns after the form for
-                               both photoset types, the whole width for the
-                               other types, and the columns after the form when
-                               they fit; for a photoset the sections that need a
-                               column's width are stacked below the fields, and
-                               the Torrent section is at the top of that stack
-                               for a pack and at the end of the block's column
-                               for a single set, because that column is the
-                               block's (`ai/torrents.md`, `ai/picking.md` §7) —
-                               the Stash row is drawn for the types whose field
-                               list names the scene link, single video and the
-                               single photoset; the Screenshots section is
-                               single-video only, the Photosets feature is the
-                               two photoset types', the Video pack section is
-                               the video pack's and the Image folder section is
-                               the image folder type's, and the Upload draft
-                               section is the four types whose field list has
-                               the parent forum, because it is the section that
-                               sends what the Message section shows — the single
-                               write path the sections use for the values they
-                               do not write themselves, which is how the two
-                               draft names are written, the notice it passes to
-                               the section that gates on whether a message
-                               exists, the function the Screenshots and Video
-                               pack sections call when a generation run ends,
-                               and the same notice the poster path calls when a
-                               poster is written or removed, because the poster
-                               is a record in images.json and the Upload section
-                               shows what that file holds: without it a poster
-                               added after a generation is not counted, and one
-                               removed is still counted. Those sections cannot
-                               see each other and the widget that places both is
-                               where they meet, and the source row label, which
-                               is per type because a folder with videos is a
-                               different thing to pick than a folder with
-                               photosets. A row shows the words for a problem
-                               the last generation refused, and only a row the
-                               user can type into shows it: the rows the app
-                               fills are not something the user can fix here.
-                               The problems reach this widget from the Message
-                               section through a plain callback, because the
-                               section cannot mark a row it does not build (rule
-                               3). A column is empty for a type with no field
-                               the user writes, so the image folder form is the
-                               poster box and the right column.
-                               The three buttons the heading row has open what a
-                               post recorded: the link the record holds, the
-                               path it holds joined with the release directory,
-                               and the folder that path is in. Each is drawn
-                               disabled while the record has no value for it,
-                               and the row puts them at its right edge when its
-                               parts fit and on the line below when they do not,
-                               the point measured with `text_width.dart` above.
-                               screenshots/
+      release_editor.dart      editor UI: the title with the tracker and
+                               release-type badges after it, the field form
+                               built from the release type's field list, in as
+                               many columns of at least 430 px as the window has
+                               room for, for the type that is not stacked; the
+                               types that are stacked use the fixed two columns,
+                               and their sections are kept whole below the form,
+                               in the order the navigation lists them, which is
+                               also the rail the stacked types draw (`ai/doc.md`
+                               §2). Each form column is titled by what its rows
+                               are: the image folder titles the column of the
+                               values its scan counted and not its poster
+                               column, and a stacked form titles only the shared
+                               Release Info header above its two columns — with
+                               the scene row at the top of the left column, the
+                               source row and the poster box, Ctrl+S saves, the
+                               sections the type has, the Source folder section
+                               for the types whose source is a folder, and the
+                               photoset feature as its three parts, where the
+                               list of sets is drawn only for the pack
+                               (`ai/picking.md` §7) — the Stash row is drawn for
+                               the types whose field list names the scene link,
+                               single video and the single photoset; the
+                               Screenshots section is single-video only, the
+                               Photosets feature is the two photoset types', the
+                               Video pack section is the video pack's and the
+                               Image folder section is the image folder type's,
+                               and the Upload draft section is the four types
+                               whose field list has the parent forum, because it
+                               is the section that sends what the Message
+                               section shows — the single write path the
+                               sections use for the values they do not write
+                               themselves, which is how the two draft names are
+                               written, the notice it passes to the section that
+                               gates on whether a message exists, the function
+                               the Screenshots and Video pack sections call when
+                               a generation run ends, and the same notice the
+                               poster path calls when a poster is written or
+                               removed, because the poster is a record in
+                               images.json and the Upload section shows what
+                               that file holds: without it a poster added after
+                               a generation is not counted, and one removed is
+                               still counted. Those sections cannot see each
+                               other and the widget that places both is where
+                               they meet, and the source row label, which is per
+                               type because a folder with videos is a different
+                               thing to pick than a folder with photosets. A row
+                               shows the words for a problem the last generation
+                               refused, and only a row the user can type into
+                               shows it: the rows the app fills are not
+                               something the user can fix here. The problems
+                               reach this widget from the Message section
+                               through a plain callback, because the section
+                               cannot mark a row it does not build (rule 3). A
+                               column is empty for a type with no field the user
+                               writes, so the image folder form is the poster
+                               box and the right column. The three buttons the
+                               heading row has open what a post recorded: the
+                               link the record holds, the path it holds joined
+                               with the release directory, and the folder that
+                               path is in. Each is drawn disabled while the
+                               record has no value for it, and the row puts them
+                               at its right edge when its parts fit and on the
+                               line below when they do not, the point measured
+                               with `text_width.dart` above. screenshots/
       images.dart ImageKind + ImageRecord (the item it belongs to, the kind, the
                                 file path relative to the release directory, the
                                 photo-hosting urls per hoster and per URL type)
@@ -1866,21 +1913,16 @@ lib/
   cannot be read. Typed
                                 result, no
                                 listener, no context
-      screenshots_section.dart ScreenshotsSection: the title row with the
-  Generate button at the right,
-                                the slider (3-20; the minimum is the section's,
-  not
-                                the generation's — the Video pack section allows
-  0) with the label and the
-                                count on the same row, the shape the Video pack
-  section has, and the
-                                generated images as a masonry in two equal
-  columns, packed by the shared
-                                `masonryPositions` with the screenlist first, so
-  it is the top of the left
-                                column, and with the span capped at 1 because
-  every frame is above the span
-                                ratio and spans would make the grid one column.
+      screenshots_section.dart ScreenshotsSection: the title, the Generate
+  button below the slider, the slider (3-20; the minimum is the section's, not
+  the generation's, and the Video pack section allows 0) for the count. The shared
+  1000 px cap limits the controls, not the full-width image grid. The label and
+  count stay on the same row, and generated images are a masonry in as many
+  columns as the section width fits, with each tile capped at 500 px, packed by
+  the shared `masonryPositions` with the screenlist first, so it is the top of
+  the left column, and with the span capped at 1 so each frame stays in one
+  column. The label area is measured at the current text scale, including its
+  4 px gap, so scaled text does not overflow the bottom of the tiles.
   With no item it shows the
                                 placeholder saying to select a video first and
   shows no controls. It shows the
@@ -1936,35 +1978,53 @@ lib/
                                 the path a tile resolves when that file is on
                                 disk and the photo when it is not are here
                                 (`ai/picking.md` §8).
-      photoset_group.dart      PhotosetState: the controller and the generation
-                               the two widgets that show a photoset read. The
-                               run and the pictures are two grid cells for both
-                               photoset types, so neither widget can own them
-                               and the generation cannot be one widget's counter
-                               (`AGENTS.md` §5); the editor, which places both,
-                               holds it. What a run wrote is recorded here as
-                               the run reports it, so the cache is emptied for
-                               the photo and for its thumbnail, and the
-                               generation moves at that moment rather than at
-                               the end of the run; the records are cleared when
-                               the run ends, because from then on the manifest
-                               is what the two widgets read (`ai/picking.md`
-                               §7). Also the strings resolved per type,
-                               including the two lines a run's progress is said
-                               with, the labels of the strategy choice, and the
-                               words naming the list of sets and the two columns
-                               its lines draw, all null for the type that has no
-                               list, and one set as the feature lays it out. The
-                               tile,
-                               which draws the run's thumbnail when its file is
-                               on disk and the photo when it is not, while the
-                               key it is placed by and the name under it stay
-                               the photo's (`ai/picking.md` §8); the one grid
-                               shape, and the four numbers the grid is built
-                               from: the width a portrait's column is, the width
-                               a landscape's is, which is the number of columns
-                               a landscape spans, the widest the block's column
-                               is, and the widest a column of the grid may be
+      photoset_group.dart      PhotosetState: the observable state the three
+                               parts read — the controller they all use, the
+                               generation the pictures are keyed with, the
+                               records the run in progress has written, what
+                               each run reports, the scan a pick needs, and the
+                               editor's write path and the notice a run sends,
+                               both given to it by the editor when it builds it.
+                               It is not a widget's counter, because the drawing
+                               helpers read the same state, the controller comes
+                               from the app's dependency injection, and the runs
+                               are shown in more than one widget, so the state
+                               is the object the three are given (`AGENTS.md`
+                               §5). It is a `ChangeNotifier` for that same
+                               reason, which is the agreed exception to rule 3:
+                               the controller still owns no `Listenable`, and
+                               the state does no work of its own — every run it
+                               holds is the controller's, and it keeps only what
+                               the controller reports. What a run wrote is
+                               recorded here as the run reports it, so the cache
+                               is emptied for the photo and for its thumbnail,
+                               and the generation moves at that moment rather
+                               than at the end of the run; the records are
+                               cleared when the run ends, because from then on
+                               the manifest is what the widgets read
+                               (`ai/picking.md` §7). Also the button a run's
+                               widget draws, since the two runs are in two
+                               different widgets, drawn at the shared action
+                               width at the left of its row rather than
+                               stretched to the width the section gives it
+                               (`ai/doc.md` §2), and the strings resolved per
+                               type: the words naming the list of sets and the
+                               two columns its lines draw, all null for the type
+                               that has no list, the two lines a run's progress
+                               is said with, and the labels of the strategy
+                               choice. The title of the section showing the
+                               pictures is not one of these, because it is the
+                               shared word the app uses for a release's pictures
+                               and is the same for both types. And one set as
+                               the feature lays it out. The tile, which draws
+                               the run's thumbnail when its file is on disk and
+                               the photo when it is not, while the key it is
+                               placed by and the name under it stay the photo's
+                               (`ai/picking.md` §8); the one grid shape, and the
+                               four numbers the grid is built from: the width a
+                               portrait's column is, the width a landscape's is,
+                               which is the number of columns a landscape spans,
+                               and the widest a column of the grid may be
                                stretched to, twice the portrait width, because a
                                zone capped at the columns its photos need cannot
                                always use the space it is given. Also the zones
@@ -1982,100 +2042,123 @@ lib/
                                has already read, and it merges the records the
                                run in progress has reported with the manifest's
                                (`ai/picking.md` §7).
-      photoset_block.dart      PhotosetBlock: the data block as the page's
-                               second column, at the most the width this feature
-                               gives it — its heading with the Scan and Pick
-                               buttons at the right, the rows the editor
-                               gives it, and for the pack the row naming the
-                               columns of its list of sets and the line naming
-                               each set the scan read, tinted as the two tables
-                               tint their rows (`ai/video_pack.md` §5); for a
-                               single photoset nothing is drawn below its rows,
-                               because one set is nothing to list
-                               (`ai/picking.md` §7). Pick is disabled until a
-                               scan has run, because what the popup opens with
-                               is what the scan read: the value is the number
-                               the rule's curve gives for the total, and a block
-                               that has not scanned has no total. Pick opens the
-                               popup (`ai/picking.md` §7) — the extremes
-                               checkbox, the choice of strategy, and the slider
-                               for the count — and the run happens on the
-                               popup's answer, so Cancel and any other dismissal
-                               run nothing, as the close popup is not an
-                               agreement (`ai/doc.md` §2). The values are the
-                               popup's own widget state, opened at the rule's on
-                               every open rather than remembered from the last
-                               popup, and the count can only be raised because
-                               its minimum is the value it opens at, and only as
-                               far as the smaller of the cap and what the pack
-                               has. At or below the rule's minimum the two are
-                               the same number, so there is nothing to move and
-                               the count row is not drawn (`ai/picking.md` §1).
-                               The choice of strategy is drawn only for the type
-                               that has one: for a single photoset both answers
-                               give the same picks, so the strings for the
-                               choice are null there and no row is drawn
+      photoset_list_section.dart PhotosetListSection: the list of sets as its
+                                 own section, placed for the pack only, since a
+                                 single photoset is one set and the words a list
+                                 would need are null for it. It is placed
+                                 between the Source folder section and the
+                                 section showing the pictures, in the order the
+                                 rail lists it, and it draws at the width the
+                                 page gives, as the section showing the pictures
+                                 does (`ai/doc.md` §2, `ai/picking.md` §7). The
+                                 title it gives itself, the row naming its two
+                                 columns, and one
+                                 line per set the scan read, tinted as the two
+                                 tables tint their rows (`ai/video_pack.md` §5).
+                                 A header is not drawn above an empty list, so
+                                 what the section says when it has read nothing
+                                 takes its place, and a list with nothing to
+                                 name does not title itself either. A line is
+                                 keyed by the item's path rather than by the
+                                 display name, because two items whose names
+                                 collide are still two sets, and a set appears
+                                 as the scan reads it rather than when the run
+                                 ends. It draws no button: the run that fills it
+                                 is asked for from the Source folder section,
+                                 and it reads the state the whole feature shares
+                                 (`ai/picking.md` §7, `ai/photoset_pack.md` §4).
+                                 Keyed `photosetListSection` and
+                                 `photosetListHeader`, and a line is
+                                 `('setLine', path)`.
+      photoset_scan_action.dart PhotosetScanAction: the action at the end of the
+                                Source folder section for the two photoset
+                                types, below the values the run writes, because
+                                a run belongs with what it counted and the
+                                folder it reads is the path row the form has for
+                                every type (`ai/picking.md` §7, `ai/doc.md` §2).
+                                The button, and the row the scan reports on
+                                while it is going: keyed `photosetScanAction`,
+                                `photosetScanButton` and `photosetScanProgress`.
+                                It is not a section of its own, so it is capped
+                                with the values the same section draws, and the
+                                button is drawn at the shared action width, at
+                                the left of its row rather than the width the
+                                cap gives it (`ai/doc.md` §2). What the run read
+                                is drawn by the other two parts, and what it
+                                could not read is reported here as a
+                                message, by the widget that asked for the run,
+                                since a state object cannot name one (rule 13).
+      photoset_section.dart    PhotosetSection: the section showing the picked
+                               photos, the same widget for both types, placed
+                               below the form at the width the page gives, in
+                               the order the navigation lists it (`ai/doc.md`
+                               §2): its title row — the title is the shared word
+                               the app uses for a release's pictures, and the
+                                Pick button is the first row below it, at the
+                                width a title-row action is drawn at and at the
+                                left of the row, rather than the title row's
+                                action, because this section's layout puts its
+                                button under its label (`ai/doc.md` §2). Then
+                                the row its own run reports on, then the photos
+                                as the grid this feature fits from the two
+                                widths it gives, split by kind. The lines naming
+                                the sets are another widget's, so this reads the
+                                same groups only for the grid (`ai/picking.md`
+                                §7).
+                               Pick is disabled until a scan has run, because
+                               what the popup opens with is what the scan read:
+                               the value is the number the rule's curve gives
+                               for the total, and a section that has not scanned
+                               has no total. Pick opens the popup
+                               (`ai/picking.md` §7) — the extremes checkbox, the
+                               choice of strategy, and the slider for the count
+                               — and the run happens on the popup's answer, so
+                               Cancel and any other dismissal run nothing, as
+                               the close popup is not an agreement (`ai/doc.md`
+                               §2). The values are the popup's own widget state,
+                               opened at the rule's on every open rather than
+                               remembered from the last popup, and the count can
+                               only be raised because its minimum is the value
+                               it opens at, and only as far as the smaller of
+                               the cap and what the pack has. At or below the
+                               rule's minimum the two are the same number, so
+                               there is nothing to move and the count row is not
+                               drawn (`ai/picking.md` §1). The choice of
+                               strategy is drawn only for the type that has one:
+                               for a single photoset both answers give the same
+                               picks, so the strings for the choice are null
+                               there and no row is drawn
                                (`ai/single_photoset.md` §6). The popup's strings
-                               are resolved per type, as the block's other
-                               strings are. The popup is keyed
+                               are resolved per type, as the strings this
+                               feature resolves are. The popup is keyed
                                `pickOptionsDialog`, `pickExtremesRow`,
                                `pickExtremesCheckbox`, `pickStrategy` with one
                                radio per strategy, `pickCountRow`,
                                `pickCountSlider`, `pickCancel` and
-                               `pickConfirmButton`, as the block's other parts
-                               are keyed. The block's rows are the path the user
-                               picked, the counts the scan took, and the count
-                               the pick wrote, which the editor builds because
-                               they are form rows; every other type keeps those
-                               as rows of the form. What the scan or the pick
-                               could not take is reported as a message. While a
-                               run is going the block draws the shared progress
-                               row with the count the run has reached, and for
-                               the pack the lines of the sets it has read so
-                               far, because a scan shows what it has read as it
-                               reads it (`ai/picking.md` §7). A pick's results
-                               are what the photo area shows. The progress is
-                               widget state, and the row is drawn only while a
-                               run is going. The values its runs counted are
+                               `pickConfirmButton`. The section is keyed
+                               `photosetSection`, the grid `photosetGrid`, and
+                               the tiles `photoTile` by the path each is shown
+                               from. The rows the feature used to draw are form
+                               rows and are the Source folder section's, where
+                               the scan is asked for as well (`ai/doc.md` §2).
+                               What the pick could not do is reported here as a
+                               message, by the widget that asked for the run,
+                               since a state object cannot name one (rule 13).
+                               While its run is going the section draws the
+                               shared `ProgressRow` with the count it has
+                               reached, keyed `photosetPickProgress`, below the
+                               Pick button. The values its runs counted are
                                handed to the editor's write path at the end of a
-
-                               run, because the block writes no fields itself. A
-                               pick records what it writes in the state the two
-                               widgets share and tells the editor for each
-                               photo, because the pictures are drawn by another
-                               widget and build only when the editor does. The
-                               two rows are keyed one per run —
-                               `photosetScanProgress` and `photosetPickProgress`
-                               — as the block's other parts are keyed, so the
-                               row for one run is not the row for the other. The
-                               row naming the columns of the list is keyed
-                               `photosetListHeader`, and a line of the list is
-                               keyed `('setLine', path)` by the item's path
-                               rather than by the name it shows, because two
-                               items whose display names collide are still two
-                               sets (`ai/picking.md` §7, `ai/photoset_pack.md`
-                               §4).
-      photoset_gallery.dart PhotosetGallery: the area a photoset shows its
-                               picked photos in, for both types — the title row,
-                               and the grid this feature fits from the two
-                               widths it gives, split by kind, at the space the
-                               page has left after the two columns. No state: a
-                               run happens in the block, which tells the editor
-                               as each photo is written, so the pictures here
-                               appear during the run and are resolved against
-                               the cache that run emptied (`AGENTS.md` §5). A
-                               tile labels itself with its file name, and with
-                               the set it is from only where the grid mixes sets
-                               (`ai/picking.md` §7). The area is keyed
-                               `photosetGallery` and the tiles are `photoTile`
-                               by the path each is shown from (`ai/picking.md`
-                               §7); a line naming a set is keyed by the widget
-                               that draws the list, not here (`ai/picking.md`
-                               §7).
-                               The tiles are the shared `ImageTile`, at the box
-                               height the packing worked out for each photo,
-                               with a key that changes on each run because a re-
-                               pick writes the same names (`AGENTS.md` §5).
+                               run, through the callbacks the state was given
+                               when the editor built it, because no part of the
+                               feature writes a field itself. Re-picking writes
+                               the same names, so a tile is keyed with the
+                               generation the state carries, which moves on each
+                               photo the run writes and empties the cache for
+                               the file it wrote (`AGENTS.md` §5), and the
+                               widgets build again when that state reports what
+                               a run wrote, so a picture resolves against the
+                               emptied cache.
       video_pack_controller.dart VideoPackController: runs the scan, records the
   items it
                                   found and the values the probe reported for
@@ -2092,6 +2175,7 @@ lib/
                                   images.json once for the whole run;
   `imagesFor(item)`
                                   is what the table's two flag columns read.
+  `aspectRatio(path)` reads the image header for the open row's tile layout.
   Typed
                                   result, no listener, no context. Copies
   nothing,
@@ -2100,61 +2184,44 @@ lib/
                                   (`ai/video_pack.md` §2); what it writes is the
                                   manifest and the stamp for the files the run
   wrote
-      video_pack_section.dart VideoPackSection: the title row with the Scan and
-  Generate buttons at
-                                  the right, the slider (0-20), the videos as a
-  table
-                                  with one row each, and what the two runs could
-  not do,
-                                  listed by name. Nothing is shown before a
-  scan,
-                                  because opening a release is a read and
-  changes
-                                  nothing; a release opened from a manifest
-  shows the
-                                  items it recorded. A row shows the name, the
-  size, the
-                                  duration, and the two flags the generation
-  writes, and
+      video_pack_section.dart     VideoPackSection: the title, the Number of
+                                  screenshots slider (0-20), the Scan and
+                                  Generate buttons below the slider at the
+                                  shared 1000 px controls cap; the videos as a
+                                  table with one row each, and what the two runs
+                                  could not do, listed by name. Nothing is shown
+                                  before a scan, because opening a release is a
+                                  read and changes nothing; a release opened
+                                  from a manifest shows the items it recorded. A
+                                  row shows the name, the size, the duration,
+                                  and the two flags the generation writes, and
                                   clicking it shows the values the row does not,
-  and the
-                                  images the run wrote for that item: the
-  screenlist at
-                                  the detail's width, the screenshots as small
-  tiles in
-                                  a wrap, built only for the row that is open.
-  It shows
-                                  the records of the item plus the ones the run
-  in
-                                  progress has reported, so a frame appears as
-  it is
-                                  written, and it calls the function the editor
-  passed
-                                  it when a run ends, because the count the
-  Upload
+                                  and the images the run wrote for that item as
+                                  one grid capped at 500 px at their own ratios,
+                                  with the screenlist as its first tile so a
+                                  frame can share its row, built only for the
+                                  row that is open. It shows the records of the
+                                  item plus the ones the run in progress has
+                                  reported, so a frame appears as it is written,
+                                  and it calls the function the editor passed it
+                                  when a run ends, because the count the Upload
                                   section shows reads the records. The value
-  columns are
-                                  right-aligned and a header follows its own
-  column, and
-                                  every other row is tinted so the table reads
-  as bands,
-                                  with the padding that makes a band read as a
-  band; the
-                                  tint is the row's, so it covers the detail as
-  well,
+                                  columns are right-aligned and a header follows
+                                  its own column, and every other row is tinted
+                                  so the table reads as bands, with the padding
+                                  that makes a band read as a band; the tint is
+                                  the row's, so it covers the detail as well,
                                   and it is on the row's own `Material` because
-  the
-                                  hover highlight is painted on the canvas of
-  the
-                                  nearest `Material` ancestor
-  (`ai/video_pack.md` §5)
-                                  Draws the shared progress row for its scan,
-                                  below its title row, as the photoset block
-                                  does (`ai/picking.md` §7), and the table
-                                  during a scan is the items reported so far: a
-                                  row is drawn as its item is reported, so a
-                                  video shows before the run ends.
-    image_folder/
+                                  the hover highlight is painted on the canvas
+                                  of the nearest `Material` ancestor
+                                  (`ai/video_pack.md` §5) Draws the shared
+                                  progress row for its scan, below its title
+                                  row, as the photoset feature's scan action
+                                  does at the end of the Source folder section
+                                  (`ai/picking.md` §7), and the table during a
+                                  scan is the items reported so far: a row is
+                                  drawn as its item is reported, so a video
+                                  shows before the run ends. image_folder/
       image_folder_controller.dart ImageFolderController: runs the scan with the
   source as the item,
                                     copies every image it counted into the
@@ -2236,8 +2303,9 @@ lib/
                                 for a hoster whose script reads a credential;
   typed result,
                                 no listener, no context
-      upload_section.dart UploadSection: the title row with the Upload button at
-  the right, the
+      upload_section.dart UploadSection: the title row, with the Upload button
+  below the hoster progress bars. The section is capped at the shared 1000 px
+  width. The
                                 hoster list with checkboxes (every
                                 hoster checked at first, inactive for a hoster
                                 whose credential is missing, with a tooltip
@@ -2281,8 +2349,10 @@ lib/
                                 call is given the file the app writes, so the
   one
                                 the run changes is the one the section shows
-      torrent_section.dart      TorrentSection: the title row with the Create
-                                button at the right, the Private flag row under
+      torrent_section.dart      TorrentSection: the title, the Private flag
+                                checkbox with the Create button below it, capped at
+                                the shared 1000 px section cap. The Private flag
+                                row under
                                 it, the progress bar and the
                                 percentage, the rate and the time left as the
                                 tool reports them, then what the run ended
@@ -2397,10 +2467,10 @@ lib/
   answers
                                 with `MessageCleared`, which reports nothing
   back
-      message_section.dart MessageSection: the title row with the Generate
-  button at the right, the
-                                app signature checkbox, the title line, and the
-  large text box showing
+      message_section.dart MessageSection: the title, the app signature checkbox,
+  the screenshot layout option when present, the Generate button below that row,
+  the title line, and a large text box in a scrollable viewport capped at 1000 px
+  high, showing
                                 the post text, each with a copy button. The
   checkbox row is drawn first,
                                 and the row of radio buttons that chooses the
@@ -2510,9 +2580,9 @@ lib/
   a run can be missing them. The file a post carries is the one the app's own
   run wrote, so its name is read through service/torrent/torrent_path.dart
   rather than written again here.
-      draft_section.dart DraftSection: the title row with the Upload button at
-  the right, the
-                                parent forum row, and the link the release holds
+      draft_section.dart DraftSection: the title row with the Publish action, the
+                                parent forum row with the Upload button below it,
+                                and the link the release holds
   as a link that
                                 opens the browser. Only what there is to show is
   drawn: the row and
@@ -4068,25 +4138,38 @@ not treat those rules as describing the code as it is today).
   there because the cookie is a value the settings feature owns and a run needs
   one. A session feature between the two was the alternative, and for one read
   that is the abstraction rule 3 refuses.
-- Rule 3 and rule 7: `RecentReleasesController` is a `ChangeNotifier`, and it is the third Listenable
-  in the app, after `SettingsController`, for the same reason: the recent list is app-level state shown
-  in a table, and a row appears when a release is opened while that table is open, so a plain callback
-  controller cannot serve it. `RecentReleasesPage` watches it. This is the agreed design for the feature
-  (`ai/recent_releases.md` §8), not an accident to fix silently.
-- Rule 8: `AppRoot` in `app.dart` reads `SettingsController` for the locale, which is the one
-  thing `app.dart` reads from the provider scope. It has to be its own widget rather than part of
-  `App`, because `App.build` runs above the providers `App` installs.
-- Rule 2 and rule 7: `TabNavigation` has no controller and it owns a
-  `ScrollController`, which is a `Listenable`. There is nothing for a controller
-  to own here: the widget holds the one object its subtree resolves to, as
-  `SettingsPage` and `StashSection` hold the `FocusNode`s of the fields they own
-  — a widget's own `Listenable`, disposed by the widget, which is not the shared
-  state rule 7 is about. `TabNavigation` holds such a node too: the one its keys
-  are read through, and the one a tap on the empty space of a page asks focus
-  back for. Rule 7 stays intact for tab state.
-- Rule 10: `TabNavigation` reads `FocusManager.instance` to answer whether a
-  text input is focused, because the focus chain gives the widget its own node
-  and the focused one is elsewhere. It is the same kind of exception as
+- Rule 3: `PhotosetState` in `photoset_group.dart` is a `ChangeNotifier`, which
+  is the agreed exception for that feature. It is not a controller: it is the
+  state the three parts of the photoset feature read, and two of them show what
+  one run reports — the button that asks for a scan is the Source folder
+  section's action, the pictures a pick wrote are another section's grid — so
+  one widget's own state cannot serve both, and the runs would have to be shown
+  somewhere other than where they are asked for. The controller inside it,
+  `PhotosetController`, is a plain callback controller as rule 3 requires; the
+  state runs nothing of its own and keeps only what the controller reports, so
+  the reason behind the rule is intact. The editor builds it and disposes it
+  (`AGENTS.md` §5, `ai/picking.md` §7).
+- Rule 3 and rule 7:
+  `RecentReleasesController` is a `ChangeNotifier`, and it is the third
+  Listenable in the app, after `SettingsController`, for the same reason: the
+  recent list is app-level state shown in a table, and a row appears when a
+  release is opened while that table is open, so a plain callback controller
+  cannot serve it. `RecentReleasesPage` watches it. This is the agreed design
+  for the feature (`ai/recent_releases.md` §8), not an accident to fix silently.
+  - Rule 8: `AppRoot` in `app.dart` reads `SettingsController` for the locale,
+  which is the one thing `app.dart` reads from the provider scope. It has to be
+  its own widget rather than part of `App`, because `App.build` runs above the
+  providers `App` installs. - Rule 2 and rule 7: `TabNavigation` has no
+  controller and it owns a `ScrollController`, which is a `Listenable`. There is
+  nothing for a controller to own here: the widget holds the one object its
+  subtree resolves to, as `SettingsPage` and `StashSection` hold the
+  `FocusNode`s of the fields they own — a widget's own `Listenable`, disposed by
+  the widget, which is not the shared state rule 7 is about. `TabNavigation`
+  holds such a node too: the one its keys are read through, and the one a tap on
+  the empty space of a page asks focus back for. Rule 7 stays intact for tab
+  state. - Rule 10: `TabNavigation` reads `FocusManager.instance` to answer
+  whether a text input is focused, because the focus chain gives the widget its
+  own node and the focused one is elsewhere. It is the same kind of exception as
   `windowManager` and `rootBundle`: a top-level the framework owns, read only to
   answer one question, and the widget that reads it is the widget the question
   is about.
@@ -4324,44 +4407,43 @@ asset registry rather than a Material glyph.
 heading with a tracker badge (`TrackerIcon` plus `Tracker.displayName`) and a
 release-type badge (`releaseTypeLabel`) after it at a gap, because they say what
 the
-name is for and not where the row ends, and 12 px below it before the form, the
+name is for and not where the row ends, and 12 px below it before Release Info,
+the
 gap
 a section title has before its content, as the heading titles the page. Then the
-field form for the release type. The form
-is as many columns of at least 430 px as the space the page has — one for a
-photoset, two for the other types, plus the sections'
-columns for the types whose section can be one of them — each with an image box
-at the top. The page has no maximum width, so the columns
-are the window's width less the padding it has always had; a form capped at 1000
-px could not be four. The columns after the form's are
-only ever the sections' columns, and only for the types `release_editor.dart`
-says can be one of them — the two video types, and the
-photoset types, whose page is the fields' column, then the Photosets block's
-column at the most
-the width this feature gives it, then the photo area for what the row has left:
-the Upload and
-Message sections are stacked below the fields in that same column. A table and a
-masonry cannot be
-read at one column width, so
-the image folder keeps the whole width below the form, as does a photo area when
-the row has no
-room for one of its columns; when a section that could be a column does not fit
-as one it
-sits below the form, left-aligned at one column width, and for a photoset that
-is the whole
-width, because its grid fits as many of its own columns as fit in that width,
-between the two
-widths its rule gives it. A fixed width is only kept when the surrounding column
-does not
-stretch it, so the sections below the form sit in a row that holds their width.
-The Message
-section is the fourth column when there is room for four, the form's own column
-for a
-photoset, and otherwise the whole width below everything, which is why the page
-is built inside the
-LayoutBuilder that decides the columns. Both boxes are 16:9, the shape of the
+field form for the release type. The stacked types use the fixed two columns,
+with the poster area above them for the types that have one. The image folder is
+the only type that is not stacked: its form has no fields the user writes, so
+its columns are as many of at least 430 px as the space the page has, stopping
+at two, because its section is a masonry read at the whole width rather than at
+one column (`ai/image_folder_upload.md` §5). The page has no maximum width, so
+the columns are the window's width less the padding it has always had; a form
+capped at 1000 px could not be four. For the stacked types there are no columns
+after the form's: each section is kept whole below it, in the order its
+navigation lists them, at the width the page gives, and a section that is not
+one of the page's columns is capped at the shared 1000 px maximum, which is a
+maximum rather than a fixed width, so a section takes the width of the place it
+is in when that is narrower. The photoset grid is the exception to the page's
+column width, because it lays its own columns out from the two widths
+`photoset_group.dart` gives it, as many as fit in the width the section is drawn
+at.
+The page is built inside the LayoutBuilder that decides the columns. The Message
+section is at the whole width, in the stack of sections for a stacked type and
+below the form and the sections for the image folder, and the Upload draft
+section follows it in both. Single video's Release Info second column
+  starts with `videoQuality`, followed
+by `description` and `additionalInfo`. A video pack's second Release Info column
+contains only description and additionalInfo; its Source folder section follows
+Release Info with a full-width path row and capped aggregates. The Video section
+is below Release Info at
+the full width, with thumbnail on the left, video specs on the right, and the wide
+path row below both. The thumbnail has no label row; its height matches the specs
+column, lowering when its width requires a shorter 16:9 box. Screenshots,
+Message and Upload draft follow at full width; Upload and Torrent use the
+shared 1000 px section cap. Both boxes are 16:9, the shape of the
 frames they show, so a video frame fills one without being
-cropped; their height comes from the width the column gives them. The poster box
+cropped; for the other types their height comes from the width the column gives
+them. The poster box
 shows the poster file the user chose, fitted inside the
 box rather than cropped to it, because a poster is usually portrait; the
 thumbnail box shows the frame ffmpeg wrote for the video, cropped
@@ -4379,17 +4461,25 @@ hint is only for the case where clicking it is what fills it. The poster box has
 a choose button and a paste-from-URL button at the end of
 its label row, and a remove button only when a poster is there, and it is the
 focus a clipboard paste will be attached to later (§10). The
-label row is the same height with or without buttons, so the two boxes in the
-two columns start at the same height: a row sizes itself to
+label row is the same height with or without buttons. For the other types the
+two boxes in the two columns start at the same height: a row sizes itself to
 its tallest child, and an icon button is taller than a label. The boxes render
 nothing but the file they are given: no state of their own
 beyond the widget's poster busy flag, no separate controller, and nothing about
-them is recorded in `release.json`. Which fields are in
-which column is the widget's layout, not the field model: the scene link field's
-row is the first row of the left column, under the poster
-box, because the values a fetch gives are what the form is filled with, and that
-row is the Stash widget's own, so the editor builds no
-text controller for it. Four field lists exist: the Single video one, the video
+them is recorded in `release.json`. The displayed poster image is capped at 35%
+of the screen height; its label row and gap are additional. The poster's inner
+image and label row share a narrower width inside the full-width slot. The
+thumbnail has no label row and instead matches the specs column's height, lowering
+when its width requires a shorter 16:9 box. Image processing is unchanged. Short
+placeholders scale their contents to fit instead of overflowing. Which fields
+are in which column is the widget's layout, not the field model: the scene link
+field's row is below the poster area in the first column, and
+`videoQuality` is first, followed by `description` and `additionalInfo`, in the
+second column.
+The Video section has its thumbnail and specs side by side, with the wide
+path row below both at full width. The Stash row is the Stash widget's own, so the
+editor builds no text
+controller for it. Four field lists exist: the Single video one, the video
 pack one (`ai/video_pack.md`), the single photoset one
 (`ai/single_photoset.md`), and the photoset pack one (`ai/photoset_pack.md`);
 the form is built from whichever one the release's type has.
@@ -4644,18 +4734,16 @@ document writes for audio but not for video), the frame rate keeps its fraction
 guessed. The first stream of each type is the one shown.
 
 **Generating screenshots.**
-`ScreenshotsSection` is the section that is one form column wide for a single video (§2): its title
-row with the Generate button at the right, and a `Slider` (3-20 here; the minimum is the section's, not
-the generation's, and the Video pack section allows 0) for the count, with the label, the
-slider and the count on one row, the same shape the Video pack section has: with the button
-in the title row they fit in one column width. With no item the section shows the placeholder
-saying to select a video first and shows no controls, and its title row has no button, because
-nothing there can run without a video. That row is stable while generating: the count text
-has a fixed width, and the button is a loading button — it stays in place and is disabled,
-with the spinner overlaid on top, so its size is fixed by its label. The
-button reads "Generate", or "Regenerate" once images exist; that label change changes the button's width,
-and with it the width the title row gives the title, but the title itself stays at the left, so the row
-does not visibly move. The count is widget state — the widget owns the slider value
+`ScreenshotsSection` is below Release Info at the full width for a single video (§2): its title,
+a `Slider` (3-20 here; the minimum is the section's, not the generation's, and the Video pack
+section allows 0) for the count, and the Generate button below the slider. The label, slider
+and count stay on one row. The shared 1000 px cap limits the controls, not the
+image grid. With no item the section
+shows the placeholder saying to select a video first and shows no controls, and its title row
+has no button, because nothing there can run without a video. The count text has a fixed width,
+and the button is a loading button — it stays in place and is disabled, with the spinner overlaid
+on top, so its size is fixed by its label. The button reads "Generate", or "Regenerate" once
+images exist. The count is widget state — the widget owns the slider value
 and passes it to `ScreenshotsController.generate(item, count, onRecord)`, which does not
 hold it. The rules that write the files are `ImageGenerator.generate()`: it checks the
 file, probes it for the duration, computes the key-frame times as the centre of each of
@@ -4671,17 +4759,16 @@ the item it belongs to, so the controller maps each report to a record and write
 release directory, with an empty `urls` map until the Upload section fills it —
 replacing the records this run writes, so the poster, the copied photos and the records
 of other items are kept, and returns a typed result. The widget maps a failure to
-localized text and shows the images that are on disk in two equal columns of its own, one form
-column wide (§2), packed as the masonry §7 describes with the screenlist first, so it is the top
-of the left column and the frames fill the columns after it. Nothing spans in this grid: every
-frame is above the span ratio, so spans would make every tile as wide as the grid and the grid
-would be one column, so the packing is called with a maximum span of 1. A tile is the shape its
-file reports rather than an assumed 16:9, because ffmpeg writes a frame at the source resolution;
-a file whose header cannot be read is laid out as a square, the same rule the photoset grid uses.
-The gap is between the columns as well as between the rows: the packing counts it in the height of
-each tile, which is what keeps the rows apart, so the columns take the same — a column is what is
-left after one gap is taken out of the section's width, and each one starts at its own offset. The
-name under a tile is centred, which is the shared tile's rule and so the same in the other sections.
+localized text and shows the images that are on disk in as many columns as the section width fits,
+each tile capped at 500 px, packed as the masonry §7 describes with the screenlist first, so it is
+the top of the left column and the frames fill the columns after it. Nothing spans in this grid:
+every frame is above the span ratio, so each tile stays in one column; the
+packing is called with a maximum span of 1. A tile is the shape its file reports rather than an
+assumed 16:9, because ffmpeg writes a frame at the source resolution; a file whose header cannot
+be read is laid out as a square, the same rule the photoset grid uses. The gap is between the
+columns as well as between the rows: the packing counts it in the height of each tile, which keeps
+the rows apart, and the drawing uses the same gap between columns. The name under a tile is
+centred, which is the shared tile's rule and so the same in the other sections.
 The grid can be taller than the window, which is why the editor puts the section in a scroll view.
 What the section shows is the records of the item plus the records the run in progress has
 reported, held as widget state and cleared when the run ends, so a frame appears as it
@@ -4695,53 +4782,60 @@ and writes `images.json`; a missing or unreadable file reads as an empty manifes
 the section shows nothing until the first generation.
 
 **Reading the picked folder.** `ai/photoset_pack.md` is the spec, and
-`ai/single_photoset.md` the one for a single set. `PhotosetBlock` is the data
-block: its heading with the Scan and Pick buttons at the right, the rows the
-editor gives it for both photoset types — the path the user picked, the counts
-the scan took from it, and the count the pick wrote — and for the pack the
-header naming its list of sets, the row naming its two columns, and the line
-naming each set the scan read; nothing below the rows for a single photoset,
-because one set is nothing to list (`ai/picking.md` §7). Nothing is shown before
-a run, because opening a release is a read and changes nothing: while a scan
-reads the folder the block draws its progress row and, for the pack, the lines
-of the sets it has read so far, and nothing else for the single photoset. The
-pick shows the photos in the photo area as it copies them, and hands the count
-it wrote to the editor's write path at the end of the run. The picked photos are
-drawn by another widget,
-`PhotosetGallery`, for both types, because the block is the page's second column
-and the pictures are the space after it, and one widget cannot be two grid cells
-(`ai/picking.md` §7). The strings are resolved per type, because "photosets" and
-"the folder with the photosets" read wrong for one set.
-`PhotosetController.scan()` calls `PhotosetScanner` with the item boundary its
-field list has — the entries under the source for a pack, the source itself for
-a single set — records each item as the scan reports it with `type: photoset`
-and the per-item count, and returns the values it counted for the editor's
-single write path — the feature has no write path of its own — kept to the names
-the type's field list has. What a run has done is reported through a plain
-callback the widget passes in, as the Upload and Screenshots controllers do
-(rule 3). The scanner decides which entries are items and which are photos
-through a reader interface, so a format can be added without changing the scan,
-and reports what it could not take rather than guessing at it: entries at the
-top level that are not photosets, photos whose header could not be read, and
-display names two items would share. Order is the order the source gives: for an
-archive the order of its entries, for a directory name order, because a
-directory has no order of its own. An archive that cannot be read is an empty
-set, as a directory that cannot be listed is — one entry does not fail the whole
-source. The dimensions come from the file header, not by decoding the image, and
-the minimum and the maximum are decided by pixel area across all photos, with
-the landscape preferred when the same area is present in both orientations
-(`ai/photoset_pack.md` §3); the formats are the distinct extensions among the
-counted photos, lowercased and sorted, the same rule as the video formats. The
-scan reports what the folder has; the rule that an all-jpg set lists nothing is
-the message's, applied to the value a render reads, not to the field value
-does not write a line for a post whose images are all jpg
+`ai/single_photoset.md` the one for a single set. The feature is three parts:
+the scan action at the end of the Source folder section, the list of sets for
+the pack, and the section showing the picked photos, which is the same code for
+both types, placed below the form at the width the page gives, in the order the
+navigation lists it, with the Pick button as the first row below its title and
+the photos as one grid. The list is a section of its own and is placed only for
+the pack: the title it gives itself, the row naming its two columns, and the
+line naming each set the scan read; a single photoset is one set, so it has no
+list, and the words a list would need are null for it, and what is null is not
+drawn (`ai/picking.md` §7, `ai/doc.md` §2). The rows the feature used to draw —
+the path the user picked, the counts the scan took from the folder, and the
+count the pick wrote — are form rows and are the Source folder section's now, as
+they are for every type whose source is a folder. Nothing is shown before a run,
+because opening a release is a read and changes nothing: while a scan reads the
+folder, the widget that asked for the run draws its progress row, and the list
+section draws the lines of the sets the scan has read so far; a single photoset
+has no list, so for it the scan's row is the only thing drawn. The pick draws
+its own progress row in the section showing the pictures and shows the photos in
+its grid as it copies them, and hands the count it wrote to the editor's write
+path at the end of the run. The state the three parts read is the object the
+editor builds and gives to them, because the drawing helpers read the same state
+and two of the parts show what one run reports (`AGENTS.md` §5). The strings are
+resolved per type, because "photosets" and "the folder with the photosets" read
+wrong for one set. `PhotosetController.scan()` calls `PhotosetScanner` with the
+item boundary its field list has — the entries under the source for a pack, the
+source itself for a single set — records each item as the scan reports it with
+`type: photoset` and the per-item count, and returns the values it counted for
+the editor's single write path — the feature has no write path of its own — kept
+to the names the type's field list has. What a run has done is reported through
+plain callbacks the editor gives the state when it builds it, as the Upload and
+Screenshots controllers do (rule 3). The scanner decides which entries are items
+and which are photos through a reader interface, so a format can be added
+without changing the scan, and reports what it could not take rather than
+guessing at it: entries at the top level that are not photosets, photos whose
+header could not be read, and display names two items would share. Order is the
+order the source gives: for an archive the order of its entries, for a directory
+name order, because a directory has no order of its own. An archive that cannot
+be read is an empty set, as a directory that cannot be listed is — one entry
+does not fail the whole source. The dimensions come from the file header, not by
+decoding the image, and the minimum and the maximum are decided by pixel area
+across all photos, with the landscape preferred when the same area is present in
+both orientations (`ai/photoset_pack.md` §3); the formats are the distinct
+extensions among the counted photos, lowercased and sorted, the same rule as the
+video formats. The scan reports what the folder has; the rule that an all-jpg
+set lists nothing is the message's, applied to the value a render reads, not to
+the field value does not write a line for a post whose images are all jpg
 (`ai/description_template.md` §Variables). The name a tile of a grid that mixes
 sets shows is derived from the item path, because the stored path is the record
 ID.
 
 **Reading the picked folder for a video pack.** `ai/video_pack.md` is the spec. `VideoPackSection` is
-the section below the form for a video pack: its title row with the Scan and Generate buttons at the
-right, the slider, the videos as a table with one row each, and what the two runs could not do,
+  the section below Release Info and the Source folder section at full width for a video pack: its title,
+  the Number of screenshots slider, and the Scan and Generate buttons below the slider at the
+  shared 1000 px controls cap; the videos as a table with one row each, and what the two runs could not do,
 listed by name;
 nothing before a scan, but a release opened from a manifest shows the items its file records. A row shows
 the name, the size, the duration, whether the item has a screenlist and how many screenshots it has, and
@@ -4791,9 +4885,11 @@ equal area where the comparison prefers the landscape — the same tie the scan'
 reads counts, and the dimensions only for the extremes, on the comparison the scan uses for the
 fields it writes.
 
-`PhotosetBlock` has its Pick button next to Scan in its heading row, disabled
-until a scan has run because what the popup opens at is what the scan read. Pick
-opens the popup — the extremes checkbox, the choice of strategy, and the slider
+`PhotosetSection` draws its Pick button as the first row below its title, at the
+width a title-row action is drawn at and at the left of its row, because a row
+stretches a control it does not fill (`ai/doc.md` §2). It is disabled until a
+scan has run because what the popup opens at is what the scan read. Pick opens
+the popup — the extremes checkbox, the choice of strategy, and the slider
 for the count — the values are the popup's own widget state, opened at the
 rule's on every open rather than remembered from the last popup, and the run
 happens on the popup's answer: a dismissed popup is not an agreement, so Cancel
@@ -4822,8 +4918,8 @@ and a span starts where all of its columns are free, so the others keep a gap �
 filling it would put a photo out of the order the source gives. The columns have
 no gap of their own, because a spanned column must be exactly as many of them as
 the two widths say: the space between two tiles is the padding inside them. The
-photo area is the third column for both types, so the width it lays out from is
-what the row has left after the fields' column and the block's, and the grid is
+grid lays its columns out from the width the section is drawn at, not from a
+page column, and the grid is
 split by kind for both types. A tile labels itself with its file name, and with
 the set it is from only where the grid mixes sets, which is the same rule for
 both types (`ai/picking.md` §7): a grid with one set has no other set to tell
@@ -4832,20 +4928,22 @@ synchronously, because a grid cannot be laid out before it knows the shape of
 each tile and a widget builds synchronously — the same reason
 `ImagesStore.loadSync` exists. A photo whose header cannot be read takes a
 square tile. The grid places by position rather than by nesting, because a tile
-can span columns. The count of what a pick wrote is a field value, so the block
+can span columns. The count of what a pick wrote is a field value, so the
+section
 hands it to the editor's write path at the end of the run rather than showing
 it, and the row shows nothing until a run has written it: the feature shows what
 is on disk. A photo that could not be read or written, and a set with no photos,
 are reported rather than left out. For the pack a set with no photos is a line
 of the list with 0 against 0, because the scan recorded the set and the run
 picked nothing for it; a single photoset draws no list, so it is shown nowhere,
-and the grid has no column for a set with none in it. Re-picking
-writes the same names, so the block records what its run wrote and the tiles are
-keyed with a generation that moves on each run, as the rule above requires; that
-generation is the shared state's rather than the block's own counter, because
-for a pack the pictures are drawn by `PhotosetGallery`, and the block reports
-the run to the editor so the page builds again and the area resolves against the
-emptied cache (`AGENTS.md` §5).
+and the grid has no column for a set with none in it. Re-picking writes the same
+names, so the tiles are keyed with a generation that moves on each photo the run
+writes, as the rule above requires; that generation is the shared state's rather
+than the widget's counter, because the drawing helpers read the same state
+(`AGENTS.md` §5). The notice the sections that read `images.json` register with
+the editor is given at the end of a run that wrote something, because a run that
+records photos changes the counts the Upload section shows, and its placeholder
+is gated on a photo being there (`ai/picking.md` §7, `ai/upload_images.md`).
 
 mtn exits with a non-zero code when it prints a warning, including for a shot it skips,
 even when it wrote the file, so the app decides by the file on disk rather than by the
@@ -4958,7 +5056,7 @@ rather than failing, because the post text does not depend on it. A type with no
 (`hasTitle`) renders no title and writes no `title.txt`, so a release folder of such a type holds no
 title file. What the section draws is what there is: no title line while there is no title, and the
 placeholder rather than a box while nothing has been generated, the same shape the Screenshots section
-has when it has no images. The Generate button in the title row is the part that stays, because it is
+has when it has no images. The Generate button below the app signature checkbox and, when present, the screenshot layout option is the part that stays, because it is
 what can run —
 that section hides its controls only when there is no item — so a message can only be typed after
 something has been generated.
@@ -5342,40 +5440,47 @@ same way rather than the widget carrying them. The four column titles
 (`columnTitleReleaseInfo`, `columnTitleVideo`, `columnTitleSourceFolder`,
 `columnTitleImages`) are in both files and are used by `release_editor.dart`,
 which resolves them per release type the same way, because a column is named by
-what its rows are rather than by a field name. A photoset resolves only
-`columnTitleReleaseInfo`, for either type, because the only column the editor
-titles is the one with its fields: what is below it in that column is the
-Photosets block, which titles itself as a section does, and the column after the
-first is the photo area, which titles itself too (`ai/picking.md` §7). The key
-that named the photoset column is gone, because neither type has a titled
-column: the block titles itself with the word its type reads right for one
-folder or for several. The word for the image folder column is the same as that
+what its rows are rather than by a field name. A stacked form titles only its
+first column, so a photoset resolves only `columnTitleReleaseInfo` for its form.
+The sections below the form title themselves, and the two the photoset feature
+has
+are two of those: the section showing the pictures titles itself with
+`screenshotsSectionTitle`, the shared word the app uses for a release's
+pictures,
+which is the same for both photoset types and for single video, and the rail row
+for that section reads the same word; the list of sets titles itself with
+`photosetListSectionTitle`, which the switch resolves as null for the type with
+no
+list, so nothing is drawn for it (`ai/picking.md` §7, `ai/single_photoset.md`
+§3,
+§4). The word for the image folder column is the same as that
 section's title, but these are separate keys, because a column title is not a
 section title. A tracker is not a key: its name is the same in every language,
 so it is a field on `Tracker`. The Photosets family (`scanPhotosets`,
 `pickPhotosets`, `photosetSkippedEntries`, `photosetUnreadPhotos`,
 `photosetNameCollisions`, `photosetNotCopied`, `photosetEmptySets`,
 `photosetSourceNotFound`, `photosetSourceNotReadable`) is in both files and is
-read through `photosetStrings()` in `photoset_group.dart`, which both widgets
-use; these are the strings that read the same for one set. The ones that do not
-read the same for one set are keyed per type — `photosetPackSectionTitle`
-against `singlePhotosetSectionTitle`, `photosetPackSourceEmpty` against
-`singlePhotosetSourceEmpty` — and are resolved by `photosetStrings()` in
-`photoset_group.dart`, the same shape as `_sourceLabel` in the editor: one
-switch over the type, no table. It resolves the heading of the block, the title
-of the area that shows the picked photos, and the words naming the list of sets
-and the two columns its lines draw, which are null for the type that draws no
-list (`ai/picking.md` §7). The title of the area is `screenshotsSectionTitle`
-for both types, the key the Screenshots section titles itself with, so the two
-areas that show the same files the same way say the same word; the heading of
-the
-block is `photosetPackSectionTitle` or `singlePhotosetSectionTitle`, because one
-folder of photos and a folder of sets are said differently. The keys are named
+read through `photosetStrings()` in `photoset_group.dart`, which the three parts
+of
+the feature use; these are the strings that read the same for one set. The ones
+that do not read the same for one set are keyed per type —
+`photosetPackSourceEmpty` against `singlePhotosetSourceEmpty` — and are resolved
+by
+`photosetStrings()` in `photoset_group.dart`, the same shape as `_sourceLabel`
+in
+the editor: one switch over the type, no table. It resolves the words naming the
+list of sets and the two columns its lines draw, which are null for the type
+that
+has no list (`ai/picking.md` §7). It does not resolve the title of the section
+showing the pictures: that is the shared key, read by the widget and by the rail
+row for the same section, so the two cannot disagree. No column of a stacked
+form
+is titled, because such a form titles only its first column. The keys are named
 for the pack because they were written when the pack was the only type that
 showed them. `photosetSkippedEntries`, `photosetUnreadPhotos`,
 `photosetNameCollisions`, `photosetNotCopied` and `photosetEmptySets` take
 placeholders and are documented with `@key` in both files. There is no plural
-form anywhere, and none is needed. The keys naming the list of sets the block
+form anywhere, and none is needed. The keys naming the list of sets the section
 draws for the pack (`photosetListSectionTitle`, `photosetListNameHeader`,
 `photosetListCountHeader`, `photosetPackNoPhotosets`) and the pair a line of
 that list shows (`photosetPickedOfTotal`, with an int and a String placeholder)
@@ -5398,7 +5503,7 @@ because they name what the run counts; each takes the two numbers and is passed
 to the shared `ProgressRow`, which is presentational and resolves nothing itself
 (`ai/picking.md` §7, `ai/image_folder_upload.md` §5). A type whose item is the
 folder it picked has one item, so a row counting items says nothing and its scan
-words are null, and the block draws nothing there. All three take two int
+words are null, and the section draws nothing there. All three take two int
 placeholders and are documented with `@key` in both files. The Video pack family
 (`videoFolderLabel`, `videoPackSectionTitle`, `scanVideos`, `noVideos`,
 `videoScanProgress`, `videoSkippedFiles`, `videoUnprobedFiles`,
@@ -6189,121 +6294,103 @@ editor gives them, so the tests do not depend on which column a field is in. The
 sections are keyed the same way, on the widget that is their root — a `Column`,
 or the `Row` the Stash row is — because a `StatefulWidget` element has no render
 object to measure. The layout tests set the window size and read the rectangles:
-at 2000 px the scene row is the first row of the left column, under the poster
-box, and for the types that can be one of them — the single video and the video
-pack — the section, the Upload section with the Message section are the columns
-after the form, and the Torrent section is the last thing in the form's second
-column, below its last field with the gap between sections rather than the gap
-between the rows of a column, in the four-column layout and in the single-column
-one. For a photoset the rule is read by type, and the test reads both: a pack's
-section is in the fields' column, above the Upload section, because for that
-type the form's second column is its data block and the fields are the first,
-while a single photoset's is at the end of its block's column, below the block,
-as it is for every other type. Both are read at 2000 px and at 800 px: for a
-pack the section is the row above the Upload section at the width of the fields'
-column, and for the single set it is as wide as the block's capped column and
-stays with the block when the form is one column.
-For a photoset the block is the page's second column, at the most the width this
-feature gives it, and the photo area is what the row has left, for both types.
-The
-test reads the two column widths, the area and the two gaps and checks that
-together
-they make the page, so nothing is left over at the right, and that the block and
-the
-area both start at the top of the row. It reads the placement for a pack and for
-a
-single photoset, as two tests, because nothing in the form branches on the type
-and
-what differs is only what the block's rows are: for a single photoset there is
-no
-count field, because the count of one item is the item. The other half of the
-rule
-is its own test, at a window where the row cannot hold one column of the grid:
-there the area is below the row at the whole width and the space beside the
-capped block is left empty, and the same is checked at a window with room for
-one column only, where everything is stacked and the block is capped there too.
-Which column a photo is drawn in is not this test's — that is
-`test/photosets_test.dart`, where the drawing is checked against the assignment,
-for both
-types.
-The test reads the rows inside the block — the source row and the count fields,
-including the row for the count a pick writes: for a photoset those are the
-block's rows rather than the form's, and the test checks that the picked count
-row is drawn after the total count row, for both types, at the width of the
-column they are in and with the gap between the rows of a column. The
-Upload
-section and the Message section with the draft are below the fields in the
-fields' column, at its width. At 1200 px the sections are
-the same width but below the form, at the left edge, for the types with two form
-columns; for a photoset that is only when a single column fits, which its test
-uses
-800 px for, because a photoset has no second form column to make two fit. A
-field's
-rectangle is its column width, so a field's width is what those tests read as
-the column width. The column titles are keyed as `columnTitle`, so a test reads
-them as the widgets the editor builds rather than as text: a photoset pack shows
-the word "Photosets" twice — as the heading of its block and as the label of its
-photoset count field — and "Screenshots" once, as the title of the photo area,
-and a
-single photoset shows "Photoset" once and "Screenshots" once, because for either
-type
-the only column the editor titles is the one with its fields, "Release Info":
-the block
-titles itself and the area titles itself (`ai/picking.md` §7). The title tests
-read the
-titles at the top of each column and as
-wide as it, the small gap after a title measured against the image box that is
-the first row of the column, and what each type calls its right column; each
-type is its own test, because a pump reuses the state of a widget that is in the
-same place, so one test cannot open two types. The editor now renders the
-Message section, so every test that builds it provides the message dependencies
-through a shared helper; the bundle answers with nothing, so the box stays empty
-and none of those tests reach the Generate button. The editor also renders the
-Stash row, so the same tests provide a `StashClient` that answers with nothing,
-a `DomainMap` whose bundle has no mapping, and a settings controller with no
-key; none of those tests reach the Fetch button, and the row's own behaviour is
-in `test/stash_section_test.dart`. The editor also renders the Upload draft
-section, so the same tests provide a settings controller with a client that
-answers with nothing, and the fake launcher; none of those tests reach the
-Upload button or the link, and the section's own behaviour is in
-`test/draft_section_test.dart`. The pack tests cover the field list as the
-editor uses it: a photoset pack shows its own fields — the name the post is
-titled with first, and the words that name resolves to — and none of the video
-ones, and the row for that name is the first row of the form's first column,
-because the field list lists it first,
-a video pack shows its own four aggregates as read-only and none of the photoset
-ones — the total first, and shown in the human form as the size field is —, a
-single photoset shows its own fields and the words its type uses for names the
-other types already have — Model and Set name — and none of the fields it does
-not have, the values the scan will write are read-only, an image folder shows
-only the four values the scan counts and the words its type uses for the three
-photo names — Images (total), Minimum and Maximum image resolution — with no
-left column, because it has no field the user writes, the section list is per
-type in all five directions — a photoset pack form has the Photosets block and
-its photo area and no Stash or Screenshots section; a single photoset shows the
-same two widgets with the words its type uses, and the Stash row as the first
-row of its first column, because its field list names the scene link
-(`ai/single_photoset.md` §9); a
-video
-pack form has the Video
-pack section and neither of the other two, an image folder form has the Image
-folder section and none of the others, including no Upload draft section because
-it has no title to send, a video form has the Screenshots section and no pack
-section — while the other four forms have the Upload draft section, which is the
-field list deciding rather than the widget, and while the poster box is in all
-five, the source row label is the one the release type has because a folder with
-videos is a different thing to pick than a folder with photosets, a folder with
-photos in it, or a folder with images in it, a new pack release starts with no
-values because its field list has no defaults of its own, and picking a
-directory records the source without creating an item — the items of a pack are
-what the scan writes. `test/release_store_test.dart` covers the two dates the
-manifest records: `create()` writes the creation date and the write that created
-the release is its first edit, both dates are read back from the file, a
-manifest without them or with a value that is not a date loads with none because
-the app writes what the file contains rather than a date it invented, saving
-stamps the last edit while keeping the creation date as it was, and the stamp
-the operations that write files inside a release make changes only the timestamp
-— the field values the user has not saved are not written, so a dirty tab keeps
+at 2000 px the poster slot starts centered; its image is capped at 35% of the
+screen height, and its label row has the same width. The thumbnail has no label
+row and matches the specs column's height; a narrow window lowers its height when
+width requires it. The plus button adds a second slot above the two columns,
+and a video pack can add more placeholder slots, each removable independently.
+Both stacked video types check the column alignment: single video aligns the
+second column with the StashDB row, and video pack aligns the first fields,
+without moving fields between columns. Single video's
+second Release Info column starts with
+`videoQuality`, followed by `description` and `additionalInfo`; the Video section
+has thumbnail and specs side by side, with the wide path row below both, followed
+by Screenshots, Message, and Upload draft at full width; Upload and Torrent are
+capped at 1000 px. The video pack tests read its Source folder section, its combined
+Videos and screenshots section instead of Video, its navigation order, and its wide and
+narrow placement.
+The stacked types are read at 2000 px and at 800 px: the order of the sections
+below Release Info is the same at both, and at the narrow width the capped
+sections take the width they are given, because the cap is a maximum rather than
+a fixed width. The section showing the picked photos and the list of sets are
+not capped, so they are the whole width at both: neither is a page column, and
+nothing in a list is drawn at the cap. The path row of the Source folder section
+keeps the whole width while only the counts it draws are capped (`ai/picking.md`
+§7, `ai/doc.md` §2). The image folder is the only type that is not stacked: its
+section is the whole width below the form, and its Torrent section is the last
+thing in the column of the values its scan counted. A photoset pack and a single
+photoset are each read as their own test, because one test can open only one
+release, and the tests read the Source folder section, the list of sets for the
+pack, the section showing the pictures, Upload, Message, Torrent and the draft
+in the order the navigation lists them. Which column a photo is drawn in is not
+this test's — that is `test/photosets_test.dart`, where the drawing is checked
+against the assignment, for both types. The tests read the rows of the Source
+folder section — the path row and the count fields, including the row for the
+count a pick writes — and check that the picked count row is drawn after the
+total count row, for both types, at the width of the capped part of the section
+and with the gap between the rows of a column. The Upload, Message and draft
+sections are in the stack for every stacked type at the whole width, and for the
+image folder they are below the form and the sections, with the draft after the
+Message in both. A field's rectangle is the width its column or the capped part
+of its section gives it, so a field's width is what those tests read as that
+width. The column titles are keyed as `columnTitle`, so a test reads them as the
+widgets the editor builds rather than as text: a stacked form has one title, the
+shared "Release Info" above its two columns, and a photoset of either type shows
+only that; the single photoset test also reads that the word its type reads
+right is said twice — as the title of its section and as the rail row that names
+it — and that no other title is drawn (`ai/picking.md` §7,
+`ai/single_photoset.md` §4). The title tests read the titles at the top of each
+column and as wide as it, the small gap after a title measured against the image
+box that is the first row of the column, and what each type calls its right
+column; each type is its own test, because a pump reuses the state of a widget
+that is in the same place, so one test cannot open two types. The editor now
+renders the Message section, so every test that builds it provides the message
+dependencies through a shared helper; the bundle answers with nothing, so the
+box stays empty and none of those tests reach the Generate button. The editor
+also renders the Stash row, so the same tests provide a `StashClient` that
+answers with nothing, a `DomainMap` whose bundle has no mapping, and a settings
+controller with no key; none of those tests reach the Fetch button, and the
+row's own behaviour is in `test/stash_section_test.dart`. The editor also
+renders the Upload draft section, so the same tests provide a settings
+controller with a client that answers with nothing, and the fake launcher; none
+of those tests reach the Upload button or the link, and the section's own
+behaviour is in `test/draft_section_test.dart`. The pack tests cover the field
+list as the editor uses it: a photoset pack shows its own fields — the name the
+post is titled with first, and the words that name resolves to — and none of the
+video ones, and the row for that name is the first row of the form's first
+column, because the field list lists it first, a video pack shows its own four
+aggregates as read-only and none of the photoset ones — the total first, and
+shown in the human form as the size field is —, a single photoset shows its own
+fields and the words its type uses for names the other types already have —
+Model and Set name — and none of the fields it does not have, the values the
+scan will write are read-only, an image folder shows only the four values the
+scan counts and the words its type uses for the three photo names — Images
+(total), Minimum and Maximum image resolution — with no left column, because it
+has no field the user writes, the section list is per type in all five
+directions — a photoset pack form has the list of sets and the section showing
+the picked photos, and no Stash or Screenshots section; a single photoset shows
+the same pictures section with the words its type uses and no list of sets,
+because one set is nothing to list, and the Stash row as the first row of its
+first column, because its field list names the scene link
+(`ai/single_photoset.md` §9); a video pack form has the Video pack section and
+neither of the other two, an image folder form has the Image folder section and
+none of the others, including no Upload draft section because it has no title to
+send, a video form has the Screenshots section and no pack section — while the
+other four forms have the Upload draft section, which is the field list deciding
+rather than the widget, and while the poster box is in all five, the source row
+label is the one the release type has because a folder with videos is a
+different thing to pick than a folder with photosets, a folder with photos in
+it, or a folder with images in it, a new pack release starts with no values
+because its field list has no defaults of its own, and picking a directory
+records the source without creating an item — the items of a pack are what the
+scan writes. `test/release_store_test.dart` covers the two dates the manifest
+records: `create()` writes the creation date and the write that created the
+release is its first edit, both dates are read back from the file, a manifest
+without them or with a value that is not a date loads with none because the app
+writes what the file contains rather than a date it invented, saving stamps the
+last edit while keeping the creation date as it was, and the stamp the
+operations that write files inside a release make changes only the timestamp —
+the field values the user has not saved are not written, so a dirty tab keeps
 its values — and reports false when the manifest is not there or is not an
 object. It also covers the three keys that are not fields, dates or IDs: each is
 written and read back, and a manifest without one, or with a value this version
@@ -6407,6 +6494,8 @@ does not, at a window narrow enough that the measured parts do not fit — a
 button drawn disabled while the record has no value for it, an open asking the
 fake for the link the record holds, the path joined with the release directory,
 and the folder that path is in, and a failed open naming what was attempted.
+The heading fit measurement includes each badge's border, with a regression at
+the width where the row must stop.
 
 `test/tab_navigation_test.dart` covers the content area's page keys. It runs on
 `TargetPlatform.linux`, because a widget test reports a mobile platform where a
@@ -6494,15 +6583,19 @@ the reporting: each record is reported when its file is written, not when the
 run ends, and the records reported are the same ones the manifest holds, in the
 same order. A run with 0 records only the screenlist, and a record whose file
 was deleted is not shown, because what a section shows is the records whose
-files are on disk. The widget tests check the slider range, the Generate button
-and that it is in the title row while the slider is not, that the label, the
-slider and the count are on one row, that the section shows the images the fake
-tools write, that the screenshots are still shown when the screenlist was not
-written, that the grid is two equal columns with the gap between them and the
-screenlist as its first tile at the top of the left one, that the name under a
-tile is centred, that the button becomes "Regenerate" once images exist, and
+files are on disk. The widget tests check the slider range and the shared 1000
+px cap on the controls, not the full-width grid,
+the Generate button below the slider rather than in the title row, that the label,
+the slider and the count are on one row, that the section shows the images the
+fake tools write, that the screenshots are still shown when the screenlist was
+not written, that the grid fits more than two columns in a wide section and caps
+each tile at 500 px, with the screenlist as its first tile at the top of the
+left one, that the name under a tile is centred, that the button becomes
+"Regenerate" once images exist, and
 that a tile's key changes on regeneration so the image re-resolves the rewritten
-file. It also covers the placeholder: with no item the section shows the
+file. It also covers scaled text without a bottom overflow: a 2× text-scale
+regression uses the measured label area. It also covers the placeholder: with
+no item the section shows the
 placeholder saying to select a video first and shows no controls. It also covers
 the run as it goes: the fake writes one frame and then waits for the test, so
 the section is looked at in the middle of a run and shows only the frame it has
@@ -6530,8 +6623,9 @@ names a settings service — an empty value is not passed as a variable. The tes
 take the hosters from `hosters.dart`, so they test the same data the app uses.
 It also covers the last-edit stamp: a run that wrote a record stamps it and one
 that wrote nothing does not, with the store a fake that records the stamps.
-`test/upload_section_test.dart` covers the widget: the title row with the Upload
-button at the right, the hoster list is rendered with every hoster checked by
+`test/upload_section_test.dart` covers the widget: the 1000 px section cap and
+that the Upload button follows the final hoster progress bar. The hoster list is
+rendered with every hoster checked by
 default, only the checked hosters are passed to the controller, and with the
 `--dev` flag the real hosters are replaced by the mock ones, so the section
 lists only those and a run calls them. A bar is drawn for every hoster from the
@@ -6540,7 +6634,7 @@ uploaded shows full bars, and a hoster that cannot run, or that has none of the
 release's images, still has a bar: an empty one with the count reading 0 / 0. It
 also covers the placeholder: a release with no images, and one with a poster but
 no screenshots, show the placeholder saying what has to happen first, no hoster
-list, and no button in their title row. It also covers the counters being read
+list, and no Upload button. It also covers the counters being read
 again when a generation run ends: the test takes the rebuild the section
 registers with the editor, changes what the store holds, calls it, and the bars
 show the new count. It also covers that a run here ends by telling the editor,
@@ -6595,16 +6689,17 @@ The asset bundle is a fake that answers from a map, so the
 path rule is tested without the bundle on disk, and it throws the shape the real
 bundle throws for a key it does not have, so the store's guard is tested against
 what the app actually gets. `test/message_section_test.dart` covers the widget:
-the title row with the Generate button at the right, that the box and the title
+the Generate button below the app signature checkbox and, when present, below the
+screenshot layout option, not in the title row, that the box and the title
 line show what their files contain, that clicking Generate replaces the box and
 writes both files, that a type with no title draws no title line and writes no
 title file, that an edit in the box writes the file immediately, and that each
 copy button puts its text on the clipboard — the clipboard is a platform
 channel, so the test records what the app writes to it. It also covers what is
 drawn when there is nothing to show: with the images uploaded and nothing
-generated the section is its title row with the button and the placeholder — the
-title row is the whole section, because the button is the part that can run —
-and the title line appears only when a title exists. It also covers the
+generated the section has its title, signature checkbox, Generate button, and
+placeholder — for a type with a layout option, Generate is below that option. It
+also covers the 1000 px-high scrollable text viewport. It also covers the
 generation gate: with nothing uploaded to the poster hoster, and with a record
 that has no entry for it, the title row has no button and the placeholder says
 what has to happen first, and neither flag row is drawn in that state (rule 14)
@@ -6657,7 +6752,8 @@ records the code and the sid as their values while the cookie stays the marker.
 The first request a login makes is checked for carrying no `Cookie` header, and
 the request with a code for carrying the cookie the captcha page gave, and the
 token cache for being dropped by a login. `test/draft_section_test.dart` covers
-the section: the gates and the order the tooltip says them in — the message, a
+the section: the Upload button below the parent forum row and Publish remaining
+in the title row, the gates and the order the tooltip says them in — the message, a
 stored cookie, the forum — the row not being drawn while nothing has been
 generated and a link the release already holds still being shown there, the row
 showing the words of the shape rule, a value typed into it going through the
@@ -6917,8 +7013,9 @@ segment, the rate from the bracket before it and the time left from the pair
 after it, a field a segment did not have is null, a segment with no percentage
 is not progress, a segment split across two reads is still read, and the last
 segment, which has no carriage return after it, is read after the process ends.
-`test/torrent_section_test.dart` covers the section: the title row with the
-Create button, the bar and the percentage as the callback reports them, the rate
+`test/torrent_section_test.dart` covers the section: the 1000 px section cap and
+the Create button below the Private flag checkbox, not in the title row. The bar
+and the percentage as the callback reports them, the rate
 and the time left as the lines that are drawn only when the segment had them,
 the button disabled while a run is going, the output path built from the release
 name, each result mapped to its message, the file already on disk when a release

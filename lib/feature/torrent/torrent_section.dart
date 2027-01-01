@@ -7,12 +7,13 @@ import '../../service/native_tools/mkbrr.dart';
 import '../../service/torrent/torrent_file.dart';
 import '../release/release.dart';
 import '../release/release_fields.dart';
+import '../section_layout.dart';
 import '../section_title.dart';
 import 'torrent_controller.dart';
 
-/// The Torrent section (`ai/torrents.md`): its title row with the Create button
-/// at the right, the Private flag row under it, the progress bar with what the
-/// tool reports while it works, and what the run ended with.
+/// The Torrent section (`ai/torrents.md`): its title, the Private flag checkbox
+/// with the Create button below it, the progress bar with what the tool reports
+/// while it works, and what the run ended with.
 ///
 /// With no source picked there is nothing to hash, so the title row has no action
 /// and the section says what has to happen first instead, like the Screenshots
@@ -359,96 +360,99 @@ class _TorrentSectionState extends State<TorrentSection> {
         ? l10n.torrentPickFolderFirst
         : l10n.torrentPickFileFirst;
 
-    return Column(
-      key: const ValueKey('torrentSection'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // The button is in the title row because it is the action of the whole
-        // section. It is not there when there is nothing it can run on. It is
-        // disabled while a run is going: the tool cannot be run twice on the same
-        // output at the same time.
-        SectionTitle(
-          title: l10n.torrentSectionTitle,
-          action: hasSource
-              ? FilledButton(
-                  onPressed: _busy ? null : () => _create(l10n),
-                  child: Text(l10n.torrentButton),
-                )
-              : null,
-        ),
-        const SizedBox(height: 12),
-        // The flag is what a run is asked for, so the row is the first
-        // thing under the title, and only when there is something it applies
-        // to. It is inactive while a run is going, and when the file cannot
-        // be read, because a row cannot show a flag it has not read.
-        if (applies) ...[
-          Row(
-            key: const ValueKey('torrentPrivate'),
-            children: [
-              Checkbox(
-                value: shown,
-                onChanged: _busy || flag is TorrentFlagUnreadable
-                    ? null
-                    : (value) => _changePrivate(l10n, value ?? shown),
-              ),
-              Expanded(child: Text(l10n.torrentPrivateLabel)),
-            ],
-          ),
-          if (flag is TorrentFlagUnreadable) ...[
-            const SizedBox(height: 4),
-            Text(
-              l10n.torrentPrivateNotReadable,
-              style: theme.textTheme.bodySmall,
-            ),
-          ],
-        ],
-        if (_progress != null) ...[
+    return capSectionWidth(
+      Column(
+        key: const ValueKey('torrentSection'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // The button is below the private checkbox. It is not there when
+          // there is nothing it can run on. It is disabled while a run is going:
+          // the tool cannot be run twice on the same output at the same time.
+          SectionTitle(title: l10n.torrentSectionTitle),
           const SizedBox(height: 12),
-          LinearProgressIndicator(value: _progress!.percent / 100),
-          const SizedBox(height: 4),
-          Text(
-            l10n.torrentProgress(_progress!.percent),
-            style: theme.textTheme.bodySmall,
-          ),
-          if (_progress!.speed != null) ...[
-            const SizedBox(height: 4),
-            Text(
-              l10n.torrentSpeed(_progress!.speed!),
-              style: theme.textTheme.bodySmall,
+          // The flag is what a run is asked for, so the row is the first
+          // thing under the title, and only when there is something it applies
+          // to. It is inactive while a run is going, and when the file cannot
+          // be read, because a row cannot show a flag it has not read.
+          if (applies) ...[
+            Row(
+              key: const ValueKey('torrentPrivate'),
+              children: [
+                Checkbox(
+                  value: shown,
+                  onChanged: _busy || flag is TorrentFlagUnreadable
+                      ? null
+                      : (value) => _changePrivate(l10n, value ?? shown),
+                ),
+                Expanded(child: Text(l10n.torrentPrivateLabel)),
+              ],
+            ),
+            if (flag is TorrentFlagUnreadable) ...[
+              const SizedBox(height: 4),
+              Text(
+                l10n.torrentPrivateNotReadable,
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+          ],
+          if (hasSource) ...[
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton(
+                onPressed: _busy ? null : () => _create(l10n),
+                child: Text(l10n.torrentButton),
+              ),
             ),
           ],
-          if (_progress!.eta != null) ...[
+          if (_progress != null) ...[
+            const SizedBox(height: 12),
+            LinearProgressIndicator(value: _progress!.percent / 100),
             const SizedBox(height: 4),
             Text(
-              l10n.torrentEta(_progress!.eta!),
+              l10n.torrentProgress(_progress!.percent),
               style: theme.textTheme.bodySmall,
+            ),
+            if (_progress!.speed != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                l10n.torrentSpeed(_progress!.speed!),
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+            if (_progress!.eta != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                l10n.torrentEta(_progress!.eta!),
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+          ],
+          // What has to happen first, shown only when there is nothing else to
+          // say: a file that is already there is not something picking a source
+          // would change, so the section still reports it.
+          if (!hasSource && message == null) ...[
+            const SizedBox(height: 8),
+            Text(placeholder, style: theme.textTheme.bodySmall),
+          ] else if (message != null) ...[
+            const SizedBox(height: 8),
+            Text(message, style: theme.textTheme.bodySmall),
+          ],
+          if (_openFailed) ...[
+            const SizedBox(height: 4),
+            Text(l10n.folderOpenFailed, style: theme.textTheme.bodySmall),
+          ],
+          if (path != null) ...[
+            // The link is the directory the file is in, and its text is the path
+            // itself: a path is data, not a string, so it needs no key of its own.
+            const SizedBox(height: 4),
+            TextButton(
+              onPressed: _open,
+              child: Text(widget.release.directoryPath),
             ),
           ],
         ],
-        // What has to happen first, shown only when there is nothing else to
-        // say: a file that is already there is not something picking a source
-        // would change, so the section still reports it.
-        if (!hasSource && message == null) ...[
-          const SizedBox(height: 8),
-          Text(placeholder, style: theme.textTheme.bodySmall),
-        ] else if (message != null) ...[
-          const SizedBox(height: 8),
-          Text(message, style: theme.textTheme.bodySmall),
-        ],
-        if (_openFailed) ...[
-          const SizedBox(height: 4),
-          Text(l10n.folderOpenFailed, style: theme.textTheme.bodySmall),
-        ],
-        if (path != null) ...[
-          // The link is the directory the file is in, and its text is the path
-          // itself: a path is data, not a string, so it needs no key of its own.
-          const SizedBox(height: 4),
-          TextButton(
-            onPressed: _open,
-            child: Text(widget.release.directoryPath),
-          ),
-        ],
-      ],
+      ),
     );
   }
 }

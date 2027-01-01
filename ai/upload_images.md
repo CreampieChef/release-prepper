@@ -36,8 +36,8 @@ its URLs be stored. The video thumbnail is not a record, so it is not uploaded.
 
 ## The run
 
-The Upload button is in the section's title row, at the right, because it is the
-action of the section as a whole rather than of one hoster. Clicking it starts a
+The Upload button is below the hoster progress bars, not in the title row. The
+whole section is capped at 1000 px when it is full width. Clicking it starts a
 run.
 
 * One image per tool call.

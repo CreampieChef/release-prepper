@@ -19,9 +19,9 @@ import '../tab/tab_manager.dart';
 /// Photoset state and side effects (`ai/photoset_pack.md` §4). It owns no
 /// `Listenable` (rule 3) and shows no messages (rule 13): the widget calls
 /// `scan()`, shows what came back, and maps a result to localized text. It
-/// reports what a run has done through a plain callback the widget passes in, as
-/// the Upload and Screenshots controllers do, so a set is shown as it is read
-/// rather than when the run ends.
+/// reports what a run has done through a plain callback the widget passes in,
+/// as the Upload and Screenshots controllers do, so a set is shown as it is
+/// read rather than when the run ends.
 ///
 /// It writes the items, because an item is what the scan produces — the same
 /// kind of write as the source the editor records, and the user cannot add an
@@ -37,11 +37,11 @@ import '../tab/tab_manager.dart';
 /// build between two sets.
 ///
 /// It writes the app's log for what the scan could not read. The page names the
-/// photo, as the rule that a controller shows no messages gives it, and a name is
-/// not a reason: the reason is what the log keeps, because a page shows state for
-/// a moment and a run is read back from the log after it. Nothing is written for
-/// what the scan read, because a real pack is tens of thousands of photos and a
-/// line for each would not be readable.
+/// photo, as the rule that a controller shows no messages gives it, and a name
+/// is not a reason: the reason is what the log keeps, because a page shows
+/// state for a moment and a run is read back from the log after it. Nothing is
+/// written for what the scan read, because a real pack is tens of thousands of
+/// photos and a line for each would not be readable.
 ///
 /// For both photoset types the run writes a preview thumbnail next to each
 /// photo it copies (`ai/picking.md` §8). That is the only place those files
@@ -78,8 +78,8 @@ class PhotosetController {
   /// The app's log, for what the scan could not read. The reader decides the
   /// case and the scan reports it, but a reader is a container and cannot hold
   /// this (`ai/photoset_pack.md` §4), so the reason comes back as data and this
-  /// is the place that writes it — the same shape as the System Check controller
-  /// holds the log for the check it makes.
+  /// is the place that writes it — the same shape as the System Check
+  /// controller holds the log for the check it makes.
   final ToolLog log;
 
   /// What the log names this run by, in the place a log entry names the tool it
@@ -113,11 +113,11 @@ class PhotosetController {
   }
 
   /// Whether a run writes a thumbnail for a photo (`ai/picking.md` §8). A photo
-  /// already within the cap is not written, because the tool would write the same
-  /// picture again and the only thing gained is a process. A photo whose header
-  /// could not be read has no dimensions, so the rule cannot know it is within
-  /// the cap and writes one: the rule skips what it can know, never what it
-  /// guesses.
+  /// already within the cap is not written, because the tool would write the
+  /// same picture again and the only thing gained is a process. A photo whose
+  /// header could not be read has no dimensions, so the rule cannot know it is
+  /// within the cap and writes one: the rule skips what it can know, never what
+  /// it guesses.
   bool writesThumbnail(ImageDimensions? dimensions) =>
       dimensions == null ||
       math.max(dimensions.width, dimensions.height) > thumbnailMaxSize;
@@ -184,8 +184,8 @@ class PhotosetController {
     final success = result as ScanSuccess;
 
     // What the scan could not read is recorded here, in the order the scan read
-    // it. The names are what the page shows, and the reason is what the log keeps
-    // (`ai/photoset_pack.md` §4).
+    // it. The names are what the page shows, and the reason is what the log
+    // keeps (`ai/photoset_pack.md` §4).
     await _logReadFailures(success);
 
     // The write path is the editor's, so the values are returned rather than
@@ -219,15 +219,15 @@ class PhotosetController {
     );
   }
 
-  /// One log entry for each thing the scan could not read, in the order the scan
-  /// read them: a container it could not read at all, and a photo whose header it
-  /// could not read. Nothing is written for what was read, because a real pack is
-  /// tens of thousands of photos (`ai/photoset_pack.md` §4).
+  /// One log entry for each thing the scan could not read, in the order the
+  /// scan read them: a container it could not read at all, and a photo whose
+  /// header it could not read. Nothing is written for what was read, because a
+  /// real pack is tens of thousands of photos (`ai/photoset_pack.md` §4).
   ///
   /// The reasons are the reader's and the scan's, not words made here: an
-  /// exception as it reported it, or the case the header reader names. Rule 13 is
-  /// not broken by this, because it is about what a page shows, and the page shows
-  /// the names as it already did.
+  /// exception as it reported it, or the case the header reader names. Rule 13
+  /// is not broken by this, because it is about what a page shows, and the page
+  /// shows the names as it already did.
   Future<void> _logReadFailures(ScanSuccess result) async {
     for (final set in result.sets) {
       final container = set.readError;
@@ -570,14 +570,15 @@ class PhotosetPickResult {
 
 /// What a run that copies files reports while it works: the photos copied over
 /// the photos it decided to copy — the ones the picking rule chose, or the ones
-/// the scan counted for the type that copies all of them. A photo that could not
-/// be read or written does not move [done], so the count is what was copied, the
-/// same rule the Upload section's bars follow (`ai/upload_images.md`).
+/// the scan counted for the type that copies all of them. A photo that could
+/// not be read or written does not move [done], so the count is what was
+/// copied, the same rule the Upload section's bars follow
+/// (`ai/upload_images.md`).
 ///
 /// [record] is the record this run has just written, so the widget can show the
-/// photo as it is written; the report at the start of a run has none, because it
-/// only gives the total the run will reach. This is shared by the two features
-/// that copy files into a release, so one shape reports both.
+/// photo as it is written; the report at the start of a run has none, because
+/// it only gives the total the run will reach. This is shared by the two
+/// features that copy files into a release, so one shape reports both.
 class CopyProgress {
   const CopyProgress({required this.done, required this.total, this.record});
 

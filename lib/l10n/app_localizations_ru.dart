@@ -310,9 +310,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get columnTitleImages => 'Изображения';
 
   @override
-  String get photosetPackSectionTitle => 'Фотосеты';
-
-  @override
   String get photosetListSectionTitle => 'Список фотосетов';
 
   @override
@@ -320,9 +317,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get photosetListCountHeader => 'Фото (выбрано / всего)';
-
-  @override
-  String get singlePhotosetSectionTitle => 'Фотосет';
 
   @override
   String get scanPhotosets => 'Сканировать';
@@ -534,6 +528,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get removeImage => 'Удалить изображение';
+
+  @override
+  String get addPoster => 'Добавить постер';
 
   @override
   String get posterFileNotFound => 'Файл постера не найден.';

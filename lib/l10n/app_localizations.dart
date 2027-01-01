@@ -668,12 +668,6 @@ abstract class AppLocalizations {
   /// **'Images'**
   String get columnTitleImages;
 
-  /// No description provided for @photosetPackSectionTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Photosets'**
-  String get photosetPackSectionTitle;
-
   /// No description provided for @photosetListSectionTitle.
   ///
   /// In en, this message translates to:
@@ -691,12 +685,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Photos (picked / total)'**
   String get photosetListCountHeader;
-
-  /// No description provided for @singlePhotosetSectionTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Photoset'**
-  String get singlePhotosetSectionTitle;
 
   /// No description provided for @scanPhotosets.
   ///
@@ -1039,6 +1027,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remove image'**
   String get removeImage;
+
+  /// No description provided for @addPoster.
+  ///
+  /// In en, this message translates to:
+  /// **'Add poster'**
+  String get addPoster;
 
   /// No description provided for @posterFileNotFound.
   ///

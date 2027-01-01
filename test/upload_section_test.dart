@@ -148,16 +148,24 @@ void main() {
 
       expect(find.text('Upload images'), findsOneWidget);
 
-      // The button is in the title row, at the right of the section's title,
-      // because it is the action of the whole section rather than one of the
-      // hoster rows it acts on.
+      // The button follows the hoster progress bars, and the whole section is
+      // capped at 1000 px rather than in the title row.
       expect(
         find.ancestor(
-          of: find.text('Upload'),
+          of: find.byType(FilledButton),
           matching: find.byType(SectionTitle),
         ),
-        findsOneWidget,
+        findsNothing,
       );
+      final sectionRect = tester.getRect(
+        find.byKey(const ValueKey('uploadSection')),
+      );
+      expect(sectionRect.width, closeTo(1000, 0.5));
+      final lastBar = tester.getRect(
+        find.byType(LinearProgressIndicator).at(hosters.length - 1),
+      );
+      final buttonRect = tester.getRect(find.byType(FilledButton));
+      expect(buttonRect.top, greaterThan(lastBar.bottom));
 
       // Checked by default, in the order the registry lists them — except for a
       // hoster that needs a credential and has none: it cannot run, so it is

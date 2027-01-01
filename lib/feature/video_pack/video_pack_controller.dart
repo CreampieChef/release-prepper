@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import '../../service/images/image_dimensions.dart';
 import '../../service/native_tools/media_info.dart';
 import '../../service/videos/image_generator.dart';
 import '../../service/videos/video_scanner.dart';
@@ -133,6 +134,19 @@ class VideoPackController {
 
   String absolutePath(ImageRecord record) =>
       p.join(release.directoryPath, record.file);
+
+  /// The ratio a detail tile is laid out at, read from the image header. A
+  /// frame is not assumed to be 16:9, and an unreadable header falls back to
+  /// the square used by the other image grids.
+  double? aspectRatio(String absolutePath) {
+    final dimensions = readImageDimensionsSync(absolutePath).dimensions;
+
+    if (dimensions == null || dimensions.height == 0) {
+      return null;
+    }
+
+    return dimensions.width / dimensions.height;
+  }
 
   /// Generates the images for every item, in the order the scan recorded them,
   /// and records what the run wrote in `images.json` once for the whole run: a
