@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 
+import 'package:release_prepper/feature/release/file_size.dart';
 import 'package:release_prepper/feature/release/release.dart';
 import 'package:release_prepper/feature/release/release_fields.dart';
 import 'package:release_prepper/feature/release/release_type.dart';
@@ -16,6 +17,8 @@ import 'package:release_prepper/feature/torrent/torrent_section.dart';
 import 'package:release_prepper/l10n/app_localizations.dart';
 import 'package:release_prepper/service/launcher/path_opener.dart';
 import 'package:release_prepper/service/native_tools/mkbrr.dart';
+import 'package:release_prepper/service/tracker/tracker_config.dart';
+import 'package:release_prepper/service/tracker/tracker_config_store.dart';
 
 import 'test_bencode.dart';
 import 'test_runner.dart';
@@ -46,14 +49,21 @@ class _FakeMkbrr extends Mkbrr {
   /// What each flag change was given, as the file, the name, and the flag.
   final modifyCalls = <List<String>>[];
 
+  /// What each run was given as the maximum, which is the byte count the rules
+  /// answer with: the conversion to 2^n is the wrapper's, and this fake does
+  /// not run the tool, so the value it records is what the controller passed.
+  final maxes = <int?>[];
+
   @override
   Future<MkbrrResult> create({
     required String releaseDirectory,
     required String sourcePath,
     required String outputPath,
     required void Function(MkbrrProgress progress) onProgress,
+    int? maxPieceLength,
   }) async {
     calls.add([sourcePath, outputPath]);
+    maxes.add(maxPieceLength);
 
     for (final segment in progress) {
       onProgress(segment);
@@ -111,6 +121,19 @@ class _FakePathOpener extends PathOpener {
   }
 }
 
+// The store answers with what the test gives instead of reading a file, so no
+// test reaches the app data directory. The rules the run is given are what this
+// answers with, as the reader states them.
+class _FakeStore extends TrackerConfigStore {
+  _FakeStore(this.result)
+    : super(appDirectory: () async => Directory.systemTemp);
+
+  final TrackerConfigResult result;
+
+  @override
+  Future<TrackerConfigResult> load() async => result;
+}
+
 // The editor registers this section's rebuild. A test that does not look at
 // what the source row says does not need it, so it ignores it. A default
 // parameter must be a constant, so this is a named function rather than a
@@ -160,10 +183,14 @@ void main() {
     // The same for the notice a run ends with: a test that does not look at
     // what the editor is told does not need it.
     void Function() onFileWritten = ignoreFileWritten,
+    // What the run is given: the empty answer is the app's own rules, which is
+    // what a test that does not look at what the run receives does not need.
+    TrackerConfigResult rules = const TrackerConfigRead(configs: {}),
   }) => MultiProvider(
     providers: [
       Provider<Mkbrr>(create: (_) => mkbrr),
       Provider<PathOpener>(create: (_) => opener),
+      Provider<TrackerConfigStore>(create: (_) => _FakeStore(rules)),
     ],
     child: MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -225,6 +252,275 @@ void main() {
     await tester.tap(find.text(l10n.torrentButton));
     await tester.pumpAndSettle();
   }
+
+  // The controller asks the store at the point of the run, and the run is
+  // given the value the rules answer with for the release's tracker. What the
+  // fake records is the byte count, because the conversion to 2^n is the
+  // wrapper's and the fake does not run the tool.
+  testWidgets(
+    'the run is given the maximum as the store answers with it, not as the '
+    'app knows it',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 1200);
+      tester.view.devicePixelRatio = 1.0;
+
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+
+      final mkbrr = _FakeMkbrr(const MkbrrCreated(path: 'out.torrent'));
+
+      await tester.pumpWidget(
+        app(
+          mkbrr: mkbrr,
+          opener: _FakePathOpener(const PathOpened()),
+          release: release,
+          rules: const TrackerConfigRead(
+            configs: {
+              Tracker.pornolab: TrackerConfig({maxPieceLengthKey: 262144}),
+            },
+          ),
+        ),
+      );
+
+      await tester.tap(find.text(l10n.torrentButton));
+      await tester.pumpAndSettle();
+
+      expect(mkbrr.maxes, [262144]);
+    },
+  );
+
+  // A file the reader rejects gates the run, so nothing is asked for and the
+  // popup says what the configuration is. Each case has its own words, which is
+  // what the mapping is for, so each is shown here. The section keeps a run's
+  // outcome as its own state, so each case needs its own widget: the same tree
+  // pumped again would still show the first outcome. The words are the popup's,
+  // so once it is closed nothing is left in the section — the popup is the
+  // answer, and a line under it would be the same thing said twice.
+  testWidgets(
+    'a rejected configuration is not run, and each case has its own words in the popup',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 1200);
+      tester.view.devicePixelRatio = 1.0;
+
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+
+      const key = 'trackers.pornolab.maxPieceLength';
+
+      // The values the rule allows, shown as the byte count and the same size
+      // in the human form, which is what the case that names them lists.
+      final values = expressiblePieceLengths()
+          .map((bytes) => '$bytes (${humanFileSize(bytes.toString())})')
+          .join(', ');
+
+      final cases = [
+        (TrackerConfigProblem.notReadable, '', l10n.configNotReadable),
+        (TrackerConfigProblem.notJson, '', l10n.configNotJson),
+        (TrackerConfigProblem.missingKey, key, l10n.configMissingKey(key)),
+        (TrackerConfigProblem.wrongShape, key, l10n.configWrongShape(key)),
+        (
+          TrackerConfigProblem.notExpressible,
+          key,
+          l10n.configNotExpressible(key, values),
+        ),
+        (
+          TrackerConfigProblem.unknownTracker,
+          'trackers.shelfservice',
+          l10n.configUnknownTracker('trackers.shelfservice'),
+        ),
+        (TrackerConfigProblem.writeFailed, '', l10n.configWriteFailed),
+      ];
+
+      for (final (problem, detail, words) in cases) {
+        await tester.pumpWidget(const SizedBox());
+
+        final mkbrr = _FakeMkbrr(const MkbrrCreated(path: 'out.torrent'));
+
+        await tester.pumpWidget(
+          app(
+            mkbrr: mkbrr,
+            opener: _FakePathOpener(const PathOpened()),
+            release: release,
+            rules: TrackerConfigRejected(problem: problem, detail: detail),
+          ),
+        );
+
+        await tester.tap(find.text(l10n.torrentButton));
+        await tester.pumpAndSettle();
+
+        expect(mkbrr.calls, isEmpty, reason: 'the case is $problem');
+        expect(
+          find.byType(AlertDialog),
+          findsOneWidget,
+          reason: 'the case is $problem',
+        );
+        expect(
+          find.text(l10n.configErrorTitle),
+          findsOneWidget,
+          reason: 'the case is $problem',
+        );
+        expect(
+          find.text(words),
+          findsOneWidget,
+          reason: 'the case is $problem',
+        );
+
+        await tester.tap(find.text(l10n.close));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(words),
+          findsNothing,
+          reason: 'the case is $problem, and the popup is what said it',
+        );
+      }
+    },
+  );
+
+  // The words for the case that lists values show them as the byte count with
+  // the same size in the human form, so one of them can be written into the
+  // file as it is read. The text the test expects is built from the exponent
+  // range itself, so it is not the same expression the section uses, and every
+  // value the popup shows is checked against the rule the reader applies: the
+  // words and the rule cannot disagree about what is allowed.
+  testWidgets(
+    'the case that lists values shows each as the byte count and the human size',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 1200);
+      tester.view.devicePixelRatio = 1.0;
+
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+
+      const key = 'trackers.pornolab.maxPieceLength';
+
+      final shown = [
+        for (
+          var exponent = firstPieceLengthExponent;
+          exponent <= lastPieceLengthExponent;
+          exponent++
+        )
+          '${1 << exponent} (${humanFileSize((1 << exponent).toString())})',
+      ];
+
+      expect(
+        shown.first,
+        '65536 (64.0 KiB)',
+        reason: 'the first value the rule allows',
+      );
+      expect(
+        shown.last,
+        '134217728 (128.0 MiB)',
+        reason: 'the last value the rule allows',
+      );
+
+      final values = shown.join(', ');
+
+      final mkbrr = _FakeMkbrr(const MkbrrCreated(path: 'out.torrent'));
+
+      await tester.pumpWidget(
+        app(
+          mkbrr: mkbrr,
+          opener: _FakePathOpener(const PathOpened()),
+          release: release,
+          rules: TrackerConfigRejected(
+            problem: TrackerConfigProblem.notExpressible,
+            detail: key,
+          ),
+        ),
+      );
+
+      await tester.tap(find.text(l10n.torrentButton));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.configNotExpressible(key, values)), findsOneWidget);
+
+      // What the popup lists is what the rule accepts, so a value shown as
+      // allowed is a value the reader would take.
+      for (final value in values.split(', ')) {
+        expect(
+          isExpressiblePieceLength(int.parse(value.split(' ').first)),
+          isTrue,
+          reason: 'the popup shows $value as allowed',
+        );
+      }
+    },
+  );
+
+  // The popup is capped at 1000 px like the other popups, so the list of values
+  // it names is lines rather than a popup as wide as the window.
+  testWidgets('the popup is capped at 1000 px wide', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1200);
+    tester.view.devicePixelRatio = 1.0;
+
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+
+    const key = 'trackers.pornolab.maxPieceLength';
+
+    await tester.pumpWidget(
+      app(
+        mkbrr: _FakeMkbrr(const MkbrrCreated(path: 'out.torrent')),
+        opener: _FakePathOpener(const PathOpened()),
+        release: release,
+        rules: TrackerConfigRejected(
+          problem: TrackerConfigProblem.notExpressible,
+          detail: key,
+        ),
+      ),
+    );
+
+    await tester.tap(find.text(l10n.torrentButton));
+    await tester.pumpAndSettle();
+
+    // The box the dialog builds from the constraints it is given, which is the
+    // one inside the popup: the other ConstrainedBox with this width is the
+    // section cap the widget is built inside.
+    expect(
+      tester
+          .getSize(
+            find.descendant(
+              of: find.byType(AlertDialog),
+              matching: find.byWidgetPredicate(
+                (widget) =>
+                    widget is ConstrainedBox &&
+                    widget.constraints.maxWidth == 1000,
+              ),
+            ),
+          )
+          .width,
+      1000,
+    );
+  });
+
+  // The file the section is about is the one a run would write, and a run the
+  // configuration refused wrote nothing, so the notice the editor is not told
+  // for it.
+  testWidgets(
+    'a run the configuration refused does not make the notice a run makes',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 1200);
+      tester.view.devicePixelRatio = 1.0;
+
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+
+      var notices = 0;
+
+      await tester.pumpWidget(
+        app(
+          mkbrr: _FakeMkbrr(const MkbrrCreated(path: 'out.torrent')),
+          opener: _FakePathOpener(const PathOpened()),
+          release: release,
+          onFileWritten: () => notices++,
+          rules: const TrackerConfigRejected(
+            problem: TrackerConfigProblem.notJson,
+            detail: '',
+          ),
+        ),
+      );
+
+      await tester.tap(find.text(l10n.torrentButton));
+      await tester.pumpAndSettle();
+
+      expect(notices, 0);
+    },
+  );
 
   testWidgets(
     'the Create button is below the private checkbox, and there is no bar before a run',

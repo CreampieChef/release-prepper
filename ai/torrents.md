@@ -30,7 +30,10 @@ from a picked folder is named after the release. `--output` is passed explicitly
 because the tool's default is `<source basename>.torrent` written in the working
 directory, and `ToolRunner` does not set one (`ai/bundled_native_tools.md`).
 
-The app passes no tracker, comment, or piece length. It does not retry.
+The app passes no tracker or comment. It passes the piece length as the rule
+§The rules a tracker has states, as 2^n, and passes nothing when the tracker has
+no rule for it, which is the tool's unlimited. A run whose rules cannot be read
+is not started at all. It does not retry.
 
 The file is an output, not a record: nothing is written to `release.json` or
 `images.json`, so the app keeps no state for it and a run writes over whatever
@@ -41,6 +44,66 @@ flag). The other recorded value belongs to another feature: the path its post
 wrote the tracker's file at, `trackerTorrentFile`, because a release opened
 again cannot otherwise say which file the post wrote, and that path is what the
 editor's heading opens (`ai/pornolab_upload.md` §6, §11).
+
+## The rules a tracker has
+
+Each tracker has its own rules for the file the app builds. PornoLab's are a
+maximum piece length of 16 MiB and a maximum file size of 1 MiB. They are stored
+in `tracker_config.json` in the app data directory (`ai/doc.md` §7), the app's
+first file the user can change without building the app again, so a rule the
+site changes is changed there rather than in the code.
+
+The rules the app knows for the trackers it knows are in
+`lib/service/tracker/tracker_config.dart`, and they are what the file is written
+with when it is not there and what a file that can be read but does not name a
+tracker falls back to: the file is an override rather than the whole answer. The
+file changes the values of rules the app has; it cannot add one, so a block
+lists only the keys the app knows for that tracker and every one of them has to
+be there. A value is a whole number of bytes, and for the piece length key the
+shape the format states is stricter: it has to be a power of two with an
+exponent between 16 and 27, because that is the form the tool takes and a call
+cannot state anything else. The two ends of that range are the constants the
+values are built from, so a rule and the list of values it allows are one thing
+rather than two, and the words for a value outside the range name the values it
+could have been instead of describing the shape — a list is something a value
+can be read out of, since the file is written as byte counts. The file size key
+has no such rule, because nothing turns it into 2^n. A file that is missing a
+key, or states a value the format cannot mean, or names a tracker this version
+does not know, is rejected as a whole rather than read in part, and a rejected
+file is left as the user wrote it rather than rewritten.
+
+A rejected file is not read as the app's rules either, because a value it states
+is not a value the app could act on: the run that needed the rules is refused,
+and what is wrong is said as what it is — the case, and the key the file got
+wrong. The reader states which case a file can fail to be, and the words for
+each case are the section's, as the words for every result are. A config problem
+is said in a popup rather than as a line in the section: no run happened, so
+there is no bar a line could belong to, and what is wrong is a change the user
+has to make to a file, which is what a popup is for. Nothing is kept in the
+section after the popup is closed, because the popup is the answer.
+
+The first read writes the file with the rules the app knows, so there is
+something to change, and that is the only point the feature writes.
+
+The rules are read once, on the first use, and the answer is kept for the life
+of the app, so a change made to the file is what the next start uses rather
+than what the next run uses, and a change needs a restart.
+
+What the rules decide when a run is made:
+
+- A piece length not above the tracker's maximum, asked for as 2^n with the
+  exponent the value has, since the shape rule above is what makes a value one
+  the tool can be asked for. No rule is no flag, which is the tool's unlimited.
+- A piece length large enough that the file the run writes is under the
+  maximum file size. A file is the pieces' hashes plus the rest of the info
+  dictionary, so for one release the cap on the file says a piece cannot be
+  smaller than the release divided by the file — a minimum that belongs to one
+  release rather than to the tracker, so it is not stored as a rule.
+- A release that cannot meet both is said as what it is: a run that cannot
+  make a file the tracker would accept is not a run that makes one anyway.
+
+The two are maxima, so a smaller piece is always allowed, and nothing here
+chooses a length for a release that fits under both.
 
 ## Progress
 
@@ -102,11 +165,17 @@ the notice is about what a run wrote.
 
 Below the title row is the Private flag row, drawn only when the flag applies to
 something (§The Private flag), then the Create button, then the bar and the
-percentage, then the rate and
-the time left as two labelled lines, then what the run ended with — the path
-written, or the reason it did not. A line is drawn only when the tool reported that
-field. The outcome is said in the section rather than in a snackbar, because the
-section is already the thing that shows the run.
+percentage, then the rate and the time left as two labelled lines, then what the
+run ended with — the path written, or the reason it did not. A line is drawn
+only when the tool reported that field. The outcome is said in the section
+rather than in a snackbar, because the section is already the thing that shows
+the run. A config problem is the exception: no run happened, so there is no bar
+a line could belong to, and its words are shown as the popup with Close, as the
+house shows a failure the user has to act on (§The rules a tracker has). Nothing
+in the section keeps them after the popup is closed. The popup is capped at
+`popupMaxWidth`, as the rule `ai/doc.md` §2 states: a dialog given no
+constraints of its own is limited only by the screen, and the list of values one
+case names is longer than the cap, so it is shown as lines.
 
 A release opened again can already have the file. The app records nothing for
 it, so the file on disk is the only thing that says a run happened, and the

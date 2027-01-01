@@ -48,6 +48,7 @@ import 'package:release_prepper/service/stashdb/domain_map.dart';
 import 'package:release_prepper/service/template/template_renderer.dart';
 import 'package:release_prepper/service/template/template_store.dart';
 import 'package:release_prepper/service/torrent/torrent_path.dart';
+import 'package:release_prepper/service/tracker/tracker_config_store.dart';
 import 'package:release_prepper/service/videos/image_generator.dart';
 import 'package:release_prepper/service/videos/video_scanner.dart';
 
@@ -57,6 +58,7 @@ import 'test_fields.dart';
 import 'test_font_store.dart';
 import 'test_photo.dart';
 import 'test_runner.dart';
+import 'test_waits.dart';
 
 // The editor also draws the Upload section's hoster icons, and those are
 // `Image` widgets too, so a test that looks at one of the boxes has to look
@@ -137,14 +139,20 @@ List<SingleChildWidget> imageGeneratorProviders() => [
 ];
 
 // The editor renders the Torrent section, so every test that builds it has to
-// provide its tool and the opener its link and the heading's buttons use. The
-// test runner resolves nothing, so a call through the tool says it is not
-// present, and the test binding has no OS handler, so an opener answers with
-// what the test gives it. None of these tests reach the Create button, and the
-// torrent behaviour is in `test/torrent_section_test.dart`.
+// provide its tool, the opener its link and the heading's buttons use, and the
+// rules store its runs read. The test runner resolves nothing, so a call
+// through the tool says it is not present, and the test binding has no OS
+// handler, so an opener answers with what the test gives it. The store is
+// pointed at the temp directory, as the tests point it elsewhere, and none of
+// these tests reach the Create button, so nothing reads it; the torrent
+// behaviour is in `test/torrent_section_test.dart`.
 List<SingleChildWidget> torrentProviders({PathOpener? pathOpener}) => [
   Provider<Mkbrr>(create: (_) => Mkbrr(runner: testRunner())),
   Provider<PathOpener>(create: (_) => pathOpener ?? const PathOpener()),
+  Provider<TrackerConfigStore>(
+    create: (_) =>
+        TrackerConfigStore(appDirectory: () async => Directory.systemTemp),
+  ),
 ];
 
 // The two openers call the OS handlers, which the test binding cannot answer
@@ -1185,27 +1193,12 @@ void main() {
   // A scan and a pick run on another isolate and write files, so a test that
   // clicks one can only wait for it inside `runAsync`, where the event loop is
   // real, and with a bound: a fixed delay is what fails when the whole suite
-  // runs at once (`test/photosets_test.dart`). What this test waits for is a
-  // state rather than a widget, because the states are what the runs reach:
-  // Pick being enabled is the end of a scan, and what the Upload section shows
-  // is the end of the notice a pick sent. A run that never reaches it is the
+  // runs at once (`test/test_waits.dart`). What these tests wait for is a state
+  // rather than a widget, because the states are what the runs reach: Pick
+  // being enabled is the end of a scan, and what the Upload section shows is
+  // the end of the notice a pick sent. A run that never reaches it is the
   // failure this test is about, so it reports the bound rather than passing by
   // luck.
-  Future<bool> waitUntil(WidgetTester tester, bool Function() condition) async {
-    final deadline = DateTime.now().add(const Duration(seconds: 10));
-
-    while (DateTime.now().isBefore(deadline)) {
-      await tester.pump();
-
-      if (condition()) {
-        return true;
-      }
-
-      await Future.delayed(const Duration(milliseconds: 10));
-    }
-
-    return false;
-  }
 
   // Pick is disabled until a scan has run, so its button being enabled is the
   // end of the scan.
@@ -1345,19 +1338,26 @@ void main() {
 
       expect(tabManager.tabs.single.hasUnsavedChanges, isTrue);
 
+      late final Map<String, dynamic> saved;
+
       await tester.runAsync(() async {
         await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
         await tester.sendKeyDownEvent(LogicalKeyboardKey.keyS);
         await tester.sendKeyUpEvent(LogicalKeyboardKey.keyS);
         await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-        await Future.delayed(const Duration(milliseconds: 100));
-      });
 
-      late final Map<String, dynamic> saved;
+        // The save is real IO, and its end is the flag being cleared, which the
+        // controller does after the write returns. Waiting for the file instead
+        // would be satisfied half way through the write, before the flag is
+        // cleared, so the wait is on the end of the save.
+        await waitUntil(
+          tester,
+          () => !tabManager.tabs.single.hasUnsavedChanges,
+          'the save clearing the tab flag',
+        );
 
-      await tester.runAsync(() async {
         saved = jsonDecode(
-          await File(p.join(directory.path, 'release.json')).readAsString(),
+          File(p.join(directory.path, 'release.json')).readAsStringSync(),
         ) as Map<String, dynamic>;
       });
 
@@ -1651,8 +1651,16 @@ void main() {
       await tester.runAsync(() async {
         await tester.enterText(find.byKey(sourceRowKey), video.path);
         await tester.testTextInput.receiveAction(TextInputAction.done);
-        await Future.delayed(const Duration(milliseconds: 100));
-        await tester.pump();
+
+        // The size is what the probe answers with, so the field shows it only
+        // after the real read.
+        await waitUntil(
+          tester,
+          () =>
+              fieldOf(tester, 'fileSize').controller?.text ==
+              '9.5 GiB (10200000000 bytes)',
+          'the field showing the size the probe reported',
+        );
       });
 
       expect(release.fields.value('fileSize'), '10200000000');
@@ -1872,8 +1880,10 @@ void main() {
     await tester.runAsync(() async {
       await tester.enterText(find.byKey(sourceRowKey), video.path);
       await tester.testTextInput.receiveAction(TextInputAction.done);
-      await Future.delayed(const Duration(milliseconds: 100));
-      await tester.pump();
+
+      // The box shows the image only when the file the tool wrote is on disk,
+      // so that is the state the test waits for.
+      await waitUntilFound(tester, boxImage());
     });
 
     expect(boxImage(), findsOneWidget);
@@ -1978,11 +1988,14 @@ void main() {
     await openEditor(tester, release);
 
     await tester.runAsync(() async {
-      await tester.tap(
+      await tapInView(
+        tester,
         find.descendant(of: videoBox(tester), matching: find.byType(InkWell)),
       );
-      await Future.delayed(const Duration(milliseconds: 100));
-      await tester.pump();
+
+      // The picker is asked on the real event loop, so the call is the state to
+      // wait for.
+      await waitUntil(tester, () => picker.calls == 1, 'the box being picked');
     });
 
     expect(
@@ -2105,11 +2118,17 @@ void main() {
 
     expect(find.byTooltip('Remove image'), findsOneWidget);
 
-    // Removing it takes the file away, so the box shows nothing again.
+    // Removing it takes the file away, so the box shows nothing again. The file
+    // going is the state to wait for, and the frame the wait pumps is what
+    // shows the box without it.
     await tester.runAsync(() async {
-      await tester.tap(find.byTooltip('Remove image'));
-      await Future.delayed(const Duration(milliseconds: 100));
-      await tester.pump();
+      await tapInView(tester, find.byTooltip('Remove image'));
+
+      await waitUntil(
+        tester,
+        () => !File(p.join(directory.path, '_rp_poster.jpg')).existsSync(),
+        'the poster file being removed',
+      );
     });
 
     expect(boxImage(), findsNothing);
@@ -2224,12 +2243,10 @@ void main() {
       // The paste button returns when the write ends, so the cache and
       // generation assertions below run after the write (`ai/doc.md` §9).
       await tester.tap(find.byTooltip('Paste from URL'));
-      expect(
-        await waitUntil(
-          tester,
-          () => find.byTooltip('Paste from URL').evaluate().isNotEmpty,
-        ),
-        isTrue,
+      await waitUntil(
+        tester,
+        () => find.byTooltip('Paste from URL').evaluate().isNotEmpty,
+        'the paste write ending, which is the button working again',
       );
 
       // The fake tool writes a different image at the same path.
@@ -2318,9 +2335,15 @@ void main() {
     );
 
     await tester.runAsync(() async {
-      await tester.tap(find.byTooltip('Paste from URL'));
-      await Future.delayed(const Duration(milliseconds: 100));
-      await tester.pump();
+      await tapInView(tester, find.byTooltip('Paste from URL'));
+
+      // The record the write path took is what the section shows as its list,
+      // so the list appearing is the end of the write.
+      await waitUntil(
+        tester,
+        () => find.byType(LinearProgressIndicator).evaluate().isNotEmpty,
+        'the poster record reaching the Upload section',
+      );
     });
 
     expect(
@@ -2380,9 +2403,14 @@ void main() {
     expect(find.byType(LinearProgressIndicator), findsWidgets);
 
     await tester.runAsync(() async {
-      await tester.tap(find.byTooltip('Remove image'));
-      await Future.delayed(const Duration(milliseconds: 100));
-      await tester.pump();
+      await tapInView(tester, find.byTooltip('Remove image'));
+
+      // The record going is what the section shows as the notice again, so the
+      // notice is the end of the removal.
+      await waitUntilFound(
+        tester,
+        find.text('Add a poster and generate screenshots first'),
+      );
     });
 
     expect(
@@ -2446,19 +2474,13 @@ void main() {
     await tester.runAsync(() async {
       await tester.tap(find.byKey(const ValueKey('photosetScanButton')));
 
-      expect(await waitUntil(tester, () => pickEnabled(tester)), isTrue);
+      await waitUntil(tester, () => pickEnabled(tester), 'the end of the scan');
 
       await tester.tap(find.byKey(const ValueKey('photosetPickButton')));
 
-      expect(
-        await waitUntil(
-          tester,
-          () => find
-              .byKey(const ValueKey('pickOptionsDialog'))
-              .evaluate()
-              .isNotEmpty,
-        ),
-        isTrue,
+      await waitUntilFound(
+        tester,
+        find.byKey(const ValueKey('pickOptionsDialog')),
       );
 
       await tester.tap(find.byKey(const ValueKey('pickConfirmButton')));
@@ -2468,10 +2490,10 @@ void main() {
       // before it: the records a run wrote are not in `images.json` until the
       // run ends, so the placeholder is still what the section shows while it
       // goes.
-      expect(
-        await waitUntil(tester, () => hosters.evaluate().isNotEmpty),
-        isTrue,
-        reason: 'the run that recorded the photos reached the Upload section',
+      await waitUntil(
+        tester,
+        () => hosters.evaluate().isNotEmpty,
+        'the run that recorded the photos reaching the Upload section',
       );
 
       expect(placeholder, findsNothing);
@@ -5061,10 +5083,12 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.runAsync(() async {
-      await tester.tap(generate);
-      await Future.delayed(const Duration(milliseconds: 200));
+      await tapInView(tester, generate);
+
+      // The generation is real IO, so the row it writes is what the test waits
+      // for.
+      await waitUntilFound(tester, find.text('Cast is required.'));
     });
-    await tester.pump();
 
     // The row shows the words for the problem, the same ones the message
     // shows. The message is the joined lines, so this finds the row rather
@@ -5126,9 +5150,12 @@ void main() {
 
     await tester.runAsync(() async {
       await tester.enterText(find.byKey(const ValueKey('cast')), 'Jane Doe');
-      await Future.delayed(const Duration(milliseconds: 200));
+
+      // Typing makes what the section shows stale, and the message file goes
+      // with it, which is real IO. The placeholder coming back is the point the
+      // invalidation reached the section.
+      await waitUntilFound(tester, find.text('Nothing generated yet.'));
     });
-    await tester.pump();
 
     // An empty box is not drawn: the section shows its placeholder instead,
     // which is what an empty message looks like.

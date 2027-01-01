@@ -23,6 +23,8 @@ import 'package:release_prepper/service/images/image_dimensions.dart';
 import 'package:release_prepper/service/photosets/directory_reader.dart';
 import 'package:release_prepper/service/photosets/photoset_scanner.dart';
 
+import 'test_waits.dart';
+
 void main() {
   // The release folder and the picked folder are two places, because that is
   // what the app is being exercised against: the images are copied from the
@@ -105,61 +107,20 @@ void main() {
     tabId: tabId,
   );
 
-  // The same bound as the other feature tests: the wait is on what the run
-  // shows, and a run that does not finish within it fails rather than passing
-  // by luck. A test that looks at what a run shows while it is going waits on
-  // the count its progress row says, so it uses `waitUntil` by itself. Both
-  // only work inside `runAsync`, because the scan reads on another isolate and
-  // the event loop is only real there.
-  Future<void> waitUntil(WidgetTester tester, Finder until) async {
-    final deadline = DateTime.now().add(const Duration(seconds: 10));
-
-    while (DateTime.now().isBefore(deadline)) {
-      await tester.pump();
-
-      if (until.evaluate().isNotEmpty) {
-        return;
-      }
-
-      await Future.delayed(const Duration(milliseconds: 10));
-    }
-
-    throw StateError(
-      '${until.describeMatch(Plurality.one)} did not appear within 10 seconds',
-    );
-  }
-
-  // The same wait for the other direction: what a run takes away. A run's end
-  // is what the widget shows when it is over, so a test that asserts what a run
-  // leaves behind has to wait for that rather than for the last report before
-  // it — the last report is not the end, and the two are not the same moment.
-  Future<void> waitUntilGone(WidgetTester tester, Finder until) async {
-    final deadline = DateTime.now().add(const Duration(seconds: 10));
-
-    while (DateTime.now().isBefore(deadline)) {
-      await tester.pump();
-
-      if (until.evaluate().isEmpty) {
-        return;
-      }
-
-      await Future.delayed(const Duration(milliseconds: 10));
-    }
-
-    throw StateError(
-      '${until.describeMatch(Plurality.one)} was still there after 10 seconds',
-    );
-  }
-
+  // The waits are the shared ones in `test/wait_until.dart`, on what the run
+  // shows or takes away, with a bound. A test that looks at what a run shows
+  // while it is going waits on the count its progress row says, so it uses the
+  // finder wait by itself. Both only work inside `runAsync`, because the scan
+  // reads on another isolate and the event loop is only real there.
   Future<void> clickAndWait(
     WidgetTester tester,
     Finder trigger,
     Finder until,
   ) async {
     await tester.runAsync(() async {
-      await tester.tap(trigger);
+      await tapInView(tester, trigger);
 
-      await waitUntil(tester, until);
+      await waitUntilFound(tester, until);
     });
   }
 
@@ -464,7 +425,7 @@ void main() {
     await tester.runAsync(() async {
       await tester.tap(find.text('Scan'));
 
-      await waitUntil(tester, find.text('Images copied: 1 / 2'));
+      await waitUntilFound(tester, find.text('Images copied: 1 / 2'));
 
       // The row is drawn while the run is going, so it is there in this window.
       expect(find.byType(ProgressRow), findsOneWidget);
@@ -473,7 +434,7 @@ void main() {
       expect(find.text('b.png'), findsNothing);
 
       // The tile for the second image is there when its file is copied.
-      await waitUntil(tester, find.text('b.png'));
+      await waitUntilFound(tester, find.text('b.png'));
 
       // Then the end of the run, which is the last thing it changes: the row
       // for a run that is not going is not drawn, and that is what the

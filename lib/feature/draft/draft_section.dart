@@ -11,6 +11,7 @@ import '../release/field_validation.dart';
 import '../release/release.dart';
 import '../release/release_fields.dart';
 import '../settings/settings_controller.dart';
+import '../section_layout.dart';
 import '../section_title.dart';
 import 'draft_controller.dart';
 
@@ -442,9 +443,9 @@ class _DraftSectionState extends State<DraftSection> {
 /// The popup a post is asked for (`ai/pornolab_upload.md` §5). It names the
 /// forum the post goes to and the title it carries, because the result cannot
 /// be taken back and the user decides about values they may have changed since
-/// the last run. It is capped at 1000 px, as the Stash popup is: a dialog with
-/// no constraints of its own is limited only by the screen, and the title it
-/// names can be as long as a title gets.
+/// the last run. It is capped at the shared popup width (`ai/doc.md` §2): a
+/// dialog with no constraints of its own is limited only by the screen, and the
+/// title it names can be as long as a title gets.
 ///
 /// The checkbox is what makes the answer an agreement, and it is the user's own
 /// statement: that the draft is verified and is to be uploaded as it is, and
@@ -471,7 +472,7 @@ class _PublishPopupState extends State<_PublishPopup> {
     return AlertDialog(
       // Capped as the class docstring says, so a long title is shown as lines
       // rather than as a popup as wide as the window.
-      constraints: const BoxConstraints(maxWidth: 1000),
+      constraints: const BoxConstraints(maxWidth: popupMaxWidth),
       title: Text(l10n.publishTitle),
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

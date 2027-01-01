@@ -56,6 +56,54 @@ void main() {
     },
   );
 
+  test('a maximum piece length is asked for as the exponent of 2^n', () async {
+    final runner = _FakeRunner(const ToolRunSuccess(stdout: '', stderr: ''));
+
+    await Mkbrr(runner: runner).create(
+      releaseDirectory: '/tmp/x',
+      sourcePath: '/release/two.bin',
+      outputPath: '/release/name.torrent',
+      onProgress: (_) {},
+      maxPieceLength: 16 * 1024 * 1024,
+    );
+
+    expect(runner.calls.first, [
+      'create',
+      '/release/two.bin',
+      '--private=true',
+      '--output',
+      '/release/name.torrent',
+      '--max-piece-length',
+      '24',
+    ]);
+  });
+
+  // The values here are ones the reader accepts — a power of two with an
+  // exponent in the range the tool takes — because that is the shape the format
+  // states for the key, and the reader is what tests that shape
+  // (`test/tracker_config_test.dart`).
+  test(
+    'no rule is no flag, so the tool picks the piece length itself',
+    () async {
+      final runner = _FakeRunner(const ToolRunSuccess(stdout: '', stderr: ''));
+
+      await Mkbrr(runner: runner).create(
+        releaseDirectory: '/tmp/x',
+        sourcePath: '/release/two.bin',
+        outputPath: '/release/name.torrent',
+        onProgress: (_) {},
+      );
+
+      expect(runner.calls.first, [
+        'create',
+        '/release/two.bin',
+        '--private=true',
+        '--output',
+        '/release/name.torrent',
+      ]);
+    },
+  );
+
   test('the version call is the version subcommand', () async {
     final runner = _FakeRunner(const ToolRunSuccess(stdout: '', stderr: ''));
 

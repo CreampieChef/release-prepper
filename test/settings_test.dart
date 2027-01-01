@@ -19,6 +19,7 @@ import 'package:release_prepper/service/network/pornolab_client.dart';
 
 import 'fake_pornolab_client.dart';
 import 'fake_secret_store.dart';
+import 'test_waits.dart';
 
 void main() {
   late Directory directory;
@@ -53,6 +54,30 @@ void main() {
   Map<String, dynamic> readFile() => jsonDecode(
     File(p.join(directory.path, 'settings.json')).readAsStringSync(),
   ) as Map<String, dynamic>;
+
+  // The same file as the check inside a wait sees it. A wait cannot read a file
+  // that is not written yet, and a file the app is writing can be read half way
+  // through the write, so this answers with nothing for a file that is not
+  // there or not complete yet: a value that is present and complete is the
+  // state the wait can be satisfied by. The assertion after the wait is the one
+  // that says what the write has to be, and it is reached only after a complete
+  // write.
+  Map<String, dynamic>? settingsNow() {
+    final file = File(p.join(directory.path, 'settings.json'));
+
+    if (!file.existsSync()) return null;
+
+    try {
+      return jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  // One key of that file, so a test that asserts one can ask for it inside a
+  // wait. A map in the file is not equal to the map the test writes, because
+  // `==` on maps is identity, so a test that wants one compares a key of it.
+  Object? settingNow(String key) => settingsNow()?[key];
 
   // The page is built inside the provider so a test can remove the page while
   // the provider stays: that is what closing the tab does, and it is the point
@@ -612,10 +637,15 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('appLanguage')));
       await tester.pump();
 
-      await tester.tap(find.text('Russian'));
-      await tester.pump();
+      await tapInView(tester, find.text('Russian'));
 
-      await Future.delayed(const Duration(milliseconds: 100));
+      // The setting is written with real IO, so the test waits for the file to
+      // carry it.
+      await waitUntil(
+        tester,
+        () => settingNow('language') == 'ru',
+        'the settings file with the language',
+      );
     });
 
     expect(readFile()['language'], 'ru');
@@ -644,7 +674,12 @@ void main() {
         await tester.testTextInput.receiveAction(TextInputAction.done);
         await tester.pump();
 
-        await Future.delayed(const Duration(milliseconds: 100));
+        // The commit writes the file with real IO.
+        await waitUntil(
+          tester,
+          () => settingNow('defaultReleaseDirectory') == '/home/test/Releases',
+          'the settings file with the directory',
+        );
       });
 
       expect(readFile()['defaultReleaseDirectory'], '/home/test/Releases');
@@ -735,22 +770,29 @@ void main() {
       }
 
       await tester.runAsync(() async {
-        await tester.tap(find.byKey(const ValueKey('defaultTorrentPrivate')));
+        await tapInView(
+          tester,
+          find.byKey(const ValueKey('defaultTorrentPrivate')),
+        );
         await tester.pump();
 
-        await Future.delayed(const Duration(milliseconds: 100));
+        // The commit writes the file with real IO.
+        await waitUntil(
+          tester,
+          () => settingNow('defaultTorrentPrivate') == false,
+          'the settings file with the flag',
+        );
       });
 
       expect(readFile()['defaultTorrentPrivate'], false);
       expect(settings.settings.defaultTorrentPrivate, isFalse);
 
       // The page shows the model, so a change made through the controller is
-      // what the page shows, as the login row is.
-      await tester.runAsync(() async {
-        await settings.setDefaultIncludeAppSignature(false);
-
-        await Future.delayed(const Duration(milliseconds: 100));
-      });
+      // what the page shows, as the login row is. The controller call is
+      // awaited, so the write is done when it returns and no wait is needed.
+      await tester.runAsync(
+        () => settings.setDefaultIncludeAppSignature(false),
+      );
 
       await tester.pump();
 
@@ -791,10 +833,18 @@ void main() {
       );
 
       await tester.runAsync(() async {
-        await tester.tap(find.byKey(const ValueKey('allowPlainSecrets')));
+        await tapInView(
+          tester,
+          find.byKey(const ValueKey('allowPlainSecrets')),
+        );
         await tester.pump();
 
-        await Future.delayed(const Duration(milliseconds: 100));
+        // The flag is stored by a write with real IO.
+        await waitUntil(
+          tester,
+          () => settingNow('allowPlainSecrets') == true,
+          'the settings file with the flag',
+        );
       });
 
       expect(readFile()['allowPlainSecrets'], true);
@@ -808,7 +858,11 @@ void main() {
         await tester.testTextInput.receiveAction(TextInputAction.done);
         await tester.pump();
 
-        await Future.delayed(const Duration(milliseconds: 100));
+        await waitUntil(
+          tester,
+          () => (settingNow('plainSecrets') as Map?)?['stashdb'] == 'the-key',
+          'the settings file with the key',
+        );
       });
 
       expect(readFile()['plainSecrets'], {'stashdb': 'the-key'});
@@ -838,7 +892,11 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pump();
 
-      await Future.delayed(const Duration(milliseconds: 100));
+      await waitUntil(
+        tester,
+        () => secrets.values.isNotEmpty,
+        'the key reaching the credential store',
+      );
     });
 
     expect(secrets.values, {'stashdb': 'the-key'});
@@ -871,7 +929,12 @@ void main() {
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pump();
 
-      await Future.delayed(const Duration(milliseconds: 100));
+      // The commit writes the file with real IO.
+      await waitUntil(
+        tester,
+        () => settingNow('defaultReleaseDirectory') == '/home/test/Releases',
+        'the settings file with the field text',
+      );
     });
 
     expect(readFile()['defaultReleaseDirectory'], '/home/test/Releases');
@@ -900,7 +963,13 @@ void main() {
     await tester.pumpWidget(app(settings, tabManager, showPage: false));
 
     await tester.runAsync(() async {
-      await Future.delayed(const Duration(milliseconds: 100));
+      // The write is what the page does when it is removed, so the value
+      // reaching the store is the end of it.
+      await waitUntil(
+        tester,
+        () => secrets.values.isNotEmpty,
+        'the key reaching the credential store',
+      );
     });
 
     expect(secrets.values, {'stashdb': 'the-key'});

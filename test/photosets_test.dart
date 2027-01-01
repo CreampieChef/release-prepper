@@ -33,6 +33,7 @@ import 'package:release_prepper/service/photosets/photoset_scanner.dart';
 import 'fake_tool_log.dart';
 import 'test_photo.dart';
 import 'test_runner.dart';
+import 'test_waits.dart';
 
 void main() {
   late Directory directory;
@@ -207,11 +208,11 @@ void main() {
   // time is what made these tests fail when the whole suite ran at once: under
   // load the run did not finish in time. So the wait is on what the run shows,
   // with a bound, and a run that does not finish within it fails rather than
-  // passing by luck.
+  // passing by luck. The waits are the shared ones in `test/test_waits.dart`.
   //
   // A test that looks at what a run shows while it is going — a row that is
   // only drawn while the run is running — waits on what the run reports, so it
-  // uses `waitUntil` on its own. Such a test still has to wait for the end
+  // uses the finder wait on its own. Such a test still has to wait for the end
   // before it returns, because the fixture is removed at teardown and a run
   // still reading it throws afterwards. A test that needs the run to be over
   // cannot wait for the first thing the run draws, because a run draws those
@@ -219,33 +220,15 @@ void main() {
   // `confirmPick` and `waitUntilRunEnd` do. All of these only work inside
   // `runAsync`, because the scan reads on another isolate and the event loop is
   // only real there.
-  Future<void> waitUntil(WidgetTester tester, Finder until) async {
-    final deadline = DateTime.now().add(const Duration(seconds: 10));
-
-    while (DateTime.now().isBefore(deadline)) {
-      await tester.pump();
-
-      if (until.evaluate().isNotEmpty) {
-        return;
-      }
-
-      await Future.delayed(const Duration(milliseconds: 10));
-    }
-
-    throw StateError(
-      '${until.describeMatch(Plurality.one)} did not appear within 10 seconds',
-    );
-  }
-
   Future<void> clickAndWait(
     WidgetTester tester,
     Finder trigger,
     Finder until,
   ) async {
     await tester.runAsync(() async {
-      await tester.tap(trigger);
+      await tapInView(tester, trigger);
 
-      await waitUntil(tester, until);
+      await waitUntilFound(tester, until);
     });
   }
 
@@ -263,23 +246,17 @@ void main() {
   //
   // the test has completed, because the fixture is removed at teardown.
   Future<void> waitUntilRunEnd(WidgetTester tester) async {
-    final deadline = DateTime.now().add(const Duration(seconds: 10));
-
-    while (DateTime.now().isBefore(deadline)) {
-      await tester.pump();
-
-      final pick = tester.widget<FilledButton>(
-        find.byKey(const ValueKey('photosetPickButton')),
-      );
-
-      if (pick.onPressed != null) {
-        return;
-      }
-
-      await Future.delayed(const Duration(milliseconds: 10));
-    }
-
-    throw StateError('Pick was not enabled within 10 seconds');
+    await waitUntil(
+      tester,
+      () =>
+          tester
+              .widget<FilledButton>(
+                find.byKey(const ValueKey('photosetPickButton')),
+              )
+              .onPressed !=
+          null,
+      'the end of the scan, which is Pick gaining its action',
+    );
   }
 
   // A test that needs a run to be over — because what it asserts next is what
@@ -288,7 +265,8 @@ void main() {
   //
   // after the run — waits for the end itself, not for the first thing the run
   //
-  // shows. Both this and `waitUntil` only work inside `runAsync`, because the
+  // shows. Both this and the finder wait only work inside `runAsync`, because
+  // the
   //
   // scan reads on another isolate and the event loop is only real there.
   Future<void> scanAndWait(WidgetTester tester) async {
@@ -748,12 +726,12 @@ void main() {
       // The count the row reports is what the scan can know before it reads
       // anything, so reaching it means the first set has been read and the
       // second is being held.
-      await waitUntil(tester, find.text('Photosets scanned: 1 / 2'));
+      await waitUntilFound(tester, find.text('Photosets scanned: 1 / 2'));
 
       expect(lineFor('set01', 0, 1), findsOneWidget);
       expect(find.byKey(ValueKey(('setLine', 'set02'))), findsNothing);
 
-      await waitUntil(tester, lineFor('set02', 0, 1));
+      await waitUntilFound(tester, lineFor('set02', 0, 1));
     });
 
     // The run is over, so the row for it is not drawn, and both lines are
@@ -1110,19 +1088,21 @@ void main() {
       p.join(directory.path, 'source'),
       releaseType: ReleaseType.singlePhotoset,
     );
-    final state = testState(release, readers: [_SlowReader(slow: 'source')]);
+    final reader = _SlowReader(slow: 'source');
+    final state = testState(release, readers: [reader]);
 
     await openPhotosets(tester, state);
 
     await tester.runAsync(() async {
-      await tester.tap(find.text('Scan'));
+      await tapInView(tester, find.text('Scan'));
 
       // The first report is the one that only gives the total, and it comes
-      //
-      // before any reading, so the section is built with a run going. The
-      // window
-      //
-      // is the reader's hold, not a guess at how long a run takes.
+      // before any reading, so the section is built with a run going. This is a
+      // fixed period, not a wait, because there is no state to wait for: for
+      // this type no row is drawn, so what the test asserts is an absence, and
+      // the run being going is what the reader's own hold guarantees — the
+      // reader is called on another isolate, so the test cannot see which set
+      // the run is on.
       await Future.delayed(const Duration(milliseconds: 200));
 
       await tester.pump();

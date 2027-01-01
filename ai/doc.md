@@ -205,6 +205,14 @@ What is left unfinished is not a compile error but missing behaviour:
   narrower. Nothing branches on the release type except which section a type
   has, and the order the page stacks is the order the navigation lists, so the
   two cannot disagree (`ai/picking.md` §7).
+  Popups are capped at `popupMaxWidth`, the second of the two widths named in
+  `lib/feature/section_layout.dart`, for the same reason: a dialog given no
+  constraints of its own is limited only by the screen, so text longer than the
+  cap is lines rather than a popup as wide as the window. That is the width a
+  popup is capped at, and a popup is made wider than it only when the user asks
+  for it. The question popups that show one short line are not capped, because
+  nothing they show is longer than the question, and a popup that shows a form
+  is capped narrower.
   The order a stacked page stacks is: Release Info, then the Source folder
   section for the types whose source is a folder, then the section that shows
   what that scan read, then Upload images, Message, Torrent, and Upload draft
@@ -359,7 +367,8 @@ What is left unfinished is not a compile error but missing behaviour:
   — by Cancel or by
   any other means — discards what it offered, and fetching again is what shows
   it again. Its title
-  is "Import from Stash DB" and it is capped at 1000 px. The poster row shows
+  is "Import from Stash DB" and it is capped at `popupMaxWidth`, the width §2
+  names for popups. The poster row shows
   its link and the
   image below it, at the width the row has and 240 px tall, fitted and kept at
   the left rather
@@ -1588,11 +1597,14 @@ lib/
                               controller; the gap below the row is the caller's,
   because the widget is
                               the row and not the section.
-    section_layout.dart sectionMaxWidth and capSectionWidth, the shared 1000 px
-                              maximum for sections without page columns. The
-                              helper caps and left-aligns its child, leaving any
-                              unused width outside. Screenshots caps only its
-                              controls; Upload and Torrent cap the whole section.
+    section_layout.dart sectionMaxWidth, capSectionWidth, and popupMaxWidth, the
+                              two shared widths §2 states: the maximum for
+                              sections without page columns, and the maximum a
+                              popup is capped at, which a popup is only made
+                              wider than when the user asks. The helper caps and
+                              left-aligns its child, leaving any unused width
+                              outside. Screenshots caps only its controls;
+                              Upload and Torrent cap the whole section.
                               Message is not capped yet.
     progress_row.dart         ProgressRow, the row a section draws while one of
                               its runs is going: the bar and the count next to
@@ -2348,7 +2360,17 @@ lib/
   modify
                                 call is given the file the app writes, so the
   one
-                                the run changes is the one the section shows
+                                the run changes is the one the section shows.
+                                The create call reads the store at the point of
+                                the run and passes the maximum piece length as
+                                the rules answer with it for the release's
+                                tracker; the conversion to 2^n is the wrapper's,
+                                so the controller passes the byte count, and no
+                                rule is passed as nothing. A file the reader
+                                rejects gates the run, so its result is the case
+                                the reader states, and a run that happened is
+                                the tool's answer: two cases, one for the gate
+                                and one for the tool.
       torrent_section.dart      TorrentSection: the title, the Private flag
                                 checkbox with the Create button below it, capped at
                                 the shared 1000 px section cap. The Private flag
@@ -2401,7 +2423,16 @@ lib/
                                 that wrote a file tells the editor at the end of
                                 it, because the Upload draft section's publish
                                 action is gated on the file being there, and the
-                                gate is read while that section builds.
+                                gate is read while that section builds. It is
+                                also where the words for a config problem are:
+                                the reader states which case a file can fail to
+                                be, and the section maps each case to its words
+                                and shows them in the error popup, capped at
+                                1000 px as the other popups are, not as a line
+                                in the section, because no run happened and
+                                there is no bar a line could belong to, and the
+                                fix is a change the user makes to the file (rule
+                                13). Nothing is kept after the popup is closed.
                                 No dirty flag of its own, not part of Ctrl+S
     message/
       message_store.dart MessageStore (load/loadSync/save/delete) for the two
@@ -2634,8 +2665,9 @@ lib/
   drawn only for a release with a stored draft link, and not for one that
   already has a topic, because a second post would be a second topic for the
   same text. Its popup names the forum and the title the post is made from, and
-  is capped at 1000 px so a title longer than the cap is lines rather than a
-  popup as wide as the window. Its confirm is gated by a checkbox whose words
+  is capped at `popupMaxWidth`, the width §2 names for popups, so a title longer
+  than the cap is lines rather than a popup as wide as the window. Its confirm
+  is gated by a checkbox whose words
   are the user's own statement about the draft: that it has been verified and is
   to be uploaded unchanged. The result cannot be taken back, so the answer is
   asked for as an agreement rather than as a click, and a dismissed popup is not
@@ -3302,7 +3334,11 @@ lib/
                                 segments, because that is the tool's format, and
   it
                                 asks for a 60 minute window rather than the
-                                runner's default (`ai/torrents.md`). modify()
+                                runner's default (`ai/torrents.md`). A maximum
+                                piece length is asked for as 2^n, with the
+                                exponent the value has, and no rule is no flag:
+                                the reader is what makes a value one the tool
+                                can be asked for. modify()
                                 changes the flag of a file that is already
   there;
                                 the reason a failed one prints is read from the
@@ -3476,6 +3512,46 @@ lib/
                                 draft feature sends it (`ai/pornolab_upload.md`
                                 §7), and a second copy of the name would be a
                                 second rule.
+    tracker/
+      tracker_config.dart       TrackerConfig: the rules one tracker has for the
+                                torrent the app builds, as the key the format
+                                writes and the byte count it states. It is a map
+                                of key to value rather than two fields, because
+                                the reading is a rule about keys: the file is
+                                asked for the keys the app has a rule for, and a
+                                value has to be put back on the key it was read
+                                from. + the rules the app knows for each
+                                tracker, which are what the file is written with
+                                when it is not there and what a file that names
+                                no tracker falls back to, never what a rejected
+                                file is read as + isExpressiblePieceLength, with
+                                the two ends of the exponent range it applies as
+                                constants, + the values those constants allow,
+                                which is what the words for a value outside the
+                                range list: built from the same constants, so
+                                the rule and the list it shows cannot disagree
+                                + the pure reader over the decoded JSON, so the
+                                rule can be tested without a file + the typed
+                                result, where rules are what only the read case
+                                answers with, since a rejected file answers with
+                                the case it is.
+      tracker_config_store.dart Reads and writes `tracker_config.json` in the
+                                app data directory (`ai/doc.md` §7). The first
+                                read writes the file with the rules the app
+                                knows, so there is something for the user to
+                                change, and that is the only point the feature
+                                writes: a read does not put a file right, and a
+                                file the reader rejects is left as the user
+                                wrote it. A file that is there but cannot be
+                                read is its own case, because the words for it
+                                name the file rather than what it says. The
+                                rules are read once per application run, on the
+                                use, and the answer is kept for the life of the
+                                app, so a change made to the file is what the
+                                next start uses rather than what the next run
+                                uses. The generation call is what reads them,
+                                and it is what the provider entry is for
+                                (`ai/torrents.md` §The rules a tracker has).
     template/
       style.dart Style: a parsed style file — key = value, one rule per
                                 line, `{content}` as the slot body, `{token}` as
@@ -5569,6 +5645,27 @@ since `cancel` is the shared one. `torrentPrivateNotReadable` is what the row
 says when the file cannot be read, and `mkbrrModifyFailed` is the reason the
 tool printed, with one String placeholder, because a modify that cannot process
 the file still exits 0 and the reason is the only thing it says.
+The config problem family (`configErrorTitle`, `configNotReadable`,
+`configNotJson`, `configMissingKey`, `configWrongShape`, `configNotExpressible`,
+`configUnknownTracker`, `configWriteFailed`) is in both files and is used by
+`torrent_section.dart`, which is what maps the cases the reader states to them
+(rule 13). The names match the enum cases, so the mapping is one switch with no
+words invented for it. The title key is the popup's, and the seven case strings
+are its content, because a config problem is a failure the user has to act on:
+it is shown with `close`, as the house shows such a failure, rather than as a
+line in the section, because no run happened and there is no bar a line could
+belong to, and nothing is kept in the section after the popup is closed. Four
+take the key the reader named as a `key` placeholder, in the shape the file
+writes it, because the key is data; the three cases that name no key have no
+placeholder and name the file itself, as the tool names are inside the strings.
+One of the four takes a second `values` placeholder, the list the piece length
+rule allows, which the section joins as the byte count and the same size in the
+human form so a value shown as allowed can be written into the file as it is
+read; the list is built from the constants the rule is built from, so the words
+cannot name a value the reader would refuse. Each says the run was not started
+and what to change, and the advice to restart is part of every one of them,
+because the rules are read once per application run and a change cannot take
+effect inside the run the message is about.
 `ffmpegNotAvailable` is shared by both image flows: it says "install it to work
 with images" rather than naming the thumbnail, so one key serves both. The
 Message family (`messageSectionTitle`, `generateMessage`,
@@ -6071,6 +6168,71 @@ with a trailing newline:
   in every reader: they are one rule with three implementations, not three
   rules. What the three were seen to agree on is recorded in
   `ai/environment.md`.
+
+`tracker_config.json` in the same directory is the rules the app uses for a
+tracker, and it is the app's first file the user can change without building the
+app again (`ai/torrents.md` §Rules). It is written pretty-printed the same way:
+
+```json
+{
+  "schema": 1,
+  "trackers": {
+    "pornolab": {
+      "maxPieceLength": 16777216,
+      "maxFileSize": 1048576
+    }
+  }
+}
+```
+
+- The tracker is named by the technical name, as in `release.json`, so a block
+  agrees with the enum the field lists, templates and icons are looked up by.
+
+- The values are byte counts, the kind of value the size field stores. A unit is
+  not part of the format: `16MB` would need a parser and a base, and the same
+  size written two ways is not one rule.
+
+- Every rule the app has for a tracker must be in the file. A key that is not
+  there, a value that is not a whole number of bytes, a key the app has no rule
+  for, or a name the app does not know rejects the whole file rather than
+  reading part of it: a config the user edits is something they wrote on
+  purpose, and half of it is not the config they wrote. A name this version does
+  not know is reported, as a manifest naming a tracker the app does not have is.
+
+- The piece length key has a stricter shape than the other byte count, because
+  the tool takes it as 2^n and refuses an exponent outside 16 to 27: the value
+  has to be a power of two with an exponent in that range, which is what the
+  call can state. The file size key has no such rule, because nothing turns it
+  into 2^n.
+
+- A file that is there but cannot be read is a case of its own, because the
+  words for it name the file rather than its contents, which is what every other
+  case names.
+
+- The rules the app knows for a tracker are in `tracker_config.dart`, so the
+  file is an override rather than the whole answer: a tracker the file does not
+  name is read as the app's rules for it. A file the reader rejects is not read
+  as those rules at all: the run that needed them is refused, and the words for
+  the case name the file and the key the file got wrong. A rule the app does not
+  have for a tracker is not a key the file can be asked for, so nothing is read
+  for it and nothing is invented.
+
+- The first read writes the file with the app's rules, because the file is the
+  thing the user is meant to change. That is the only point the feature writes:
+  a read does not put a file right, and a file the reader rejects is left as the
+  user wrote it rather than replaced with what the app would have written. A
+  file that cannot be written is reported, as the settings page reports a file
+  that was not written.
+
+- `schema` is written as `schemaVersion` and not read, as the other app-level
+  files do.
+
+- The generation call reads the rules at the point of a run, on the first use,
+  and keeps its answer for the life of the app, so a change to the file is
+  what the next start uses rather than what the next run uses, and a change
+  needs a restart (`ai/torrents.md` §The rules a tracker has). A run that a
+  rejected config gates is not started, and what the file has to change is said
+  as what it is, which is what the section shows.
 
 ---
 
@@ -6999,7 +7161,30 @@ flag — one outside `info`, one inside a nested dictionary, one inside a list �
 is skipped rather than read. The fixtures are built from the parts in
 `test/test_bencode.dart`, the file both this test and the section test use, so a
 dictionary is closed by the same rule the format has and the two fixtures cannot
-disagree. `test/mkbrr_test.dart` covers the wrapper: the arguments the spec
+disagree. `test/tracker_config_test.dart` covers the config file: the first read
+writes it with the rules the app knows and reads them, a file that states a rule
+is read as the file states it, a file the app wrote is read again as it is
+rather than written again, a rejected file is left as the user wrote it and
+answers with the case it is and the key it named rather than with rules, the
+`trackers` section is a key the format requires, a value that is not a whole
+number of bytes is not a rule, a piece length that is not a power of two is not
+the shape the format states for that key, a power of two outside the exponent
+range the tool takes is not either while the two ends of the range are, the file
+size rule is not asked to be a power of two because nothing turns it into 2^n, a
+key the app has no rule for is not the shape the format states, a tracker the
+file names that the app does not know is reported, a block that is not an object
+and a top level that is not an object are reported, a file that is there but
+cannot be read is reported as a case of its own, and a file that cannot be
+written is reported rather than swallowed. The reader is tested as a pure
+function over the decoded JSON, so the rule does not need a file, and the store
+is tested against a temp directory with the real file, as the settings and
+window record stores are. It also covers the read being once per application
+run: the second read of the same store is the first answer, not the file again,
+so a change made while the app is open is what the next start uses. The one test
+that needs a file it cannot read has POSIX permission bits as its precondition,
+which `dart:io` cannot set, so it asks `chmod` for them as the tool locator
+tests do, and is skipped where there are no such bits.
+`test/mkbrr_test.dart` covers the wrapper: the arguments the spec
 fixes — the source, `--private=` with the value the call is given, and
 `--output` with the path the app asked for rather than the tool's default; for a
 modify, the file it is asked for, `--private=` again, and the name and the
@@ -7013,6 +7198,9 @@ segment, the rate from the bracket before it and the time left from the pair
 after it, a field a segment did not have is null, a segment with no percentage
 is not progress, a segment split across two reads is still read, and the last
 segment, which has no carriage return after it, is read after the process ends.
+It also covers the piece length: the maximum is asked for as 2^n, with the
+exponent the value has, and no rule is no flag. The values the test gives are
+ones the reader accepts, which is what the config test is for.
 `test/torrent_section_test.dart` covers the section: the 1000 px section cap and
 the Create button below the Private flag checkbox, not in the title row. The bar
 and the percentage as the callback reports them, the rate
@@ -7022,7 +7210,17 @@ name, each result mapped to its message, the file already on disk when a release
 is opened again and a file named after an older release name, which is not the
 one this release would write, the link that opens the release directory and the
 message a failed open shows, and that there is no link while nothing has run and
-no file is found. It also covers the placeholder: with no source picked the
+no file is found. It also covers what a run is given and what a refused one
+says: the maximum as the store answers with it, not as the app knows it; a
+rejected configuration is not run at all, and each case the reader states has
+its own words, shown as the popup with its title and Close rather than as a
+line in the section, and nothing is left in the section once the popup is
+closed; the case that lists the values the rule allows shows each as the byte
+count with the same size in the human form, and every value it shows is
+checked against the rule so the words cannot name a value the reader would
+refuse; the popup is capped at 1000 px like the other popups; and the notice a
+run makes is not made for a run that never started.
+It also covers the placeholder: with no source picked the
 title row has no button, draws no flag row (rule 14), and the section says what
 has to be picked first, with the wording the release type decides — a file for a
 single video, a folder for a pack — and that the button appears when the editor
@@ -7056,20 +7254,48 @@ called on another isolate, and a fake-async zone cannot await one, so the scan
 is run inside `tester.runAsync` there too (`test/photosets_test.dart`,
 `test/image_folder_test.dart`). A test that looks at what a run shows while it
 is going — the progress row, which is drawn only while a run runs — waits on
-what the run reports, with the same bound, and the reader it is given is one
-that waits on the second item so that the state between two reports is what the
-test sees rather than what it races. A test that needs a run to be over waits
-for the end of the run, not for the first thing the run draws: the only thing a
-run draws while it goes is its progress row, so a wait satisfied by that leaves
-the run going while the test asserts what the run does at its end, and such a
-test passes by luck rather than because the run finished. The end is observable
-as the point the widget is at when it is over — the progress row is no longer
-drawn, or a button that only works after a run gains its action — and a wait on
-that is what the tests use. The end of a run is one synchronous block in the
-widget, so once it is observable, everything the run did at its end is there
-too. The video pack generation helper and the poster paste test use those
-bounded waits instead of a fixed delay, because the full suite can run under
-load (`test/video_pack_test.dart`, `test/release_editor_test.dart`). `dart_test.yaml`
+what the run reports, and the reader it is given is one that holds on the
+second item so that the state between two reports is what the test sees rather
+than what it races. A test that needs a run to be over waits for the end of
+the run, not for the first thing the run draws: the only thing a run draws
+while it goes is its progress row, so a wait satisfied by that leaves the run
+going while the test asserts what the run does at its end, and such a test
+passes by luck rather than because the run finished. The end is observable as
+the point the widget is at when it is over — the progress row is no longer
+drawn, or a button that only works after a run gains its action — and the wait
+is on that, or on the state the test then asserts. The end of a run is one
+synchronous block in the widget, so once it is observable, everything the run
+did at its end is there too.
+
+`test/test_waits.dart` is the one form of this the suite uses: a bounded wait
+on the state a test names, with the words it would use for that state as the
+failure it reports. A fixed delay is an assumption about the machine, so a
+slow machine fails a test whose code is correct; a wait on the state says what
+the test depends on, so a slow machine is only slower and a state that never
+arrives is a real failure. The bound is under the 30 s per-test timeout
+`dart_test.yaml` sets. A fixed period is still right where a test asserts that
+something did not happen, because an absence has no moment to wait for, and
+where two timestamps have to differ; a test that asserts a state waits for it
+instead (`test/message_section_test.dart`, `test/release_editor_test.dart`). A
+trigger shared by tests that each assert a different state cannot name one, so
+it keeps a fixed period and says so where it is (`test/video_pack_test.dart`).
+
+A test that taps inside a scroll view brings the target into view first, and
+draws the frame after the scroll before the tap, because the position the tap
+uses is the one the frame lays out: a tap that resolves to the viewport starts
+nothing and shows up as a failed assertion rather than as the tap.
+
+A condition that reads a file the app is writing answers with nothing for a
+file that is not there or not complete yet, because a write can be read half
+way through: the wait is satisfied only by a complete file, and the assertion
+after it is the one that says what the write has to be. A file appearing is not
+the end of the work either, because the code that asked for the write is not
+done when the bytes are on disk: the end is what it does after the write
+returns, and a test that asserts that asserts it after the wait on that.
+Settling is not a form
+of this: it stops when no frame is scheduled, which says nothing about real
+work, and inside `runAsync` a settle keeps seeing frames that real work
+schedules, so the wait there is the loop itself. `dart_test.yaml`
 sets a 30s per-test timeout so a hang is reported instead
 of blocking the run for the default ten minutes, and caps the runner at
 `concurrency: 4` for agent and local non-heavy runs. CI overrides it with
@@ -7158,9 +7384,11 @@ From `lib/TODO.MD` (deduplicated) and the gaps in §2:
    agreed.
 
 6. Description message: implemented (`ai/description_template.md`). What is left:
-   - the hoster and URL type constants in `message_controller.dart` are a first-version
-     hardcoding. They are per-tracker rules, so the right place for them is a config of its own,
-     not the style file, which is appearance only.
+   - the hoster and URL type constants in `message_controller.dart` are a
+     first-version hardcoding. They are per-tracker rules, so the right place
+     for them is the tracker config (`lib/service/tracker/`), which exists now
+     for the torrent rules but has no message rule in it; the style file is
+     appearance only and is not that place.
    - the block titles are written in code, as the block is, so they are the second part of the
      message that is not data. A second tracker needs its own strings.
    - the per-item description and poster lines the second shape of the block could show are not
@@ -7228,6 +7456,17 @@ From `lib/TODO.MD` (deduplicated) and the gaps in §2:
       one the window gets; on Windows the window returns to the recorded size
       by itself. What a desktop does has not been observed.
 
+10. Tracker config: the rules are stored, read, and used by the generation
+    call (`ai/torrents.md` §The rules a tracker has): the piece length is the
+    shape the tool can be asked for, a rejected configuration gates the run and
+    each case has its words, and the read happens once per application run.
+    What is left is the file size rule: the piece length a run uses is not
+    chosen to keep the file the run writes under the maximum, which is a
+    minimum that depends on the size of one release rather than on the
+    tracker. A release big enough to need a piece above the first maximum
+    cannot meet both rules, and that is what a run has to say rather than
+    attempt.
+
 ---
 
 ## 11. Working rules for agents
@@ -7246,6 +7485,24 @@ From `lib/TODO.MD` (deduplicated) and the gaps in §2:
 - New widget → new co-located controller. If it is a `ChangeNotifier`, that is a
   deviation from rule 3 and needs the user's agreement.
 - Do not hand-edit generated l10n files.
+- A popup is capped at `popupMaxWidth` in `lib/feature/section_layout.dart`. Do
+  not make a popup wider than it unless the user asks; a question popup that
+  shows one short line needs no cap, and a popup with a form keeps its own
+  narrower one.
+- A widget test that waits for real work uses `test/test_waits.dart`, the
+  bounded wait on the state the test is asserting about, never a fixed delay: a
+  delay is a guess about the machine, so a slow machine fails a correct test. A
+  test that needs a run to be over waits for the end of the run, which is the
+  point the widget is at when it is over. A fixed period stays only where the
+  file says it does: an assertion that something did not happen, and two
+  timestamps that have to differ. A condition that reads a file answers with
+  nothing for a file that is not complete yet, and the end of a write is what
+  the code that asked for it does after it returns, not the file appearing. A
+  tap in a scroll view is made after the frame the scroll needs.
+- A precondition a test cannot assume is stated as a probe, so a machine that
+  cannot meet it reports the test as not applicable rather than as a failure — as
+  the permission-bit tests do, because a process that is not subject to the
+  permission bits reads a mode-000 file.
 - A new native tool wrapper is added to `SystemCheckController.calls()`, because
   that is the one list of the tools the app calls: a tool the app calls that is
   not in it is a page that does not report it. The page needs no change, because

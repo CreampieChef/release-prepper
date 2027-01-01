@@ -1748,6 +1748,54 @@ abstract class AppLocalizations {
   /// **'mkbrr could not change the flag: {reason}.'**
   String mkbrrModifyFailed(String reason);
 
+  /// No description provided for @configErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The tracker config is incorrect.'**
+  String get configErrorTitle;
+
+  /// No description provided for @configNotReadable.
+  ///
+  /// In en, this message translates to:
+  /// **'The app could not read tracker_config.json, so mkbrr was not run. Make the file readable and restart the app.'**
+  String get configNotReadable;
+
+  /// No description provided for @configNotJson.
+  ///
+  /// In en, this message translates to:
+  /// **'tracker_config.json is not JSON, so mkbrr was not run. Change the file and restart the app.'**
+  String get configNotJson;
+
+  /// No description provided for @configMissingKey.
+  ///
+  /// In en, this message translates to:
+  /// **'tracker_config.json does not have {key}, which the format requires, so mkbrr was not run. Change the file and restart the app.'**
+  String configMissingKey(String key);
+
+  /// No description provided for @configWrongShape.
+  ///
+  /// In en, this message translates to:
+  /// **'The value at {key} in tracker_config.json is not the shape the format states for it, so mkbrr was not run. Change it and restart the app.'**
+  String configWrongShape(String key);
+
+  /// No description provided for @configNotExpressible.
+  ///
+  /// In en, this message translates to:
+  /// **'The value at {key} in tracker_config.json is not one of the values mkbrr can be asked for: {values}, so mkbrr was not run. Change it and restart the app.'**
+  String configNotExpressible(String key, String values);
+
+  /// No description provided for @configUnknownTracker.
+  ///
+  /// In en, this message translates to:
+  /// **'The name {key} in tracker_config.json is not a tracker this version knows, so mkbrr was not run. Change the file and restart the app.'**
+  String configUnknownTracker(String key);
+
+  /// No description provided for @configWriteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The app could not write tracker_config.json, so mkbrr was not run. Change the file and restart the app.'**
+  String get configWriteFailed;
+
   /// No description provided for @folderOpenFailed.
   ///
   /// In en, this message translates to:

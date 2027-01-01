@@ -47,6 +47,7 @@ import '../service/photosets/zip_reader.dart';
 import '../service/stashdb/domain_map.dart';
 import '../service/template/template_renderer.dart';
 import '../service/template/template_store.dart';
+import '../service/tracker/tracker_config_store.dart';
 import '../service/videos/image_generator.dart';
 import '../service/videos/video_scanner.dart';
 
@@ -251,6 +252,15 @@ List<SingleChildWidget> appProviders() => [
   Provider<RecentReleasesStore>(
     create: (_) =>
         RecentReleasesStore(appDirectory: getApplicationSupportDirectory),
+  ),
+
+  // The tracker rules, `tracker_config.json` in the same app data directory
+  // (`ai/doc.md` §7). The read happens on the first use, at the point the
+  // Torrent feature builds a create call, and its answer is kept for the life
+  // of the app, so a change to the file is what the next start uses.
+  Provider<TrackerConfigStore>(
+    create: (_) =>
+        TrackerConfigStore(appDirectory: getApplicationSupportDirectory),
   ),
 
   // The credential store. The plugin instance is built here rather than inside

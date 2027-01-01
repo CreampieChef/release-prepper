@@ -8,6 +8,7 @@ import '../../service/stashdb/domain_map.dart';
 import '../image_tile.dart';
 import '../release/release_fields.dart';
 import '../release/release_type.dart';
+import '../section_layout.dart';
 import '../section_title.dart';
 import '../settings/settings.dart';
 import '../settings/settings_controller.dart';
@@ -448,11 +449,10 @@ class _StashValuesDialogState extends State<_StashValuesDialog> {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
 
-    // The popup is capped at 1000 px: a dialog given no constraints of its own
-    // is limited only by the screen, and the values it lists are text that can
-    // be as long as a URL.
+    // Capped at the shared popup width (`ai/doc.md` §2): the values it lists
+    // are text that can be as long as a URL.
     return AlertDialog(
-      constraints: const BoxConstraints(maxWidth: 1000),
+      constraints: const BoxConstraints(maxWidth: popupMaxWidth),
       title: Text(l10n.stashImportTitle),
       content: SingleChildScrollView(
         child: Column(
