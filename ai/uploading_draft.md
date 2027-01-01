@@ -131,13 +131,12 @@ page carries, which is the stub's own wording.
 
 It is drawn below the Message section, in whatever space that section has: the
 same column when the Message section is a column, the same whole width when it
-is not (`ai/doc.md` §2). Its title row is `SectionTitle`, the title at the left
-and the actions at the right, as every section's is. The title names the tracker
-the draft goes to, because the app can talk to more than one. The second action
-— the Publish button, for a release that has a draft to post
-(`ai/pornolab_upload.md` §5) — is in the same row, because both are actions of
-the whole section; neither is drawn when there is nothing to send, and each is
-disabled while something it reads is missing.
+is not (`ai/doc.md` §2). Its title row is `SectionTitle`, the title at the left,
+with only the Publish action at the right. The title names the tracker the draft
+goes to, because the app can talk to more than one. The Upload button is below
+the parent forum row; Publish remains in the title row. Neither is drawn when
+there is nothing to send, and each is disabled while something it reads is
+missing.
 
 What it shows:
 
@@ -146,8 +145,9 @@ What it shows:
   a message first*, the same shape the Screenshots section has when it has no
   images;
 - once a message exists, the parent forum row with the name the site gives for
-  the forum it holds (§4), the two buttons, the outcome of the last run, and
-  the links when the release has them. The outcome is said in the section
+  the forum it holds (§4), the Upload button below that row, the Publish action
+  in the title row, the outcome of the last run, and the links when the release
+  has them. The outcome is said in the section
   rather than in a snackbar, because the section is already the thing that
   shows the run. The outcome is widget state; only the links are stored. So is
   the name, for the same reason: it is what a page said, and nothing a run

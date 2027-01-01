@@ -7,6 +7,7 @@ import '../release/release.dart';
 import '../release/release_store.dart';
 import '../release/release_type.dart';
 import '../screenshots/images_store.dart';
+import '../section_layout.dart';
 import '../section_title.dart';
 import '../settings/settings_controller.dart';
 import 'hoster_icon.dart';
@@ -14,8 +15,8 @@ import 'hosters.dart';
 import 'upload_controller.dart';
 
 /// The Upload images section below the Screenshots section
-/// (`ai/upload_images.md`): its title row with the Upload button at the right,
-/// the hoster list with checkboxes, and a progress bar per hoster. A bar is
+/// (`ai/upload_images.md`): its title row, the hoster list with checkboxes, and
+/// a progress bar per hoster, with the Upload button below those bars. A bar is
 /// there for every hoster, whether or not it can run and whether or not it has
 /// anything to do, because the section shows what each hoster has from the
 /// moment the release is opened. Until the release has a poster and an image of
@@ -275,28 +276,34 @@ class _UploadSectionState extends State<UploadSection> {
     // Listenable that says it did.
     final settings = context.watch<SettingsController>();
 
-    return Column(
-      key: const ValueKey('uploadSection'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // The button is in the title row because it is the action of the whole
-        // section, not one of the rows it acts on. It is not drawn when there
-        // is nothing to upload, the same as the list is not drawn then.
-        SectionTitle(
-          title: l10n.uploadSectionTitle,
-          action: _hasImages ? _uploadButton(l10n, settings) : null,
-        ),
-        const SizedBox(height: 12),
-        // A release that does not have the images a run here could upload says
-        // what has to happen first instead of listing hosters with empty bars.
-        if (!_hasImages)
-          Text(_placeholderText(l10n), style: theme.textTheme.bodySmall)
-        else
-          for (final hoster in hosters) ...[
-            _hosterRow(hoster, settings, l10n, theme),
-            const SizedBox(height: 8),
+    return capSectionWidth(
+      Column(
+        key: const ValueKey('uploadSection'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SectionTitle(title: l10n.uploadSectionTitle),
+          const SizedBox(height: 12),
+          // A release that does not have the images a run here could upload
+          // says what has to happen first instead of listing hosters with empty
+          // bars.
+          if (!_hasImages)
+            Text(_placeholderText(l10n), style: theme.textTheme.bodySmall)
+          else
+            for (final hoster in hosters) ...[
+              _hosterRow(hoster, settings, l10n, theme),
+              const SizedBox(height: 8),
+            ],
+          // The Upload button follows the hoster progress bars. It is not drawn
+          // when there is nothing to upload, the same as the list is not drawn.
+          if (_hasImages) ...[
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: _uploadButton(l10n, settings),
+            ),
           ],
-      ],
+        ],
+      ),
     );
   }
 

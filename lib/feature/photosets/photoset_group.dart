@@ -3,21 +3,25 @@ import 'package:flutter/material.dart';
 import '../../l10n/app_localizations.dart';
 import '../../service/images/masonry.dart';
 import '../../service/photosets/photoset_picker.dart';
+import '../../service/photosets/photoset_scanner.dart';
 import '../image_tile.dart';
 import '../release/release.dart';
 import '../release/release_type.dart';
 import '../screenshots/images.dart';
+import '../section_title.dart';
 import 'photosets_controller.dart';
 
-/// The parts the two widgets that show a photoset share (`ai/picking.md` §7):
+/// The parts the photoset section and the drawing helpers share
 ///
-/// the state the run and the pictures read, the strings resolved per type, one
+/// (`ai/picking.md` §7): the state the run and the pictures read, the strings
 ///
-/// set as it is laid out, and the tile showing one photo the rule picked.
+/// resolved per type, one set as it is laid out, and the tile showing one photo
 ///
-/// `PhotosetBlock` and `PhotosetGallery` are in two files, so these are
+/// the rule picked. They are in this file rather than in the widget's, so the
 ///
-/// package-private: a private helper in one file cannot be read from the other.
+/// layout and the strings can be tested on their own — the tests for the grid,
+///
+/// the strings and the tile read these names (`test/photosets_test.dart`).
 
 // The name line under a tile, with the gap above it. The packing counts it,
 //
@@ -75,30 +79,43 @@ const photosetLandscapeWidth = 400.0;
 // bounded the same way.
 const photosetColumnMaxWidth = 2 * photosetColumnWidth;
 
-// The widest the block's column is. The width it does not use is the photo
-//
-// area's, so the cap does not leave an empty strip beside the block
-//
-// (`ai/picking.md` §7).
-const photosetBlockMaxWidth = 400.0;
+/// Which run the state is in, for the button that shows a spinner while it is
+/// going. The two runs are the two buttons the feature has, and they are in two
+/// different sections now, so the action cannot be one widget's own state.
+enum PhotosetRunAction { none, scan, pick }
 
-/// The state the block and the gallery read: the controller both use, the
+/// The state the three places the feature draws read: the controller they all
+/// use, the generation the pictures are keyed with, the records the run in
+/// progress has written, what each run has reported, and the scan a pick needs.
+/// It is not a widget's counter, because the drawing that uses it is the
+/// helpers in this file, the controller comes from the app's dependency
+/// injection, and the runs are shown in more than one section: the button that
+/// starts a scan is the Source folder section's, the pictures the pick wrote
+/// are the Screenshots section's, and a list is a third (`AGENTS.md` §5,
+/// `ai/picking.md` §7).
 ///
-/// generation the pictures are keyed with, and the records the run in progress
-///
-/// has written. The two are separate widgets in two grid cells for both
-///
-/// photoset types, so the run that writes the files and the pictures that show
-///
-/// them cannot be one widget's state, and neither the generation nor what a run
-///
-/// has written can be one widget's counter — the editor, which places both,
-///
-/// holds this (`AGENTS.md` §5).
-class PhotosetState {
-  PhotosetState({required this.controller});
+/// It is a `ChangeNotifier` for that same reason: a run reports as it goes, and
+/// the section with the button and the section with the pictures both show what
+/// it reports, so one widget's state cannot serve both. Rule 3 is not broken by
+/// this — the controller still owns no `Listenable` and still reports through a
+/// plain callback, and this object does no work of its own: every run it holds
+/// is the controller's, and it only keeps what the controller reports. What a
+/// run could not read is not here either, because a state object cannot name
+/// it: the widget that asked for the run maps the result to the words it shows.
+class PhotosetState extends ChangeNotifier {
+  PhotosetState({
+    required this.controller,
+    required this.onApplyValues,
+    required this.onImagesChanged,
+  });
 
   final PhotosetController controller;
+
+  /// The editor's single write path, for the values the runs counted, and the
+  /// notice that a run wrote images. The editor gives both when it builds this
+  /// state, because the runs are no longer inside the widget that shows them.
+  final void Function(Map<String, String> values) onApplyValues;
+  final void Function() onImagesChanged;
 
   /// Changes on each run that wrote files, so a photo written under the same
   ///
@@ -117,6 +134,109 @@ class PhotosetState {
   ///
   /// then on the manifest is what the two widgets read.
   final List<ImageRecord> running = [];
+
+  /// Which run is going. The button of a run shows a spinner while this is its
+  ///
+  /// run, and a run cannot start while another is going.
+  PhotosetRunAction action = PhotosetRunAction.none;
+
+  /// What the two runs have reported, for the rows that show them. A row is
+  ///
+  /// drawn only while its run is going, so this is what the sections with a
+  ///
+  /// button read; both are cleared when a run starts.
+  ScanProgress? scanProgress;
+  CopyProgress? pickProgress;
+
+  /// The last scan the feature was given. The pick needs the photo names, and
+  ///
+  /// those are what the scan read, so a feature that has not scanned cannot
+  ///
+  /// pick, and Pick is disabled until the scan has been.
+  ScanSuccess? lastScan;
+
+  /// Runs a scan and keeps what it reports, so the list draws the sets as the
+  ///
+  /// scan reads them. The values the run counted go through the write path at
+  /// the
+  ///
+  /// end of the run, because they are what the whole run did, and the result is
+  ///
+  /// handed back to the widget that asked for the run: that widget is the one
+  ///
+  /// that shows what the run could not read.
+  Future<PhotosetResult> scan() async {
+    action = PhotosetRunAction.scan;
+    scanProgress = null;
+    pickProgress = null;
+    notifyListeners();
+
+    final result = await controller.scan(
+      onProgress: (progress) {
+        scanProgress = progress;
+        notifyListeners();
+      },
+    );
+
+    onApplyValues(result.values);
+
+    if (result is PhotosetSuccess) {
+      lastScan = result.scan;
+    }
+
+    action = PhotosetRunAction.none;
+    notifyListeners();
+
+    return result;
+  }
+
+  /// Runs a pick for the options the popup answered with, on the scan this
+  /// state
+  ///
+  /// holds. A photo is shown as it is written, so the records the drawing reads
+  ///
+  /// are the manifest's plus the ones the run has written. The count the run
+  /// wrote
+  ///
+  /// goes through the write path at the end of the run for the same reason the
+  ///
+  /// scan's counts do, and the notice that images changed is for the sections
+  /// that
+  ///
+  /// read `images.json` (`ai/upload_images.md`, `ai/picking.md` §7).
+  Future<PhotosetPickResult> pick(PickOptions options) async {
+    action = PhotosetRunAction.pick;
+    pickProgress = null;
+    notifyListeners();
+
+    final result = await controller.pick(
+      lastScan!,
+      options,
+      onProgress: (progress) {
+        pickProgress = progress;
+
+        if (progress.record != null) {
+          recordCopy(progress.record!);
+        }
+
+        notifyListeners();
+      },
+    );
+
+    // The run is over, so what the drawing reads is the manifest again.
+    endRun();
+
+    onApplyValues(result.values);
+
+    if (result.written.isNotEmpty) {
+      onImagesChanged();
+    }
+
+    action = PhotosetRunAction.none;
+    notifyListeners();
+
+    return result;
+  }
 
   void recordCopy(ImageRecord record) {
     // The thumbnail is rewritten under the same name too, so the rule covers it
@@ -140,17 +260,81 @@ class PhotosetState {
   }
 }
 
+/// The button a run's widget draws. The two runs are in two different widgets
+/// now — the scan's is the Source folder section's last row, the pick's is the
+/// row below the title of the section showing the pictures — so the shape is
+/// here rather than in one widget's own state. Both show a spinner for the run
+/// that is going, and both are disabled while another run is going; Pick is
+/// also disabled until a scan has been, because the rule needs the photo names
+/// the scan read.
+///
+/// The button is the width a section action is drawn at
+/// (`SectionTitle.actionMinWidth`, `ai/doc.md` §2), and it is drawn at the left
+/// of its row rather than stretched to the width the section gives it, which is
+/// what a row of a section does with a control it does not fill (`ai/doc.md`
+/// §2). The width is the shared one, so a short label is the same shape as a
+/// long one and the two buttons of this feature match each other.
+Widget photosetRunButton(
+  BuildContext context,
+  PhotosetState state,
+  String keyName,
+  String label,
+  bool enabled,
+  PhotosetRunAction running,
+  void Function() onPressed,
+) {
+  final theme = Theme.of(context);
+
+  return Align(
+    alignment: Alignment.centerLeft,
+    child: ConstrainedBox(
+      constraints: BoxConstraints(minWidth: SectionTitle.actionMinWidth),
+      child: FilledButton(
+        key: ValueKey(keyName),
+        onPressed: enabled && state.action == PhotosetRunAction.none
+            ? onPressed
+            : null,
+        child: state.action == running
+            ? SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: theme.colorScheme.onPrimary,
+                ),
+              )
+            : Text(label),
+      ),
+    ),
+  );
+}
+
 /// The strings this feature shows for the release type it is showing
+///
 /// (`ai/single_photoset.md` §4). They assume several sets, so they read wrong
+///
 /// for one, and they are resolved per type as `fieldLabel` is. The words naming
+///
 /// the list of sets are here and null for the type with no list: a single
-/// photoset is one set, so it has no list to name and the block draws nothing
-/// (`ai/picking.md` §7). The Scan and Pick buttons, the count line and the
-/// report lines are not here: they say the same thing for one set as for many.
+///
+/// photoset is one set, so it has no list to name and the section draws nothing
+///
+/// for it (`ai/picking.md` §7). The title of the section showing the pictures
+/// is
+///
+/// not resolved here: it is the shared word the app uses for that section, the
+///
+/// same for both types, and the widget and the rail row read it from
+///
+/// `screenshotsSectionTitle` directly. The Scan and Pick buttons, the count
+/// line
+///
+/// and the report lines are not here either: they say the same thing for one
+/// set
+///
+/// as for many.
 class PhotosetStrings {
   const PhotosetStrings({
-    required this.blockTitle,
-    required this.photosTitle,
     required this.pickHint,
     required this.pickProgress,
     this.listTitle,
@@ -161,34 +345,23 @@ class PhotosetStrings {
     this.strategyChoices,
   });
 
-  /// The heading of the data block: the line that names the folder the user
-  /// picked and the counts the scan took from it.
-  final String blockTitle;
-
-  /// The header above the list of sets, the two words naming the columns its
-  /// lines draw, and what the block says when that list is empty. All four are
-  /// null for the type with no list, so the block draws nothing for it; the
-  /// header naming the list is not drawn above an empty one, so the empty text
-  /// takes its place rather than sitting under it (`ai/picking.md` §7).
+  /// The title the list of sets gives itself, the two words naming the columns
+  ///
+  /// its lines draw, and what it says when it has read nothing. All four are
+  /// null
+  ///
+  /// for the type with no list, so nothing is drawn for it; the header naming
+  /// the
+  ///
+  /// list is not drawn above an empty one, so the empty text takes its place
+  ///
+  /// rather than sitting under it (`ai/picking.md` §7).
   final String? listTitle;
   final String? nameHeader;
   final String? countHeader;
   final String? emptyText;
 
-  /// The title of the area that shows the picked photos. It is the key the
-  ///
-  /// Screenshots section titles itself with, for both photoset types: what the
-  ///
-  /// area shows is the pictures rather than what the block names, and the two
-  ///
-  /// areas show the same files the same way, so they say the same word. The
-  ///
-  /// heading of the block names the block, so it stays the word each type reads
-  ///
-  /// right for one set or for several (`ai/picking.md` §7).
-  final String photosTitle;
-
-  /// What the block says when the user asks it to pick before the source has
+  /// What the section says when the user asks it to pick before the source has
   ///
   /// been picked.
   final String pickHint;
@@ -203,7 +376,7 @@ class PhotosetStrings {
   ///
   /// folder the scan has one item, so a row counting it says nothing and is
   ///
-  /// null there, and the block draws nothing (`ai/picking.md` §7).
+  /// null there, and the section draws nothing (`ai/picking.md` §7).
   final String Function(int done, int total) pickProgress;
   final String Function(int done, int total)? scanProgress;
 
@@ -230,12 +403,13 @@ PhotosetStrings photosetStrings(
   AppLocalizations l10n,
 ) => switch (releaseType) {
   ReleaseType.photosetPack => PhotosetStrings(
-    blockTitle: l10n.photosetPackSectionTitle,
-    photosTitle: l10n.screenshotsSectionTitle,
     pickHint: l10n.photosetPackSourceEmpty,
     pickProgress: l10n.photosetPickProgress,
-    // Several sets, so the block draws the list that names them: the header,
-    // the two columns its lines draw, and what is said when it has read nothing
+    // Several sets, so there is a list to name: the title the list gives
+    // itself,
+    //
+    // the two columns its lines draw, and what it says when it has read nothing
+    //
     // yet.
     listTitle: l10n.photosetListSectionTitle,
     nameHeader: l10n.photosetListNameHeader,
@@ -253,16 +427,13 @@ PhotosetStrings photosetStrings(
     },
   ),
   ReleaseType.singlePhotoset => PhotosetStrings(
-    blockTitle: l10n.singlePhotosetSectionTitle,
-    // The area shows the pictures, so it says the word the other area that
-    //
-    // shows the same files says (`ai/picking.md` §7).
-    photosTitle: l10n.screenshotsSectionTitle,
     pickHint: l10n.singlePhotosetSourceEmpty,
     pickProgress: l10n.photosetPickProgress,
-    // One set, so there is no list to name and nothing below the rows is drawn
-    // for this type: the words a list would need are null here, and the block
-    // draws nothing (`ai/picking.md` §7).
+    // One set, so there is no list to name and the list section is not placed
+    //
+    // for this type: the words a list would need are null here, and nothing is
+    //
+    // drawn for them (`ai/picking.md` §7).
     listTitle: null,
     nameHeader: null,
     countHeader: null,
@@ -290,10 +461,12 @@ PhotosetStrings photosetStrings(
   ReleaseType.singleVideo ||
   ReleaseType.videoPack ||
   ReleaseType.imageFolderUpload => PhotosetStrings(
-    blockTitle: l10n.photosetPackSectionTitle,
-    photosTitle: l10n.photosetPackSectionTitle,
     pickHint: l10n.photosetPackSourceEmpty,
     pickProgress: l10n.photosetPickProgress,
+    listTitle: null,
+    nameHeader: null,
+    countHeader: null,
+    emptyText: null,
     scanProgress: null,
     strategyChoices: null,
   ),
@@ -609,6 +782,10 @@ Widget photosetPhotoGrid(PhotosetState state, List<PhotosetGroup> groups) {
       }
 
       return SizedBox(
+        // Keyed so a test can read the box the grid reserves rather than the
+        //
+        // whole section, which is what the assignment is measured against.
+        key: const ValueKey('photosetGrid'),
         height: gridHeight,
         child: Stack(children: grid),
       );

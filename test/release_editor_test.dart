@@ -12,7 +12,6 @@ import 'package:provider/single_child_widget.dart';
 import 'package:release_prepper/feature/message/message_controller.dart';
 import 'package:release_prepper/feature/message/message_store.dart';
 import 'package:release_prepper/feature/message/screenshot_layout.dart';
-import 'package:release_prepper/feature/photosets/photoset_group.dart';
 import 'package:release_prepper/feature/release/release.dart';
 import 'package:release_prepper/feature/release/release_editor.dart';
 import 'package:release_prepper/feature/release/release_editor_controller.dart';
@@ -22,13 +21,14 @@ import 'package:release_prepper/feature/release/release_type.dart';
 import 'package:release_prepper/feature/release/tracker.dart';
 import 'package:release_prepper/feature/screenshots/images.dart';
 import 'package:release_prepper/feature/screenshots/images_store.dart';
+import 'package:release_prepper/feature/section_title.dart';
 import 'package:release_prepper/feature/settings/secret_store.dart';
 import 'package:release_prepper/feature/settings/settings.dart';
 import 'package:release_prepper/feature/settings/settings_controller.dart';
 import 'package:release_prepper/feature/settings/settings_store.dart';
 import 'package:release_prepper/feature/tab/tab_manager.dart';
+import 'package:release_prepper/feature/tab/tab_navigation.dart';
 import 'package:release_prepper/l10n/app_localizations.dart';
-import 'package:release_prepper/service/images/masonry.dart';
 import 'package:release_prepper/service/launcher/path_opener.dart';
 import 'package:release_prepper/service/launcher/url_opener.dart';
 import 'package:release_prepper/service/logging/tool_log.dart';
@@ -347,6 +347,7 @@ void main() {
     // widget is built with, so a test that reads the flag gives the manager it
     // reads.
     TabManager? tabManager,
+    bool useTabNavigation = false,
   }) async {
     final tabs = tabManager ?? TabManager();
     final tabId = tabs.addReleaseEditor(release);
@@ -384,12 +385,757 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
-            body: ReleaseEditor(release: release, tabId: tabId),
+            body: useTabNavigation
+                ? Column(
+                    children: [
+                      Expanded(
+                        child: TabNavigation(
+                          child: ReleaseEditor(release: release, tabId: tabId),
+                        ),
+                      ),
+                    ],
+                  )
+                : ReleaseEditor(release: release, tabId: tabId),
           ),
         ),
       ),
     );
   }
+
+  testWidgets(
+    'single video has a sticky navigation rail capped to the window',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 300);
+      tester.view.devicePixelRatio = 1.0;
+
+      await openEditor(tester, testRelease('/tmp/x'), useTabNavigation: true);
+      await tester.pumpAndSettle();
+
+      final navigation = find.byKey(const ValueKey('singleVideoNavigation'));
+      final content = find.byKey(const ValueKey('releaseEditorContent'));
+      final navigationScroll = tester.state<ScrollableState>(
+        find.descendant(of: navigation, matching: find.byType(Scrollable)),
+      );
+      final contentController = PrimaryScrollController.maybeOf(
+        tester.element(content),
+      )!;
+
+      expect(
+        find.byKey(const ValueKey('singleVideoNavigationList')),
+        findsOneWidget,
+      );
+      for (final target in [
+        'releaseInfo',
+        'video',
+        'screenshots',
+        'upload',
+        'message',
+        'torrent',
+        'draft',
+      ]) {
+        expect(
+          find.byKey(ValueKey('singleVideoNavigation-$target')),
+          findsOneWidget,
+        );
+      }
+
+      expect(
+        tester.getRect(navigation).height,
+        lessThanOrEqualTo(300),
+        reason: 'the rail cannot be taller than the content area',
+      );
+      expect(navigationScroll.position.maxScrollExtent, greaterThan(0));
+      expect(contentController.position.pixels, 0);
+
+      await tester.tap(
+        find.byKey(const ValueKey('singleVideoNavigation-message')),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(contentController.position.pixels, greaterThan(0));
+      await tester.pumpAndSettle();
+      final message = tester.getRect(
+        find.byKey(const ValueKey('messageSection')),
+      );
+      final contentRect = tester.getRect(content);
+      expect(message.top, closeTo(contentRect.top, 0.5));
+
+      await tester.tap(
+        find.byKey(const ValueKey('singleVideoNavigation-releaseInfo')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        contentController.position.pixels,
+        lessThan(contentController.position.maxScrollExtent),
+      );
+    },
+  );
+
+  testWidgets('the video pack has its own navigation rail', (tester) async {
+    tester.view.physicalSize = const Size(1200, 2000);
+    tester.view.devicePixelRatio = 1.0;
+
+    await openEditor(tester, testVideoPackRelease('/tmp/x'));
+
+    expect(find.byKey(const ValueKey('videoPackNavigation')), findsOneWidget);
+    expect(find.byKey(const ValueKey('singleVideoNavigation')), findsNothing);
+    expect(find.byKey(const ValueKey('releaseEditorContent')), findsOneWidget);
+  });
+
+  testWidgets('video pack sections and navigation use the same order', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(2000, 2000);
+    tester.view.devicePixelRatio = 1.0;
+
+    await openEditor(tester, testVideoPackRelease('/tmp/x'));
+
+    final navigationRects = <Rect>[
+      for (final label in [
+        'Release Info',
+        'Source folder',
+        'Videos and screenshots',
+        'Upload images',
+        'Message',
+        'Torrent',
+        'Upload draft to tracker',
+      ])
+        tester.getRect(
+          find.descendant(
+            of: find.byKey(const ValueKey('videoPackNavigationList')),
+            matching: find.text(label),
+          ),
+        ),
+    ];
+    for (var i = 1; i < navigationRects.length; i++) {
+      expect(
+        navigationRects[i].top,
+        greaterThan(navigationRects[i - 1].bottom),
+      );
+    }
+
+    final lastLeftField = tester.getRect(
+      find.byKey(const ValueKey('genreTags')),
+    );
+    final lastRightField = tester.getRect(
+      find.byKey(const ValueKey('additionalInfo')),
+    );
+    final source = tester.getRect(
+      find.byKey(const ValueKey('sourceFolderSection')),
+    );
+    final videos = tester.getRect(
+      find.byKey(const ValueKey('videoPackSection')),
+    );
+    final upload = tester.getRect(find.byKey(ValueKey('uploadSection')));
+    final message = tester.getRect(find.byKey(ValueKey('messageSection')));
+    final torrent = tester.getRect(find.byKey(ValueKey('torrentSection')));
+    final draft = tester.getRect(find.byKey(ValueKey('draftSection')));
+
+    expect(source.top, greaterThan(lastLeftField.bottom));
+    expect(source.top, greaterThan(lastRightField.bottom));
+    expect(videos.top, greaterThan(source.bottom));
+    expect(upload.top, greaterThan(videos.bottom));
+    expect(message.top, greaterThan(upload.bottom));
+    expect(torrent.top, greaterThan(message.bottom));
+    expect(draft.top, greaterThan(torrent.bottom));
+    expect(find.byKey(const ValueKey('screenshotsSection')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('videoPackNavigation-screenshots')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('video pack navigation scrolls to a section', (tester) async {
+    tester.view.physicalSize = const Size(1200, 300);
+    tester.view.devicePixelRatio = 1.0;
+
+    await openEditor(
+      tester,
+      testVideoPackRelease('/tmp/x'),
+      useTabNavigation: true,
+    );
+    await tester.pumpAndSettle();
+
+    final navigation = find.byKey(const ValueKey('videoPackNavigation'));
+    final content = find.byKey(const ValueKey('releaseEditorContent'));
+    final navigationScroll = tester.state<ScrollableState>(
+      find.descendant(of: navigation, matching: find.byType(Scrollable)),
+    );
+    final contentController = PrimaryScrollController.maybeOf(
+      tester.element(content),
+    )!;
+
+    expect(
+      find.byKey(const ValueKey('videoPackNavigationList')),
+      findsOneWidget,
+    );
+    for (final target in [
+      'releaseInfo',
+      'sourceFolder',
+      'video',
+      'upload',
+      'message',
+      'torrent',
+      'draft',
+    ]) {
+      expect(
+        find.byKey(ValueKey('videoPackNavigation-$target')),
+        findsOneWidget,
+      );
+    }
+
+    expect(tester.getRect(navigation).height, lessThanOrEqualTo(300));
+    expect(navigationScroll.position.maxScrollExtent, greaterThan(0));
+
+    navigationScroll.position.jumpTo(navigationScroll.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('videoPackNavigation-message')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpAndSettle();
+
+    final message = tester.getRect(
+      find.byKey(const ValueKey('messageSection')),
+    );
+    final contentRect = tester.getRect(content);
+    expect(message.top, greaterThanOrEqualTo(contentRect.top));
+    expect(message.bottom, lessThanOrEqualTo(contentRect.bottom));
+    expect(contentController.position.pixels, greaterThan(0));
+  });
+
+  testWidgets('single video sections and navigation use the same order', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(2000, 2000);
+    tester.view.devicePixelRatio = 1.0;
+
+    await openEditor(tester, testRelease('/tmp/x'));
+
+    final navigationRects = <Rect>[
+      for (final label in [
+        'Release Info',
+        'Video',
+        'Screenshots',
+        'Upload images',
+        'Message',
+        'Torrent',
+        'Upload draft to tracker',
+      ])
+        tester.getRect(
+          find.descendant(
+            of: find.byKey(const ValueKey('singleVideoNavigationList')),
+            matching: find.text(label),
+          ),
+        ),
+    ];
+    for (var i = 1; i < navigationRects.length; i++) {
+      expect(
+        navigationRects[i].top,
+        greaterThan(navigationRects[i - 1].bottom),
+      );
+    }
+
+    final videoPath = tester.getRect(
+      find
+          .ancestor(of: find.byKey(sourceRowKey), matching: find.byType(Row))
+          .first,
+    );
+    final screenshots = tester.getRect(
+      find.byKey(const ValueKey('screenshotsSection')),
+    );
+    final upload = tester.getRect(find.byKey(ValueKey('uploadSection')));
+    final message = tester.getRect(find.byKey(ValueKey('messageSection')));
+    final torrent = tester.getRect(find.byKey(ValueKey('torrentSection')));
+    final draft = tester.getRect(find.byKey(ValueKey('draftSection')));
+
+    expect(screenshots.top, greaterThan(videoPath.bottom));
+    expect(upload.top, greaterThan(screenshots.bottom));
+    expect(message.top, greaterThan(upload.bottom));
+    expect(torrent.top, greaterThan(message.bottom));
+    expect(draft.top, greaterThan(torrent.bottom));
+  });
+
+  // The two photoset types are one feature, so they share the navigation rail:
+  //
+  // the same key for both, the same rows, and the same order, and the same word
+  //
+  // for the section showing the pictures, because that word is the shared one
+  // the
+  //
+  // app uses for a release's pictures (`ai/picking.md` §7, `ai/doc.md` §2). The
+  //
+  // pack lists one row more, for the list it is the type that has, and the row
+  // is
+  //
+  // in the order the page stacks the sections. The checks are one helper
+  // because a
+  //
+  // test opens one release: the editor builds its field list once in
+  // `initState`,
+  //
+  // so a second `openEditor` in the same test reads the form the first one
+  // built.
+  Future<void> checkPhotosetOrder(
+    WidgetTester tester,
+    Release release, {
+    bool hasList = false,
+  }) async {
+    await openEditor(tester, release);
+
+    expect(find.byKey(const ValueKey('photosetNavigation')), findsOneWidget);
+    expect(find.byKey(const ValueKey('singleVideoNavigation')), findsNothing);
+    expect(find.byKey(const ValueKey('videoPackNavigation')), findsNothing);
+    expect(find.byKey(const ValueKey('releaseEditorContent')), findsOneWidget);
+
+    final rail = find.byKey(const ValueKey('photosetNavigationList'));
+    final navigationRects = <Rect>[
+      for (final label in [
+        'Release Info',
+        'Source folder',
+        if (hasList) 'Photoset List',
+        'Screenshots',
+        'Upload images',
+        'Message',
+        'Torrent',
+        'Upload draft to tracker',
+      ])
+        tester.getRect(find.descendant(of: rail, matching: find.text(label))),
+    ];
+    for (var i = 1; i < navigationRects.length; i++) {
+      expect(
+        navigationRects[i].top,
+        greaterThan(navigationRects[i - 1].bottom),
+      );
+    }
+
+    // The rail's rows are in the order the page stacks the sections, so the two
+    //
+    // cannot disagree about where the images section is.
+    final lastLeftField = tester.getRect(
+      find.byKey(const ValueKey('genreTags')),
+    );
+    final lastRightField = tester.getRect(
+      find.byKey(const ValueKey('additionalInfo')),
+    );
+    final source = tester.getRect(
+      find.byKey(const ValueKey('sourceFolderSection')),
+    );
+    final section = tester.getRect(
+      find.byKey(const ValueKey('photosetSection')),
+    );
+    final upload = tester.getRect(find.byKey(ValueKey('uploadSection')));
+    final message = tester.getRect(find.byKey(ValueKey('messageSection')));
+    final torrent = tester.getRect(find.byKey(ValueKey('torrentSection')));
+    final draft = tester.getRect(find.byKey(ValueKey('draftSection')));
+
+    expect(source.top, greaterThan(lastLeftField.bottom));
+    expect(source.top, greaterThan(lastRightField.bottom));
+
+    if (hasList) {
+      final list = tester.getRect(
+        find.byKey(const ValueKey('photosetListSection')),
+      );
+
+      expect(list.top, greaterThan(source.bottom));
+      expect(section.top, greaterThan(list.bottom));
+    } else {
+      // One set is nothing to list, so the type has no list to place
+      // (`ai/picking.md` §7).
+      expect(find.byKey(const ValueKey('photosetListSection')), findsNothing);
+      expect(section.top, greaterThan(source.bottom));
+    }
+
+    expect(upload.top, greaterThan(section.bottom));
+    expect(message.top, greaterThan(upload.bottom));
+    expect(torrent.top, greaterThan(message.bottom));
+    expect(draft.top, greaterThan(torrent.bottom));
+  }
+
+  testWidgets('photoset pack sections and navigation use the same order', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(2000, 2000);
+    tester.view.devicePixelRatio = 1.0;
+
+    await checkPhotosetOrder(tester, testPackRelease('/tmp/x'), hasList: true);
+  });
+
+  testWidgets('single photoset sections and navigation use the same order', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(2000, 2000);
+    tester.view.devicePixelRatio = 1.0;
+
+    await checkPhotosetOrder(tester, testSinglePhotosetRelease('/tmp/x'));
+  });
+
+  // The run is asked for at the end of the section whose rows it writes, below
+  //
+  // the values it counted, as the Screenshots section asks for its run below
+  // the
+  //
+  // values it controls (`ai/picking.md` §7, `ai/doc.md` §2). One helper, called
+  //
+  // from one test per type, for the same reason as `checkPhotosetOrder`.
+  Future<void> checkScanIsTheLastRow(
+    WidgetTester tester,
+    Release release,
+  ) async {
+    await openEditor(tester, release);
+
+    final source = find.byKey(const ValueKey('sourceFolderSection'));
+
+    expect(
+      find.ancestor(
+        of: find.byKey(const ValueKey('photosetScanButton')),
+        matching: source,
+      ),
+      findsOneWidget,
+    );
+
+    final lastCounted = tester.getRect(
+      find.byKey(const ValueKey('totalPhotoCount')),
+    );
+    final button = tester.getRect(
+      find.descendant(
+        of: source,
+        matching: find.byKey(const ValueKey('photosetScanButton')),
+      ),
+    );
+
+    expect(button.top, greaterThan(lastCounted.bottom));
+
+    // The button is the width an action is drawn at, at the left of the row,
+    // and not the width the section gives it (`ai/doc.md` §2). The section is
+    // capped at 1000 px in this test, so a stretched button would read as that
+    // wide rather than as an action.
+    expect(button.width, equals(SectionTitle.actionMinWidth));
+    expect(button.left, closeTo(tester.getRect(source).left, 0.5));
+  }
+
+  testWidgets('the pack asks for its scan at the end of the source section', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(2000, 2000);
+    tester.view.devicePixelRatio = 1.0;
+
+    await checkScanIsTheLastRow(tester, testPackRelease('/tmp/x'));
+  });
+
+  testWidgets(
+    'the single photoset asks for its scan at the end of the source section',
+    (tester) async {
+      tester.view.physicalSize = const Size(2000, 2000);
+      tester.view.devicePixelRatio = 1.0;
+
+      await checkScanIsTheLastRow(tester, testSinglePhotosetRelease('/tmp/x'));
+    },
+  );
+
+  // The row for the images section scrolls the page to the widget it names,
+  // which is the target the rail holds for it (`ai/doc.md` §2).
+  testWidgets('photoset navigation scrolls to the photoset section', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 300);
+    tester.view.devicePixelRatio = 1.0;
+
+    await openEditor(tester, testPackRelease('/tmp/x'), useTabNavigation: true);
+    await tester.pumpAndSettle();
+
+    final navigation = find.byKey(const ValueKey('photosetNavigation'));
+    final content = find.byKey(const ValueKey('releaseEditorContent'));
+    final navigationScroll = tester.state<ScrollableState>(
+      find.descendant(of: navigation, matching: find.byType(Scrollable)),
+    );
+    final contentController = PrimaryScrollController.maybeOf(
+      tester.element(content),
+    )!;
+
+    expect(
+      find.byKey(const ValueKey('photosetNavigationList')),
+      findsOneWidget,
+    );
+    for (final target in [
+      'releaseInfo',
+      'sourceFolder',
+      'photosets',
+      'upload',
+      'message',
+      'torrent',
+      'draft',
+    ]) {
+      expect(
+        find.byKey(ValueKey('photosetNavigation-$target')),
+        findsOneWidget,
+      );
+    }
+
+    expect(tester.getRect(navigation).height, lessThanOrEqualTo(300));
+    expect(navigationScroll.position.maxScrollExtent, greaterThan(0));
+
+    await tester.tap(
+      find.byKey(const ValueKey('photosetNavigation-photosets')),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpAndSettle();
+
+    final section = tester.getRect(
+      find.byKey(const ValueKey('photosetSection')),
+    );
+    final contentRect = tester.getRect(content);
+    expect(section.top, greaterThanOrEqualTo(contentRect.top));
+    expect(contentController.position.pixels, greaterThan(0));
+  });
+
+  testWidgets(
+    'single video release info starts with one centered poster slot',
+    (tester) async {
+      tester.view.physicalSize = const Size(2000, 2000);
+      tester.view.devicePixelRatio = 1.0;
+
+      await openEditor(tester, testRelease('/tmp/x'));
+
+      final slot = tester.getRect(find.byKey(const ValueKey('posterSlot')));
+      final viewport = tester.getRect(
+        find.byKey(const ValueKey('releaseEditorContent')),
+      );
+      final image = tester.getRect(
+        find.descendant(
+          of: find.byKey(const ValueKey('posterSlot')),
+          matching: find.byType(AspectRatio),
+        ),
+      );
+      final labelRow = tester.getRect(
+        find.descendant(
+          of: find.byKey(const ValueKey('posterSlot')),
+          matching: find.ancestor(
+            of: find.text('Poster image'),
+            matching: find.byWidgetPredicate(
+              (widget) => widget is SizedBox && widget.height == 48,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byKey(const ValueKey('secondPosterSlot')), findsNothing);
+      expect(find.byKey(const ValueKey('addPosterButton')), findsOneWidget);
+      expect(slot.center.dx, closeTo(viewport.center.dx, 0.5));
+      expect(slot.width, lessThan(viewport.width));
+      expect(slot.height, lessThanOrEqualTo(2000 * 0.35 + 56));
+      expect(image.height, lessThanOrEqualTo(2000 * 0.35));
+      expect(labelRow.width, closeTo(image.width, 0.5));
+      expect(labelRow.left, closeTo(image.left, 0.5));
+    },
+  );
+
+  testWidgets('video pack release info uses the stacked poster layout', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(2000, 2000);
+    tester.view.devicePixelRatio = 1.0;
+
+    await openEditor(tester, testVideoPackRelease('/tmp/x'));
+
+    final slot = tester.getRect(find.byKey(const ValueKey('posterSlot')));
+    final viewport = tester.getRect(
+      find.byKey(const ValueKey('releaseEditorContent')),
+    );
+    final image = tester.getRect(
+      find.descendant(
+        of: find.byKey(const ValueKey('posterSlot')),
+        matching: find.byType(AspectRatio),
+      ),
+    );
+    final firstField = tester.getRect(
+      find.byKey(const ValueKey('subsiteAndSite')),
+    );
+
+    expect(find.byKey(const ValueKey('secondPosterSlot')), findsNothing);
+    expect(find.byKey(const ValueKey('addPosterButton')), findsOneWidget);
+    expect(slot.center.dx, closeTo(viewport.center.dx, 0.5));
+    expect(slot.width, lessThan(viewport.width));
+    expect(slot.bottom, lessThan(firstField.top));
+    expect(image.height, lessThanOrEqualTo(2000 * 0.35));
+
+    await tester.tap(find.byKey(const ValueKey('addPosterButton')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('secondPosterSlot')), findsOneWidget);
+  });
+
+  testWidgets('single video stacked columns start their fields together', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(2000, 2000);
+    tester.view.devicePixelRatio = 1.0;
+
+    await openEditor(tester, testRelease('/tmp/x'));
+
+    final stash = tester.getRect(find.byKey(const ValueKey('stashSection')));
+    final first = tester.getRect(find.byKey(const ValueKey('videoTitle')));
+    final second = tester.getRect(find.byKey(const ValueKey('videoQuality')));
+    final description = tester.getRect(
+      find.byKey(const ValueKey('description')),
+    );
+
+    expect(second.top, closeTo(stash.top, 0.5));
+    expect(first.top, greaterThan(stash.bottom));
+    expect(description.left, greaterThan(first.right));
+  });
+
+  testWidgets('video pack stacked columns start their fields together', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(2000, 2000);
+    tester.view.devicePixelRatio = 1.0;
+
+    await openEditor(tester, testVideoPackRelease('/tmp/x'));
+
+    final first = tester.getRect(find.byKey(const ValueKey('subsiteAndSite')));
+    final second = tester.getRect(find.byKey(const ValueKey('description')));
+
+    expect(second.top, closeTo(first.top, 0.5));
+    expect(first.right, lessThan(second.left));
+  });
+
+  testWidgets('video pack can add more than two poster placeholders', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(2000, 2000);
+    tester.view.devicePixelRatio = 1.0;
+
+    await openEditor(tester, testVideoPackRelease('/tmp/x'));
+
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.byKey(const ValueKey('addPosterButton')));
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.byKey(const ValueKey('posterSlot')), findsOneWidget);
+    expect(find.byKey(const ValueKey('secondPosterSlot')), findsOneWidget);
+    expect(find.byKey(const ValueKey('posterSlot-3')), findsOneWidget);
+    expect(find.byKey(const ValueKey('posterSlot-4')), findsOneWidget);
+    expect(find.byKey(const ValueKey('addPosterButton')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('removeSecondPosterButton')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('secondPosterSlot')), findsNothing);
+    expect(find.byKey(const ValueKey('posterSlot-3')), findsOneWidget);
+    expect(find.byKey(const ValueKey('posterSlot-4')), findsOneWidget);
+  });
+
+  testWidgets('plus adds a second poster slot and its trashcan removes it', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(2000, 2000);
+    tester.view.devicePixelRatio = 1.0;
+
+    await openEditor(tester, testRelease('/tmp/x'));
+    await tester.tap(find.byKey(const ValueKey('addPosterButton')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('secondPosterSlot')), findsOneWidget);
+
+    final first = tester.getRect(find.byKey(const ValueKey('posterSlot')));
+    final second = tester.getRect(
+      find.byKey(const ValueKey('secondPosterSlot')),
+    );
+    final secondImage = tester.getRect(
+      find.descendant(
+        of: find.byKey(const ValueKey('secondPosterSlot')),
+        matching: find.byType(AspectRatio),
+      ),
+    );
+    final secondLabelRow = tester.getRect(
+      find.descendant(
+        of: find.byKey(const ValueKey('secondPosterSlot')),
+        matching: find.ancestor(
+          of: find.text('Poster image'),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is SizedBox && widget.height == 48,
+          ),
+        ),
+      ),
+    );
+    final firstField = tester.getRect(find.byKey(ValueKey('videoTitle')));
+    final secondField = tester.getRect(find.byKey(ValueKey('description')));
+
+    expect(first.height, lessThanOrEqualTo(2000 * 0.35 + 56));
+    expect(second.height, lessThanOrEqualTo(2000 * 0.35 + 56));
+    expect(secondImage.height, lessThanOrEqualTo(2000 * 0.35));
+    expect(secondLabelRow.width, closeTo(secondImage.width, 0.5));
+    expect(secondLabelRow.left, closeTo(secondImage.left, 0.5));
+    expect(first.left, closeTo(firstField.left, 0.5));
+    expect(second.left, closeTo(secondField.left, 0.5));
+    expect(first.bottom, lessThan(firstField.top));
+    expect(second.bottom, lessThan(secondField.top));
+    expect(
+      tester.getRect(find.byKey(ValueKey('description'))).left,
+      greaterThan(firstField.right),
+    );
+    final quality = tester.getRect(find.byKey(ValueKey('videoQuality')));
+    final description = tester.getRect(find.byKey(ValueKey('description')));
+    expect(quality.top, lessThan(description.top));
+    expect(quality.left, closeTo(description.left, 0.5));
+
+    await tester.tap(find.byKey(const ValueKey('removeSecondPosterButton')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('secondPosterSlot')), findsNothing);
+    expect(find.byKey(const ValueKey('addPosterButton')), findsOneWidget);
+  });
+
+  testWidgets('single video sections keep their width and section caps', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(2000, 2000);
+    tester.view.devicePixelRatio = 1.0;
+
+    await openEditor(tester, testRelease('/tmp/x'));
+
+    final content = tester.getRect(
+      find.byKey(const ValueKey('releaseEditorContent')),
+    );
+    final releaseInfoBottom = tester
+        .getRect(find.byKey(const ValueKey('additionalInfo')))
+        .bottom;
+    final video = tester.getRect(find.byKey(ValueKey('fileSize')));
+    final quality = tester.getRect(find.byKey(ValueKey('videoQuality')));
+    final description = tester.getRect(find.byKey(ValueKey('description')));
+    final path = tester.getRect(
+      find
+          .ancestor(of: find.byKey(sourceRowKey), matching: find.byType(Row))
+          .first,
+    );
+    final thumbnail = tester.getRect(videoBox(tester));
+    expect(video.top, greaterThan(releaseInfoBottom));
+    expect(video.left, greaterThan(thumbnail.right));
+    expect(quality.top, lessThan(description.top));
+    expect(quality.left, closeTo(description.left, 0.5));
+    expect(path.width, closeTo(content.width - 48, 0.5));
+    expect(path.top, greaterThan(thumbnail.bottom));
+    expect(path.top, greaterThan(video.bottom));
+
+    for (final key in [
+      'screenshotsSection',
+      'messageSection',
+      'draftSection',
+    ]) {
+      final section = tester.getRect(find.byKey(ValueKey(key)));
+      expect(section.width, closeTo(content.width - 48, 0.5));
+      expect(section.left, closeTo(content.left + 24, 0.5));
+      expect(section.top, greaterThan(releaseInfoBottom));
+    }
+
+    for (final key in ['uploadSection', 'torrentSection']) {
+      final section = tester.getRect(find.byKey(ValueKey(key)));
+      expect(section.width, closeTo(1000, 0.5));
+      expect(section.left, closeTo(content.left + 24, 0.5));
+      expect(section.top, greaterThan(releaseInfoBottom));
+    }
+  });
 
   // A poster record, because the record is what says where the image is
   // (`ai/release_structure.md` §4). Real IO, so the caller runs it in runAsync.
@@ -1743,7 +2489,7 @@ void main() {
   // and an icon button is taller than a label, so the box with buttons started
   // lower than the one without them.
   testWidgets(
-    'the poster and thumbnail boxes are 16:9 and start at the same height',
+    'the poster and thumbnail boxes are 16:9 with the poster area above the columns',
     (tester) async {
       tester.view.physicalSize = const Size(2000, 2000);
       tester.view.devicePixelRatio = 1.0;
@@ -1797,487 +2543,501 @@ void main() {
         expect(rect.height, closeTo(rect.width * 9 / 16, 0.5));
       }
 
+      expect(find.text('Video thumbnail'), findsNothing);
+      final thumbnail = tester.getRect(videoBox(tester));
+      final specs = tester.getRect(
+        find
+            .ancestor(
+              of: find.byKey(ValueKey('fileSize')),
+              matching: find.byType(Column),
+            )
+            .first,
+      );
+      expect(thumbnail.height, closeTo(specs.height, 0.5));
+
       expect(
-        rects[0].top,
-        rects[1].top,
-        reason: 'the two columns start at the same height',
+        rects[0].bottom,
+        lessThan(rects[1].top),
+        reason: 'the poster area is above the field columns',
       );
     },
   );
 
-  // The scene link row is the first row of the left column, under the poster
-  // box, because the values a fetch gives are what the form is filled with.
-  testWidgets('the scene row is the first row of the left column', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(2000, 2000);
-    tester.view.devicePixelRatio = 1.0;
-
-    await openEditor(tester, testRelease('/tmp/x'));
-
-    final poster = tester.getRect(find.byType(AspectRatio).first);
-    final row = tester.getRect(find.byKey(const ValueKey('stashSection')));
-    final columnWidth = tester
-        .getRect(find.byKey(const ValueKey('videoTitle')))
-        .width;
-
-    expect(
-      row.width,
-      closeTo(columnWidth, 0.5),
-      reason: 'the width of one form column',
-    );
-
-    // Below the poster box and above the first field of the column.
-    expect(row.left, closeTo(poster.left, 0.5));
-    expect(row.top, greaterThan(poster.bottom));
-    expect(
-      row.top,
-      lessThan(tester.getRect(find.byKey(const ValueKey('videoTitle'))).top),
-    );
-  });
-
-  // The sections are the width of one form column, and they are the columns
-  // after the form when there is room for them: the Screenshots section, and
-  // the Upload section with the Message section (`ai/doc.md` §2,
-  // `ai/upload_images.md`, `ai/description_template.md`). A field is as wide as
-  // the column it is in, so a field says what a column is.
   testWidgets(
-    'the sections are the columns after the form when there is room for four',
+    'video thumbnail lowers its height when its width is too narrow',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 300);
+      tester.view.devicePixelRatio = 1.0;
+
+      await openEditor(tester, testRelease('/tmp/x'));
+
+      final thumbnail = tester.getRect(videoBox(tester));
+      final specs = tester.getRect(
+        find
+            .ancestor(
+              of: find.byKey(ValueKey('fileSize')),
+              matching: find.byType(Column),
+            )
+            .first,
+      );
+
+      expect(find.text('Video thumbnail'), findsNothing);
+      expect(thumbnail.height, lessThan(specs.height));
+      expect(thumbnail.height, closeTo(thumbnail.width * 9 / 16, 0.5));
+    },
+  );
+
+  // The scene link row is below the poster area and above the first field in
+  // the first column, because the values a fetch gives are what the form is
+  // filled with.
+  testWidgets(
+    'the scene row is below the poster area and above the first field',
     (tester) async {
       tester.view.physicalSize = const Size(2000, 2000);
       tester.view.devicePixelRatio = 1.0;
 
       await openEditor(tester, testRelease('/tmp/x'));
 
-      final columnWidth = tester
-          .getRect(find.byKey(const ValueKey('videoTitle')))
-          .width;
+      final poster = tester.getRect(find.byKey(const ValueKey('posterSlot')));
+      final row = tester.getRect(find.byKey(const ValueKey('stashSection')));
+      final firstField = tester.getRect(find.byKey(ValueKey('videoTitle')));
 
+      expect(row.width, closeTo(firstField.width, 0.5));
+      expect(row.left, closeTo(firstField.left, 0.5));
+      expect(row.top, greaterThan(poster.bottom));
+      expect(row.top, lessThan(firstField.top));
+    },
+  );
+
+  // Single video's other sections are below the two-column Release Info at
+  // full width. Screenshots and Message stay full width; Upload uses the cap.
+  testWidgets(
+    'single video sections are below release info with section caps',
+    (tester) async {
+      tester.view.physicalSize = const Size(2000, 2000);
+      tester.view.devicePixelRatio = 1.0;
+
+      await openEditor(tester, testRelease('/tmp/x'));
+
+      final content = tester.getRect(
+        find.byKey(const ValueKey('releaseEditorContent')),
+      );
+      final releaseInfoBottom = tester
+          .getRect(find.byKey(const ValueKey('additionalInfo')))
+          .bottom;
       final screenshots = tester.getRect(
         find.byKey(const ValueKey('screenshotsSection')),
       );
-      final upload = tester.getRect(
-        find.byKey(const ValueKey('uploadSection')),
-      );
+      final upload = tester.getRect(find.byKey(ValueKey('uploadSection')));
       final message = tester.getRect(
         find.byKey(const ValueKey('messageSection')),
       );
 
-      expect(
-        screenshots.width,
-        closeTo(columnWidth, 0.5),
-        reason: 'the width of one form column',
-      );
-      expect(upload.width, closeTo(columnWidth, 0.5));
-      expect(message.width, closeTo(columnWidth, 0.5));
+      for (final section in [screenshots, message]) {
+        expect(section.width, closeTo(content.width - 48, 0.5));
+        expect(section.left, closeTo(content.left + 24, 0.5));
+        expect(section.top, greaterThan(releaseInfoBottom));
+      }
+      expect(upload.width, closeTo(1000, 0.5));
+      expect(upload.left, closeTo(content.left + 24, 0.5));
+      expect(upload.top, greaterThan(releaseInfoBottom));
 
-      // To the right of both form columns, each section in its own column.
-      final rightColumn = tester.getRect(
-        find.byKey(const ValueKey('videoQuality')),
-      );
-      expect(screenshots.left, greaterThan(rightColumn.right));
-      expect(upload.left, greaterThan(screenshots.right));
-
-      // The Message section is in that fourth column, below the Upload section.
+      expect(upload.top, greaterThan(screenshots.bottom));
       expect(message.left, closeTo(upload.left, 0.5));
       expect(message.top, greaterThan(upload.bottom));
     },
   );
 
-  // When only the form's own columns fit, the sections are still one column
-  // wide, but they are under the form rather than beside it.
+  // The narrow window keeps the same full-width placement below Release Info.
   testWidgets(
-    'the sections are below the form when only the form columns fit',
+    'single video sections are full width below release info when narrow',
     (tester) async {
       tester.view.physicalSize = const Size(1200, 2000);
       tester.view.devicePixelRatio = 1.0;
 
       await openEditor(tester, testRelease('/tmp/x'));
 
-      final left = tester.getRect(find.byKey(const ValueKey('videoTitle')));
-
-      // Two form columns, so one of them is half the width.
-      expect(
-        tester.getRect(find.byKey(const ValueKey('videoQuality'))).width,
-        closeTo(left.width, 0.5),
+      final content = tester.getRect(
+        find.byKey(const ValueKey('releaseEditorContent')),
       );
-
+      final releaseInfoBottom = tester
+          .getRect(find.byKey(const ValueKey('additionalInfo')))
+          .bottom;
       final screenshots = tester.getRect(
         find.byKey(const ValueKey('screenshotsSection')),
       );
-      final upload = tester.getRect(
-        find.byKey(const ValueKey('uploadSection')),
-      );
+      final upload = tester.getRect(find.byKey(ValueKey('uploadSection')));
 
-      expect(screenshots.width, closeTo(left.width, 0.5));
-      expect(upload.width, closeTo(left.width, 0.5));
+      for (final section in [screenshots, upload]) {
+        expect(section.width, closeTo(content.width - 48, 0.5));
+        expect(section.left, closeTo(content.left + 24, 0.5));
+        expect(section.top, greaterThan(releaseInfoBottom));
+      }
 
-      // Below the form, at the left edge.
-      expect(screenshots.top, greaterThan(left.bottom));
-      expect(screenshots.left, closeTo(left.left, 0.5));
       expect(upload.top, greaterThan(screenshots.bottom));
     },
   );
 
-  // The same shape for a video pack: its section is the third column and the
-  // Upload section with the Message section the fourth. A table is the whole
-  // width for the other types, but the page is the same for the two video
-  // types, so this one is placed at a column width too (`ai/video_pack.md` §5).
+  // The video pack uses the same stacked shape as single video: Release Info
+  // first, then the combined videos and screenshots section, Upload, Message,
+  // Torrent and the draft. Upload and Torrent keep their section cap.
+  testWidgets('a video pack stacks its sections below release info', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(2000, 2000);
+    tester.view.devicePixelRatio = 1.0;
+
+    await openEditor(tester, testVideoPackRelease('/tmp/x'));
+
+    final content = tester.getRect(
+      find.byKey(const ValueKey('releaseEditorContent')),
+    );
+    final lastLeftField = tester.getRect(
+      find.byKey(const ValueKey('additionalInfo')),
+    );
+    final lastRightField = tester.getRect(
+      find.byKey(const ValueKey('videoFormats')),
+    );
+    final videos = tester.getRect(
+      find.byKey(const ValueKey('videoPackSection')),
+    );
+    final upload = tester.getRect(find.byKey(ValueKey('uploadSection')));
+    final message = tester.getRect(find.byKey(ValueKey('messageSection')));
+    final torrent = tester.getRect(find.byKey(ValueKey('torrentSection')));
+    final draft = tester.getRect(find.byKey(ValueKey('draftSection')));
+
+    final fullWidth = content.width - 48;
+    expect(videos.width, closeTo(fullWidth, 0.5));
+    expect(videos.top, greaterThan(lastLeftField.bottom));
+    expect(videos.top, greaterThan(lastRightField.bottom));
+    expect(upload.width, closeTo(1000, 0.5));
+    expect(message.width, closeTo(fullWidth, 0.5));
+    expect(torrent.width, closeTo(1000, 0.5));
+    expect(draft.width, closeTo(content.width - 48, 0.5));
+
+    expect(upload.top, greaterThan(videos.bottom));
+    expect(message.top, greaterThan(upload.bottom));
+    expect(torrent.top, greaterThan(message.bottom));
+    expect(draft.top, greaterThan(torrent.bottom));
+    expect(message.left, closeTo(content.left + 24, 0.5));
+    expect(upload.left, closeTo(content.left + 24, 0.5));
+    expect(torrent.left, closeTo(content.left + 24, 0.5));
+    expect(draft.left, closeTo(content.left + 24, 0.5));
+  });
+
+  testWidgets('video pack source folder caps only its aggregates', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(2000, 2000);
+    tester.view.devicePixelRatio = 1.0;
+
+    await openEditor(tester, testVideoPackRelease('/tmp/x'));
+
+    final content = tester.getRect(
+      find.byKey(const ValueKey('releaseEditorContent')),
+    );
+    final path = tester.getRect(find.byKey(sourceRowKey));
+    final source = tester.getRect(
+      find.byKey(const ValueKey('sourceFolderSection')),
+    );
+    final description = tester.getRect(
+      find.byKey(const ValueKey('description')),
+    );
+    final additional = tester.getRect(
+      find.byKey(const ValueKey('additionalInfo')),
+    );
+    final total = tester.getRect(find.byKey(const ValueKey('totalSize')));
+    final count = tester.getRect(find.byKey(const ValueKey('videoCount')));
+    final resolutions = tester.getRect(
+      find.byKey(const ValueKey('videoResolutions')),
+    );
+    final formats = tester.getRect(find.byKey(const ValueKey('videoFormats')));
+
+    expect(source.width, closeTo(content.width - 48, 0.5));
+    expect(path.width, greaterThan(1000));
+    expect(description.bottom, lessThan(source.top));
+    expect(additional.bottom, lessThan(source.top));
+    expect(total.top, greaterThan(path.bottom));
+    expect(total.left, closeTo(source.left, 0.5));
+    for (final field in [total, count, resolutions, formats]) {
+      expect(field.width, lessThanOrEqualTo(1000));
+    }
+    expect(total.width, closeTo(1000, 0.5));
+  });
+
+  // The narrow window keeps the same stacked placement below Release Info.
   testWidgets(
-    'a video pack is the columns after the form when there is room for four',
+    'a video pack stacks its sections below release info when narrow',
     (tester) async {
-      tester.view.physicalSize = const Size(2000, 2000);
+      tester.view.physicalSize = const Size(1200, 2000);
       tester.view.devicePixelRatio = 1.0;
 
       await openEditor(tester, testVideoPackRelease('/tmp/x'));
 
-      final columnWidth = tester
-          .getRect(find.byKey(const ValueKey('subsiteAndSite')))
-          .width;
-
+      final content = tester.getRect(
+        find.byKey(const ValueKey('releaseEditorContent')),
+      );
+      final lastLeftField = tester.getRect(
+        find.byKey(const ValueKey('additionalInfo')),
+      );
+      final lastRightField = tester.getRect(
+        find.byKey(const ValueKey('videoFormats')),
+      );
       final videos = tester.getRect(
         find.byKey(const ValueKey('videoPackSection')),
       );
       final upload = tester.getRect(
         find.byKey(const ValueKey('uploadSection')),
       );
-      final message = tester.getRect(
-        find.byKey(const ValueKey('messageSection')),
-      );
+      final message = tester.getRect(find.byKey(ValueKey('messageSection')));
+      final torrent = tester.getRect(find.byKey(ValueKey('torrentSection')));
+      final draft = tester.getRect(find.byKey(ValueKey('draftSection')));
 
-      expect(
-        videos.width,
-        closeTo(columnWidth, 0.5),
-        reason: 'the width of one form column',
-      );
-      expect(upload.width, closeTo(columnWidth, 0.5));
-      expect(message.width, closeTo(columnWidth, 0.5));
+      final fullWidth = content.width - 48;
+      expect(videos.width, closeTo(fullWidth, 0.5));
+      expect(videos.top, greaterThan(lastLeftField.bottom));
+      expect(videos.top, greaterThan(lastRightField.bottom));
+      expect(upload.width, closeTo(fullWidth, 0.5));
+      expect(message.width, closeTo(fullWidth, 0.5));
+      expect(torrent.width, closeTo(fullWidth, 0.5));
+      expect(draft.width, closeTo(fullWidth, 0.5));
 
-      // To the right of both form columns, each section in its own column.
-      final rightColumn = tester.getRect(
-        find.byKey(const ValueKey('videoCount')),
-      );
-      expect(videos.left, greaterThan(rightColumn.right));
-      expect(upload.left, greaterThan(videos.right));
-
-      // The Message section is in that fourth column, below the Upload section.
-      expect(message.left, closeTo(upload.left, 0.5));
+      expect(upload.top, greaterThan(videos.bottom));
       expect(message.top, greaterThan(upload.bottom));
+      expect(torrent.top, greaterThan(message.bottom));
+      expect(draft.top, greaterThan(torrent.bottom));
     },
   );
-
-  // And the same fallback: when only the form's own columns fit, a video pack's
-  // sections are still one column wide, but under the form rather than beside
-  // it, and the Message section is the whole width below everything.
-  testWidgets('a video pack is below the form when only the form columns fit', (
+  // The two photoset types are the same feature, so the placement is the same
+  // for both: the stacked shape the video pack has — Release Info, then the
+  // Source folder section with the values the scan counted, then the section
+  // that lists the sets and draws the pictures, then Upload, Message, Torrent
+  // and the draft (`ai/picking.md` §7, `ai/torrents.md`). Upload and Torrent
+  // keep the shared section cap; the photoset section and the list of sets keep
+  // the width the page gives them, the section because its grid is fitted from
+  // the space it is placed in and the list because nothing in it is drawn at
+  // the cap (`ai/picking.md` §7).
+  testWidgets('a photoset pack stacks its sections below release info', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(1200, 2000);
+    tester.view.physicalSize = const Size(2000, 2000);
     tester.view.devicePixelRatio = 1.0;
 
-    await openEditor(tester, testVideoPackRelease('/tmp/x'));
+    await openEditor(tester, testPackRelease('/tmp/x'));
 
-    final left = tester.getRect(find.byKey(const ValueKey('subsiteAndSite')));
-
-    // Two form columns, so one of them is half the width.
-    expect(
-      tester.getRect(find.byKey(const ValueKey('videoCount'))).width,
-      closeTo(left.width, 0.5),
+    final content = tester.getRect(
+      find.byKey(const ValueKey('releaseEditorContent')),
     );
-
-    final videos = tester.getRect(
-      find.byKey(const ValueKey('videoPackSection')),
+    final lastLeftField = tester.getRect(
+      find.byKey(const ValueKey('genreTags')),
     );
-    final upload = tester.getRect(find.byKey(const ValueKey('uploadSection')));
-    final message = tester.getRect(
-      find.byKey(const ValueKey('messageSection')),
+    final lastRightField = tester.getRect(
+      find.byKey(const ValueKey('additionalInfo')),
     );
+    final source = tester.getRect(
+      find.byKey(const ValueKey('sourceFolderSection')),
+    );
+    final photosets = tester.getRect(
+      find.byKey(const ValueKey('photosetSection')),
+    );
+    final list = tester.getRect(
+      find.byKey(const ValueKey('photosetListSection')),
+    );
+    final upload = tester.getRect(find.byKey(ValueKey('uploadSection')));
+    final message = tester.getRect(find.byKey(ValueKey('messageSection')));
+    final torrent = tester.getRect(find.byKey(ValueKey('torrentSection')));
+    final draft = tester.getRect(find.byKey(ValueKey('draftSection')));
 
-    expect(videos.width, closeTo(left.width, 0.5));
-    expect(upload.width, closeTo(left.width, 0.5));
+    final fullWidth = content.width - 48;
+    expect(source.width, closeTo(fullWidth, 0.5));
+    expect(list.width, closeTo(fullWidth, 0.5));
+    expect(photosets.width, closeTo(fullWidth, 0.5));
+    expect(message.width, closeTo(fullWidth, 0.5));
+    expect(draft.width, closeTo(fullWidth, 0.5));
+    expect(upload.width, closeTo(1000, 0.5));
+    expect(torrent.width, closeTo(1000, 0.5));
 
-    // Below the form, at the left edge.
-    expect(videos.top, greaterThan(left.bottom));
-    expect(videos.left, closeTo(left.left, 0.5));
-    expect(upload.top, greaterThan(videos.bottom));
+    expect(source.top, greaterThan(lastLeftField.bottom));
+    expect(source.top, greaterThan(lastRightField.bottom));
+    expect(list.top, greaterThan(source.bottom));
+    expect(photosets.top, greaterThan(list.bottom));
+    expect(upload.top, greaterThan(photosets.bottom));
+    expect(message.top, greaterThan(upload.bottom));
+    expect(torrent.top, greaterThan(message.bottom));
+    expect(draft.top, greaterThan(torrent.bottom));
 
-    // The Message section is not a column here, so it is the whole width.
-    expect(message.width, greaterThan(videos.width));
-    expect(message.left, closeTo(left.left, 0.5));
+    for (final rect in [source, photosets, message, draft]) {
+      expect(rect.left, closeTo(content.left + 24, 0.5));
+    }
   });
-  // The photoset pack's first column is the fields it has and the sections that
-  // need a column's width, and its second column is the Photosets block at the
-  // most the width this feature gives it; the photo area is what the row has
-  // left, and inside that space it fits its own columns (`ai/picking.md` §7).
-  // The width the page gives is read from the field, and the padding from where
-  // the first column starts, so the numbers the test compares are the constants
-  // rather than what they work out to here.
+
+  // The same at a narrow window, where the two columns are what the page has:
+  // nothing moves, and the sections that are capped take the width they are
+  // given because the cap is a maximum, not a fixed width.
   testWidgets(
-    'a photoset pack puts its block in the second column and its photos in the space left',
-    (tester) async {
-      tester.view.physicalSize = const Size(2000, 2000);
-      tester.view.devicePixelRatio = 1.0;
-
-      await openEditor(tester, testPackRelease('/tmp/x'));
-
-      final field = tester.getRect(find.byKey(const ValueKey('siteOrJournal')));
-      final columnWidth = field.width;
-
-      // The page is the window with the padding the editor puts around it, and
-      // the padding is where the first column starts.
-      final pageWidth =
-          tester.getSize(find.byType(SingleChildScrollView)).width -
-          2 * field.left;
-
-      // A page column is wider than the block's cap here, so the block is drawn
-      // at the cap, and the width it does not use is the photo area's rather
-      // than empty space beside it.
-      final block = tester.getRect(find.byKey(const ValueKey('photosetBlock')));
-      expect(block.width, closeTo(photosetBlockMaxWidth, 0.5));
-      expect(block.left, closeTo(field.right + columnGap, 0.5));
-
-      // The block is a section, so it starts at the top of its column the way a
-      // titled column does.
-      final title = tester.getRect(find.byKey(const ValueKey('columnTitle')));
-      expect(block.top, closeTo(title.top, 0.5));
-
-      // The rows the block draws are the ones the editor built, because they are
-      // form rows: the path the user picked and the counts the scan took from it.
-      // For every other type these are rows of the second block of the form.
-      expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('photosetBlock')),
-          matching: find.byKey(const ValueKey('source')),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('photosetBlock')),
-          matching: find.byKey(const ValueKey('photosetCount')),
-        ),
-        findsOneWidget,
-      );
-
-      // The word is what the block is called and what one of its rows is called, so
-      // it is said twice.
-      expect(find.text('Photosets'), findsNWidgets(2));
-
-      // The sections that need a column's width stay below the fields, in the
-      // first column, because the block's column is too narrow for their rows.
-      final upload = tester.getRect(
-        find.byKey(const ValueKey('uploadSection')),
-      );
-      final message = tester.getRect(
-        find.byKey(const ValueKey('messageSection')),
-      );
-
-      expect(upload.width, closeTo(columnWidth, 0.5));
-      expect(upload.left, closeTo(field.left, 0.5));
-      expect(upload.top, greaterThan(field.bottom));
-
-      expect(message.width, closeTo(columnWidth, 0.5));
-      expect(message.left, closeTo(field.left, 0.5));
-      expect(message.top, greaterThan(upload.bottom));
-
-      // What the row has left is the area, and the three widths with the two
-      // gaps make the page: nothing is left over at the right, and the area
-      // starts at the top of the row like the columns beside it.
-      final gallery = tester.getRect(
-        find.byKey(const ValueKey('photosetGallery')),
-      );
-
-      expect(
-        columnWidth + block.width + gallery.width + 2 * columnGap,
-        closeTo(pageWidth, 0.5),
-      );
-      expect(gallery.left, closeTo(block.right + columnGap, 0.5));
-      expect(gallery.top, closeTo(block.top, 0.5));
-
-      // The space it was given holds more than one column of the grid, which is
-      // what puts it beside the row rather than below it.
-      expect(
-        photoColumnCount(width: gallery.width, min: photosetColumnWidth),
-        greaterThan(1),
-      );
-
-      // Said once, because it is the title of the area rather than of a set.
-      expect(find.text('Screenshots'), findsOneWidget);
-    },
-  );
-
-  // The same placement, because nothing in the form branches on the type: the
-  // block is the second column and the pictures are the space after it for one
-  // set as for several (`ai/picking.md` §7). What is different is only what the
-  // block's rows are, because the count of one item is the item rather than a
-  // field (`ai/single_photoset.md` §3).
-  testWidgets(
-    'a single photoset puts its block in the second column like the pack does',
-    (tester) async {
-      tester.view.physicalSize = const Size(2000, 2000);
-      tester.view.devicePixelRatio = 1.0;
-
-      await openEditor(tester, testSinglePhotosetRelease('/tmp/x'));
-
-      // The first field of the first column, which for this type is the model
-      // row, is what the page's column width is read from.
-      final field = tester.getRect(find.byKey(const ValueKey('cast')));
-      final columnWidth = field.width;
-
-      // A page column is wider than the block's cap here, so the block is drawn
-      // at the cap, and the width it does not use is the photo area's rather
-      // than empty space beside it.
-      expect(columnWidth, greaterThan(photosetBlockMaxWidth));
-
-      final block = tester.getRect(find.byKey(const ValueKey('photosetBlock')));
-      expect(block.width, closeTo(photosetBlockMaxWidth, 0.5));
-      expect(block.left, closeTo(field.right + columnGap, 0.5));
-
-      // The block is a section, so it starts at the top of its column the way a
-      // titled column does.
-      final title = tester.getRect(find.byKey(const ValueKey('columnTitle')));
-      expect(block.top, closeTo(title.top, 0.5));
-
-      // The rows inside it are the ones the editor built, because they are
-      // form rows: the path the user picked and the values the scan took from
-      // it. The count of sets is not one of them, because this type has no
-      // field for a count that is always 1 (`ai/single_photoset.md` §3).
-      for (final key in ['source', 'totalPhotoCount']) {
-        expect(
-          find.descendant(
-            of: find.byKey(const ValueKey('photosetBlock')),
-            matching: find.byKey(ValueKey(key)),
-          ),
-          findsOneWidget,
-        );
-      }
-
-      expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('photosetBlock')),
-          matching: find.byKey(const ValueKey('photosetCount')),
-        ),
-        findsNothing,
-      );
-
-      // What the row has left is the area, and the three widths with the two
-      // gaps make the page, as they do for the pack.
-      final pageWidth =
-          tester.getSize(find.byType(SingleChildScrollView)).width -
-          2 * field.left;
-
-      final gallery = tester.getRect(
-        find.byKey(const ValueKey('photosetGallery')),
-      );
-
-      expect(
-        columnWidth + block.width + gallery.width + 2 * columnGap,
-        closeTo(pageWidth, 0.5),
-      );
-      expect(gallery.left, closeTo(block.right + columnGap, 0.5));
-      expect(gallery.top, closeTo(block.top, 0.5));
-
-      // The space it was given holds more than one column of the grid, which is what
-      // puts it beside the row rather than below it.
-      expect(
-        photoColumnCount(width: gallery.width, min: photosetColumnWidth),
-        greaterThan(1),
-      );
-
-      // The block titles itself with the word it is called by for this type, so
-      // that word is said once, and the area is called by the word the picture
-      // area has for both types.
-      expect(find.text('Photoset'), findsOneWidget);
-      expect(find.text('Screenshots'), findsOneWidget);
-    },
-  );
-
-  // The same rule at a width where the row cannot hold one column of the grid:
-  // the area is below the row at the whole width, and the space beside the
-  // capped block is empty, which is what a strict maximum costs at a narrow
-  // window (`ai/picking.md` §7).
-  testWidgets(
-    'a photoset pack shows its photos below the row when the row has no room for a column',
-    (tester) async {
-      tester.view.physicalSize = const Size(950, 2000);
-      tester.view.devicePixelRatio = 1.0;
-
-      await openEditor(tester, testPackRelease('/tmp/x'));
-
-      final field = tester.getRect(find.byKey(const ValueKey('siteOrJournal')));
-      final pageWidth =
-          tester.getSize(find.byType(SingleChildScrollView)).width -
-          2 * field.left;
-
-      // There is room for two columns, so the block is still the second one, at
-      // its cap rather than at the page's column width.
-      expect(field.width, greaterThan(photosetBlockMaxWidth));
-
-      final block = tester.getRect(find.byKey(const ValueKey('photosetBlock')));
-      expect(block.width, closeTo(photosetBlockMaxWidth, 0.5));
-      expect(block.left, closeTo(field.right + columnGap, 0.5));
-
-      // What the row has left is less than one column of the grid, so the area
-      // is not beside it: it is below the whole row, at the whole width, and
-      // the space beside the block is left empty.
-      expect(
-        pageWidth - field.width - block.width - 2 * columnGap,
-        lessThan(photosetColumnWidth),
-      );
-
-      final gallery = tester.getRect(
-        find.byKey(const ValueKey('photosetGallery')),
-      );
-
-      expect(gallery.width, closeTo(pageWidth, 0.5));
-      expect(gallery.left, closeTo(field.left, 0.5));
-      expect(gallery.top, greaterThan(block.bottom));
-    },
-  );
-
-  // And the same at a width with room for one column only: everything is
-  // stacked, and the block is capped there too, at the left of the space it is
-  // given (`ai/picking.md` §7).
-  testWidgets(
-    'a photoset pack shows its photos below the form when only one column fits',
+    'a photoset pack stacks its sections below release info when narrow',
     (tester) async {
       tester.view.physicalSize = const Size(800, 2000);
       tester.view.devicePixelRatio = 1.0;
 
       await openEditor(tester, testPackRelease('/tmp/x'));
 
-      final field = tester.getRect(find.byKey(const ValueKey('siteOrJournal')));
-
-      // One column, so the field is the whole width, and the block is below the
-      // fields at its cap rather than at that width.
-      expect(field.width, greaterThan(photosetBlockMaxWidth));
-
-      final block = tester.getRect(find.byKey(const ValueKey('photosetBlock')));
-      expect(block.width, closeTo(photosetBlockMaxWidth, 0.5));
-      expect(block.left, closeTo(field.left, 0.5));
-      expect(block.top, greaterThan(field.bottom));
-
-      final upload = tester.getRect(
-        find.byKey(const ValueKey('uploadSection')),
+      final content = tester.getRect(
+        find.byKey(const ValueKey('releaseEditorContent')),
       );
-      final message = tester.getRect(
-        find.byKey(const ValueKey('messageSection')),
+      final lastLeftField = tester.getRect(
+        find.byKey(const ValueKey('genreTags')),
       );
-
-      expect(upload.width, closeTo(field.width, 0.5));
-      expect(message.width, closeTo(field.width, 0.5));
-
-      // Below everything, at the whole width: the one column the area fits is
-      // that width.
-      final gallery = tester.getRect(
-        find.byKey(const ValueKey('photosetGallery')),
+      final lastRightField = tester.getRect(
+        find.byKey(const ValueKey('additionalInfo')),
       );
+      final source = tester.getRect(
+        find.byKey(const ValueKey('sourceFolderSection')),
+      );
+      final photosets = tester.getRect(
+        find.byKey(const ValueKey('photosetSection')),
+      );
+      final list = tester.getRect(
+        find.byKey(const ValueKey('photosetListSection')),
+      );
+      final upload = tester.getRect(find.byKey(ValueKey('uploadSection')));
+      final message = tester.getRect(find.byKey(ValueKey('messageSection')));
+      final torrent = tester.getRect(find.byKey(ValueKey('torrentSection')));
+      final draft = tester.getRect(find.byKey(ValueKey('draftSection')));
 
-      expect(gallery.width, closeTo(field.width, 0.5));
-      expect(gallery.left, closeTo(field.left, 0.5));
-      expect(gallery.top, greaterThan(message.bottom));
+      final fullWidth = content.width - 48;
+      expect(list.width, closeTo(fullWidth, 0.5));
+      expect(photosets.width, closeTo(fullWidth, 0.5));
+      expect(upload.width, closeTo(fullWidth, 0.5));
+      expect(message.width, closeTo(fullWidth, 0.5));
+      expect(torrent.width, closeTo(fullWidth, 0.5));
+      expect(draft.width, closeTo(fullWidth, 0.5));
+
+      expect(source.top, greaterThan(lastLeftField.bottom));
+      expect(source.top, greaterThan(lastRightField.bottom));
+      expect(photosets.top, greaterThan(source.bottom));
+      expect(upload.top, greaterThan(photosets.bottom));
+      expect(message.top, greaterThan(upload.bottom));
+      expect(torrent.top, greaterThan(message.bottom));
+      expect(draft.top, greaterThan(torrent.bottom));
     },
   );
+
+  // A single photoset is placed the same way, because the placement does not
+  // branch on the type; only the words the section titles itself with do
+  // (`ai/single_photoset.md` §7, `ai/single_photoset.md` §4).
+  testWidgets('a single photoset is placed like the pack', (tester) async {
+    tester.view.physicalSize = const Size(2000, 2000);
+    tester.view.devicePixelRatio = 1.0;
+
+    await openEditor(tester, testSinglePhotosetRelease('/tmp/x'));
+
+    final content = tester.getRect(
+      find.byKey(const ValueKey('releaseEditorContent')),
+    );
+    final lastLeftField = tester.getRect(
+      find.byKey(const ValueKey('genreTags')),
+    );
+    final lastRightField = tester.getRect(
+      find.byKey(const ValueKey('additionalInfo')),
+    );
+    final source = tester.getRect(
+      find.byKey(const ValueKey('sourceFolderSection')),
+    );
+    final photosets = tester.getRect(
+      find.byKey(const ValueKey('photosetSection')),
+    );
+    final upload = tester.getRect(find.byKey(ValueKey('uploadSection')));
+    final message = tester.getRect(find.byKey(ValueKey('messageSection')));
+    final torrent = tester.getRect(find.byKey(ValueKey('torrentSection')));
+
+    final fullWidth = content.width - 48;
+    expect(photosets.width, closeTo(fullWidth, 0.5));
+
+    expect(source.top, greaterThan(lastLeftField.bottom));
+    expect(source.top, greaterThan(lastRightField.bottom));
+    expect(photosets.top, greaterThan(source.bottom));
+    expect(upload.top, greaterThan(photosets.bottom));
+    expect(message.top, greaterThan(upload.bottom));
+    expect(torrent.top, greaterThan(message.bottom));
+
+    // It titles itself with the word the app uses for a release's pictures, the
+    //
+    // same word the other type has, and it has no list: one set is nothing to
+    //
+    // list, so there is no section to place (`ai/picking.md` §7).
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('photosetSection')),
+        matching: find.text('Screenshots'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('photosetListSection')), findsNothing);
+  });
+
+  // The values the scan counted are rows of the Source folder section, as they
+  // are for every type whose source is a folder: the path row keeps the whole
+  // width, and only the counts are capped at the shared section width. They are
+  // not rows of the section showing the pictures, which draws its title row,
+  // the row its run reports on, and the grid (`ai/doc.md` §2, `ai/picking.md`
+  // §7).
+  testWidgets('a photoset pack caps its counts but not its path row', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(2000, 2000);
+    tester.view.devicePixelRatio = 1.0;
+
+    await openEditor(tester, testPackRelease('/tmp/x'));
+
+    final content = tester.getRect(
+      find.byKey(const ValueKey('releaseEditorContent')),
+    );
+    final path = tester.getRect(find.byKey(sourceRowKey));
+    final source = tester.getRect(
+      find.byKey(const ValueKey('sourceFolderSection')),
+    );
+    final additional = tester.getRect(
+      find.byKey(const ValueKey('additionalInfo')),
+    );
+    final photosets = tester.getRect(
+      find.byKey(const ValueKey('photosetSection')),
+    );
+
+    expect(source.width, closeTo(content.width - 48, 0.5));
+    expect(path.width, greaterThan(1000));
+    expect(additional.bottom, lessThan(source.top));
+    expect(photosets.top, greaterThan(source.bottom));
+
+    for (final name in [
+      'photosetCount',
+      'totalPhotoCount',
+      'pickedPhotoCount',
+      'totalSize',
+      'minResolution',
+      'maxResolution',
+    ]) {
+      final field = tester.getRect(find.byKey(ValueKey(name)));
+      expect(field.width, lessThanOrEqualTo(1000), reason: name);
+      expect(field.top, greaterThan(path.bottom), reason: name);
+      expect(
+        find.ancestor(
+          of: find.byKey(ValueKey(name)),
+          matching: find.byKey(const ValueKey('sourceFolderSection')),
+        ),
+        findsOneWidget,
+        reason: name,
+      );
+    }
+
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('photosetSection')),
+        matching: find.byKey(const ValueKey('totalPhotoCount')),
+      ),
+      findsNothing,
+    );
+  });
 
   // The Upload draft section is the part of the Message section that sends what
   // it shows, so it follows it in whichever place that one is: the fourth column
@@ -2322,70 +3082,55 @@ void main() {
     },
   );
 
-  // The Torrent section is the last thing in the form's second column, in every
-  // layout (`ai/torrents.md`): it belongs to the column that lists the release's
-  // files rather than to the columns after the form. A field is as wide as the
-  // column it is in, so the last field of the column says what the column is,
-  // and the gap before the section is the one between sections rather than the
-  // one between the rows of a column.
-  testWidgets('the torrent section is at the end of the second form column', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(2000, 2000);
-    tester.view.devicePixelRatio = 1.0;
-
-    await openEditor(tester, testRelease('/tmp/x'));
-
-    final lastField = tester.getRect(find.byKey(const ValueKey('audioStream')));
-    final section = tester.getRect(
-      find.byKey(const ValueKey('torrentSection')),
-    );
-
-    expect(
-      section.width,
-      closeTo(lastField.width, 0.5),
-      reason: 'the width of the column it is in',
-    );
-    expect(section.left, closeTo(lastField.left, 0.5));
-
-    // Below the rows of that column, with the gap between sections.
-    expect(section.top - lastField.bottom, closeTo(24, 0.5));
-
-    // It is not a column of its own: the section columns are still to its right.
-    final screenshots = tester.getRect(
-      find.byKey(const ValueKey('screenshotsSection')),
-    );
-    expect(section.right, lessThan(screenshots.left));
-  });
-
-  // The same when the page is narrow enough that the form is one column: the
-  // section is at the end of that column, not below the form.
+  // Single video's Torrent section is below Release Info with the shared
+  // section cap, rather than inside the second field column.
   testWidgets(
-    'the torrent section is at the end of the column when the form is one '
-    'column',
+    'the torrent section is below single video release info with a section cap',
     (tester) async {
-      tester.view.physicalSize = const Size(800, 2000);
+      tester.view.physicalSize = const Size(2000, 2000);
       tester.view.devicePixelRatio = 1.0;
 
       await openEditor(tester, testRelease('/tmp/x'));
 
+      final content = tester.getRect(
+        find.byKey(const ValueKey('releaseEditorContent')),
+      );
       final lastField = tester.getRect(
-        find.byKey(const ValueKey('audioStream')),
+        find.byKey(const ValueKey('additionalInfo')),
       );
       final section = tester.getRect(
         find.byKey(const ValueKey('torrentSection')),
       );
 
-      expect(section.width, closeTo(lastField.width, 0.5));
-      expect(section.left, closeTo(lastField.left, 0.5));
-      expect(section.top - lastField.bottom, closeTo(24, 0.5));
+      expect(section.width, closeTo(1000, 0.5));
+      expect(section.left, closeTo(content.left + 24, 0.5));
+      expect(section.top, greaterThan(lastField.bottom));
+      expect(section.width, greaterThan(lastField.width));
     },
   );
 
-  // The same for a video pack: its second column is the folder the user picked
-  // and the three values the scan counted, and the section is at the end of
-  // that column rather than one of the columns after the form.
-  testWidgets('the torrent section is at the end of a video pack column', (
+  // The narrow video pack keeps Torrent after Message in the stacked layout.
+  testWidgets('the torrent section follows message in a narrow video pack', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 2000);
+    tester.view.devicePixelRatio = 1.0;
+
+    await openEditor(tester, testVideoPackRelease('/tmp/x'));
+
+    final content = tester.getRect(
+      find.byKey(const ValueKey('releaseEditorContent')),
+    );
+    final message = tester.getRect(find.byKey(ValueKey('messageSection')));
+    final section = tester.getRect(find.byKey(ValueKey('torrentSection')));
+
+    expect(section.width, closeTo(content.width - 48, 0.5));
+    expect(section.left, closeTo(content.left + 24, 0.5));
+    expect(section.top, greaterThan(message.bottom));
+  });
+
+  // The wide video pack keeps Torrent after Message at the shared cap.
+  testWidgets('the torrent section follows message in a video pack', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(2000, 2000);
@@ -2393,172 +3138,83 @@ void main() {
 
     await openEditor(tester, testVideoPackRelease('/tmp/x'));
 
-    final lastField = tester.getRect(
-      find.byKey(const ValueKey('videoFormats')),
+    final content = tester.getRect(
+      find.byKey(const ValueKey('releaseEditorContent')),
     );
-    final section = tester.getRect(
-      find.byKey(const ValueKey('torrentSection')),
-    );
+    final message = tester.getRect(find.byKey(ValueKey('messageSection')));
+    final section = tester.getRect(find.byKey(ValueKey('torrentSection')));
 
-    expect(
-      section.width,
-      closeTo(lastField.width, 0.5),
-      reason: 'the width of the column it is in',
-    );
-    expect(section.left, closeTo(lastField.left, 0.5));
-    expect(section.top - lastField.bottom, closeTo(24, 0.5));
-
-    // It is not a column of its own: the video pack's section is still to its
-    // right.
-    final videos = tester.getRect(
-      find.byKey(const ValueKey('videoPackSection')),
-    );
-    expect(section.right, lessThan(videos.left));
+    expect(section.width, closeTo(1000, 0.5));
+    expect(section.left, closeTo(content.left + 24, 0.5));
+    expect(section.top, greaterThan(message.bottom));
   });
 
-  // For a pack the rule is its own (`ai/torrents.md`): its first column is the
-  // one that stacks the sections below the fields, so the section is drawn
-  // there, above the Upload section. It is still a section rather than a row,
-  // so the gap before it is the one between sections, and it is as wide as the
-  // column it is in — the fields' column, not the block's capped one.
+  // Both photoset types are stacked, so the section follows Message for them as
+  // it does for the two video types: the rule that put it at the end of the
+  // block's column is gone with the block's column (`ai/torrents.md`). One
+  // helper for both, for the same reason the navigation checks are one: a test
+  // opens one release, because the editor builds its field list once, in
+  // `initState`.
+  Future<void> checkTorrentFollowsMessage(
+    WidgetTester tester,
+    Release release,
+  ) async {
+    await openEditor(tester, release);
+
+    final content = tester.getRect(
+      find.byKey(const ValueKey('releaseEditorContent')),
+    );
+    final message = tester.getRect(find.byKey(ValueKey('messageSection')));
+    final section = tester.getRect(find.byKey(ValueKey('torrentSection')));
+
+    expect(section.width, closeTo(1000, 0.5));
+    expect(section.left, closeTo(content.left + 24, 0.5));
+    expect(section.top, greaterThan(message.bottom));
+  }
+
+  testWidgets('the torrent section follows message in a photoset pack', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(2000, 2000);
+    tester.view.devicePixelRatio = 1.0;
+
+    await checkTorrentFollowsMessage(tester, testPackRelease('/tmp/x'));
+  });
+
+  testWidgets('the torrent section follows message in a single photoset', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(2000, 2000);
+    tester.view.devicePixelRatio = 1.0;
+
+    await checkTorrentFollowsMessage(
+      tester,
+      testSinglePhotosetRelease('/tmp/x'),
+    );
+  });
+
+  // The image folder is the one type that is not stacked below the form, so the
+  // general rule of `ai/torrents.md` still applies to it: the section is the
+  // last thing in its values column, under the rows that column holds, at that
+  // column's width rather than at the cap.
   testWidgets(
-    'a photoset pack draws the torrent section in the fields column, above the Upload section',
+    'the image folder keeps its torrent section in its values column',
     (tester) async {
       tester.view.physicalSize = const Size(2000, 2000);
       tester.view.devicePixelRatio = 1.0;
 
-      await openEditor(tester, testPackRelease('/tmp/x'));
+      await openEditor(tester, testImageFolderRelease('/tmp/x'));
 
-      // The field is as wide as the column, as a field the form builds plainly
-      // is. The gap before the section is from the bottom of the last row of
-      // the column, which is the additional information box: the two boxes the
-      // tags are followed by are the ones the form builds for these names
-      // (`ai/photoset_pack.md` §3).
-      final lastField = tester.getRect(
-        find.byKey(const ValueKey('additionalInfo')),
-      );
-      final section = tester.getRect(
-        find.byKey(const ValueKey('torrentSection')),
-      );
-      final upload = tester.getRect(
-        find.byKey(const ValueKey('uploadSection')),
-      );
-      final block = tester.getRect(find.byKey(const ValueKey('photosetBlock')));
+      final title = tester.getRect(find.byKey(const ValueKey('columnTitle')));
+      final lastValue = tester.getRect(find.byKey(ValueKey('imageFormats')));
+      final section = tester.getRect(find.byKey(ValueKey('torrentSection')));
 
-      expect(section.width, closeTo(lastField.width, 0.5));
-      expect(section.left, closeTo(lastField.left, 0.5));
-      expect(section.top - lastField.bottom, closeTo(columnGap, 0.5));
-
-      // Above the Upload section, in the same column.
-      expect(upload.top - section.bottom, closeTo(columnGap, 0.5));
-      expect(upload.left, closeTo(lastField.left, 0.5));
-
-      // And not in the block's column, which is the second one.
-      expect(section.right, lessThan(block.left));
+      expect(section.width, closeTo(title.width, 0.5));
+      expect(section.left, closeTo(title.left, 0.5));
+      expect(section.top - lastValue.bottom, closeTo(24, 0.5));
     },
   );
 
-  // And the same when the form is one column: there is one column, so the
-  // section is stacked in it, still above the Upload section.
-  testWidgets(
-    'a photoset pack draws the torrent section above the Upload section when the form is one column',
-    (tester) async {
-      tester.view.physicalSize = const Size(800, 2000);
-      tester.view.devicePixelRatio = 1.0;
-
-      await openEditor(tester, testPackRelease('/tmp/x'));
-
-      final field = tester.getRect(
-        find.byKey(const ValueKey('additionalInfo')),
-      );
-      final section = tester.getRect(
-        find.byKey(const ValueKey('torrentSection')),
-      );
-      final upload = tester.getRect(
-        find.byKey(const ValueKey('uploadSection')),
-      );
-
-      expect(section.width, closeTo(field.width, 0.5));
-      expect(section.left, closeTo(field.left, 0.5));
-
-      // The block is between the fields and the section here, because with one
-      // column the block is stacked in the same column (`ai/picking.md` §7).
-      final block = tester.getRect(find.byKey(const ValueKey('photosetBlock')));
-      expect(section.top, greaterThan(block.bottom));
-      expect(upload.top, greaterThan(section.bottom));
-    },
-  );
-
-  // For the single set the rule is the general one: the block is the form's
-  // second column, so the section is at the end of it, under the rows the block
-  // draws (`ai/torrents.md`). It is a section rather than a row, so the gap
-  // before it is the one between sections, and it is as wide as the column it
-  // is in — the block's capped one, not the fields' one.
-  testWidgets(
-    'a single photoset draws the torrent section at the end of its block column',
-    (tester) async {
-      tester.view.physicalSize = const Size(2000, 2000);
-      tester.view.devicePixelRatio = 1.0;
-
-      await openEditor(tester, testSinglePhotosetRelease('/tmp/x'));
-
-      final block = tester.getRect(find.byKey(const ValueKey('photosetBlock')));
-      final section = tester.getRect(
-        find.byKey(const ValueKey('torrentSection')),
-      );
-
-      expect(
-        section.width,
-        closeTo(block.width, 0.5),
-        reason: 'the width of the block column, at its cap',
-      );
-      expect(section.left, closeTo(block.left, 0.5));
-      expect(section.top - block.bottom, closeTo(24, 0.5));
-
-      // It is not in the column that stacks the sections: that one is the
-      // first, so the Upload section is to the left of this one, and the
-      // section is not followed by it in the same column.
-      final upload = tester.getRect(
-        find.byKey(const ValueKey('uploadSection')),
-      );
-
-      expect(section.left, greaterThan(upload.right));
-      expect(section.top, lessThan(upload.top));
-    },
-  );
-
-  // And the same when the form is one column: there is one column, and the
-  // section stays with the block it follows rather than moving to the stack of
-  // the other sections.
-  testWidgets(
-    'a single photoset keeps the section with its block when the form is one column',
-    (tester) async {
-      tester.view.physicalSize = const Size(800, 2000);
-      tester.view.devicePixelRatio = 1.0;
-
-      await openEditor(tester, testSinglePhotosetRelease('/tmp/x'));
-
-      final block = tester.getRect(find.byKey(const ValueKey('photosetBlock')));
-      final section = tester.getRect(
-        find.byKey(const ValueKey('torrentSection')),
-      );
-      final upload = tester.getRect(
-        find.byKey(const ValueKey('uploadSection')),
-      );
-
-      // The block is capped here too, so the section is at the block's width
-      // rather than at the width of the column it is stacked in.
-      expect(block.width, closeTo(photosetBlockMaxWidth, 0.5));
-      expect(section.width, closeTo(block.width, 0.5));
-      expect(section.left, closeTo(block.left, 0.5));
-
-      expect(section.top, greaterThan(block.bottom));
-      expect(upload.top, greaterThan(section.bottom));
-    },
-  );
-
-  // The tracker and release-type badges follow the name, because they say what
-  // the name is for, rather than being pushed to the right edge of the heading.
   testWidgets('the badges come after the release name', (tester) async {
     tester.view.physicalSize = const Size(2000, 2000);
     tester.view.devicePixelRatio = 1.0;
@@ -2597,15 +3253,16 @@ void main() {
 
     // The gap is below the heading row rather than below the name text: the
     // badges are taller than the text, so the row is as tall as they are. The
-    // first thing below it is the title of the first column.
+    // first thing below it is the poster area.
     final heading = tester.getRect(
-      find.ancestor(of: find.text('x'), matching: find.byType(Row)),
+      find.descendant(
+        of: find.byKey(const ValueKey('releaseEditorContent')),
+        matching: find.ancestor(of: find.text('x'), matching: find.byType(Row)),
+      ),
     );
-    final title = tester.getRect(
-      find.byKey(const ValueKey('columnTitle')).at(0),
-    );
+    final poster = tester.getRect(find.byKey(const ValueKey('posterSlot')));
 
-    expect(title.top - heading.bottom, 12);
+    expect(poster.top - heading.bottom, 12);
   });
 
   // A post's two recorded values. A test about the buttons is not also about
@@ -2674,7 +3331,7 @@ void main() {
   testWidgets('the buttons are the line below when the row cannot hold them', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(1000, 2000);
+    tester.view.physicalSize = const Size(1200, 2000);
     tester.view.devicePixelRatio = 1.0;
 
     await openEditor(tester, testRelease('/tmp/x', fields: postedFields()));
@@ -2708,6 +3365,30 @@ void main() {
       button('openTorrentFolderButton').left,
       greaterThan(button('openTorrentFileButton').right),
     );
+  });
+
+  // The badge border is part of the width the heading draws. At this width the
+  // row must stop before the buttons instead of overflowing by the border.
+  testWidgets('the heading includes badge borders in its fit measurement', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1513, 2000);
+    tester.view.devicePixelRatio = 1.0;
+
+    await openEditor(tester, testVideoPackRelease('/tmp/x'));
+    await tester.pump();
+
+    final typeBadge = tester.getRect(
+      find
+          .ancestor(
+            of: find.text('Video pack (Beta)'),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    final topic = tester.getRect(find.byKey(const ValueKey('openTopicButton')));
+
+    expect(topic.top, greaterThan(typeBadge.bottom));
   });
 
   // A button is drawn disabled while the record has no value for it, because a
@@ -2868,9 +3549,7 @@ void main() {
     final leftTitle = tester.getRect(titles.at(0));
     final rightTitle = tester.getRect(titles.at(1));
     final leftField = tester.getRect(find.byKey(const ValueKey('videoTitle')));
-    final rightField = tester.getRect(
-      find.byKey(const ValueKey('videoQuality')),
-    );
+    final rightField = tester.getRect(find.byKey(const ValueKey('fileSize')));
 
     expect(
       leftTitle.width,
@@ -2885,40 +3564,32 @@ void main() {
     );
 
     expect(rightTitle.width, closeTo(rightField.width, 0.5));
-    expect(rightTitle.left, closeTo(rightField.left, 0.5));
+    expect(rightTitle.left, lessThan(rightField.left));
     expect(rightTitle.top, lessThan(rightField.top));
   });
 
-  // The gap after a column title is smaller than the one a section has, because
-  // the first row of these columns is an image box whose label row has its own
-  // space above its label.
-  testWidgets('the gap after a column title is the small one', (tester) async {
+  // The first column has no image box inside it in the new layout, so its title
+  // is followed by the ordinary row gap. The second keeps the thumbnail's gap.
+  testWidgets('single video column title gaps follow the first row', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(2000, 2000);
     tester.view.devicePixelRatio = 1.0;
 
     await openEditor(tester, testRelease('/tmp/x'));
 
-    // The label row is the top of the image box, so the gap is measured to it.
-    // It is the only ancestor of the label that is a box with a height, which
-    // is what tells it from the box that gives the column its width.
-    double gap(int index, String label) {
-      final title = tester.getRect(
-        find.byKey(const ValueKey('columnTitle')).at(index),
-      );
-      final labelRow = tester.getRect(
-        find.ancestor(
-          of: find.text(label),
-          matching: find.byWidgetPredicate(
-            (widget) => widget is SizedBox && widget.height != null,
-          ),
-        ),
-      );
+    final firstTitle = tester.getRect(
+      find.byKey(const ValueKey('columnTitle')).at(0),
+    );
+    final firstRow = tester.getRect(find.byKey(const ValueKey('stashSection')));
+    expect(firstRow.top - firstTitle.bottom, 20);
 
-      return labelRow.top - title.bottom;
-    }
-
-    expect(gap(0, 'Poster image'), 4);
-    expect(gap(1, 'Video thumbnail'), 4);
+    final secondTitle = tester.getRect(
+      find.byKey(const ValueKey('columnTitle')).at(1),
+    );
+    expect(find.text('Video thumbnail'), findsNothing);
+    final thumbnail = tester.getRect(videoBox(tester));
+    expect(thumbnail.top - secondTitle.bottom, 4);
   });
 
   // The right column is what the scan or the probe read, so its title names
@@ -2936,9 +3607,10 @@ void main() {
     ]);
   });
 
-  // The pack has one titled column: the form's fields and its scan values are
-  // all in the first one, and the columns after it belong to the Screenshots
-  // section, which titles itself (`ai/picking.md` §7).
+  // A stacked form titles its first column and not its second, because the
+  // second holds only the two optional fields and the sections below the form
+  // title themselves; the photoset section is one of those, so it titles itself
+  // (`ai/doc.md` §2, `ai/design_system.md` §3).
   testWidgets('a photoset pack titles only its first column', (tester) async {
     tester.view.physicalSize = const Size(2000, 2000);
     tester.view.devicePixelRatio = 1.0;
@@ -2946,7 +3618,7 @@ void main() {
     expect(await titlesOf(tester, testPackRelease('/tmp/x')), ['Release Info']);
   });
 
-  testWidgets('a video pack titles its right column Source folder', (
+  testWidgets('a video pack titles only its Release Info column', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(2000, 2000);
@@ -2954,13 +3626,15 @@ void main() {
 
     expect(await titlesOf(tester, testVideoPackRelease('/tmp/x')), [
       'Release Info',
-      'Source folder',
     ]);
+    expect(find.byKey(const ValueKey('sourceFolderSection')), findsOneWidget);
   });
 
-  // The block is the second column, and it titles itself as a section does, so
-  // the form has one title: the first column's, as the pack's form has
-  // (`ai/picking.md` §7, `ai/design_system.md` §3).
+  // A stacked form has one titled column, the first, and the sections below it
+  // title themselves; the section showing the pictures is one of those, so the
+  // word it titles itself with is said twice — as its title and as the rail row
+  // that names it. It is the word the app uses for a release's pictures, the
+  // same for both photoset types (`ai/picking.md` §7, `ai/doc.md` §2).
   testWidgets('a single photoset titles only its first column', (tester) async {
     tester.view.physicalSize = const Size(2000, 2000);
     tester.view.devicePixelRatio = 1.0;
@@ -2969,12 +3643,8 @@ void main() {
       'Release Info',
     ]);
 
-    // The word is the block's own title, said once: the word for one folder of
-    // photos, which is what the block is called for this type. The photo area
-    // titles itself with the Screenshots word, which is what the picture area
-    // is called for both types.
-    expect(find.text('Photoset'), findsOneWidget);
-    expect(find.text('Screenshots'), findsOneWidget);
+    expect(find.text('Screenshots'), findsNWidgets(2));
+    expect(find.text('Photoset List'), findsNothing);
   });
 
   testWidgets(
@@ -3856,45 +4526,65 @@ void main() {
 
   // The count the pick wrote is a field row like the counts the scan took, and
   // it is drawn after the total, because the two are read together as the pair
-  // the post shows (`ai/picking.md` §7, `ai/single_photoset.md` §3). It is a
-  // row rather than a line in the block, because the block draws nothing below
-  // its rows for either type.
-  testWidgets('the picked count row is drawn after the total count row', (
+  // the post shows (`ai/picking.md` §7, `ai/single_photoset.md` §3). The two
+  // are rows of the Source folder section, as the values the scan counted are
+  // for every type whose source is a folder (`ai/doc.md` §2). One helper for
+  // both types, for the same reason the navigation checks are one.
+  Future<void> checkPickedAfterTotal(
+    WidgetTester tester,
+    Release release,
+  ) async {
+    await openEditor(tester, release);
+
+    final total = tester.getRect(find.byKey(const ValueKey('totalPhotoCount')));
+    final picked = tester.getRect(
+      find.byKey(const ValueKey('pickedPhotoCount')),
+    );
+
+    // A row is as wide as the column it is in, so the two are the same width.
+    expect(picked.width, closeTo(total.width, 0.5));
+    expect(picked.left, closeTo(total.left, 0.5));
+
+    // The row after the total, with the gap between the rows of a column.
+    expect(picked.top - total.bottom, closeTo(16, 0.5));
+  }
+
+  testWidgets('a pack form draws the picked count after the total count', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(2000, 2000);
     tester.view.devicePixelRatio = 1.0;
 
-    for (final release in [
-      testPackRelease('/tmp/x'),
-      testSinglePhotosetRelease('/tmp/x'),
-    ]) {
-      await openEditor(tester, release);
-
-      final total = tester.getRect(
-        find.byKey(const ValueKey('totalPhotoCount')),
-      );
-      final picked = tester.getRect(
-        find.byKey(const ValueKey('pickedPhotoCount')),
-      );
-
-      // A row is as wide as the column it is in, so the two are the same width.
-      expect(picked.width, closeTo(total.width, 0.5));
-      expect(picked.left, closeTo(total.left, 0.5));
-
-      // The row after the total, with the gap between the rows of a column.
-      expect(picked.top - total.bottom, closeTo(16, 0.5));
-    }
+    await checkPickedAfterTotal(tester, testPackRelease('/tmp/x'));
   });
 
-  // A photoset is not a StashDB scene and a pack has no frames to generate, so
-  // the Stash section is not part of its form. The section it does have is the
-  // area that shows the picked pictures, and its title is the Screenshots one,
-  // because that is the word the picture area has (`ai/picking.md` §7); the
-  // first column has no title of its own, it is titled Release Info. The poster
-  // belongs to the release rather than to an item, so a pack still has it.
   testWidgets(
-    'a pack form shows the Photosets block and its photo area, not the video sections',
+    'a single photoset form draws the picked count after the total count',
+    (tester) async {
+      tester.view.physicalSize = const Size(2000, 2000);
+      tester.view.devicePixelRatio = 1.0;
+
+      await checkPickedAfterTotal(tester, testSinglePhotosetRelease('/tmp/x'));
+    },
+  );
+
+  // A photoset is not a StashDB scene and a pack has no frames to generate, so
+  //
+  // the Stash section is not part of its form. The sections it does have are
+  // the
+  //
+  // list of sets and the one drawing the picked pictures; the second titles
+  // itself
+  //
+  // with the word the app uses for a release's pictures, which is the same for
+  //
+  // both types, and the first is the list this type has (`ai/picking.md` §7).
+  // The
+  //
+  // poster belongs to the release rather than to an item, so a pack still has
+  // it.
+  testWidgets(
+    'a pack form shows the list and the pictures, not the video sections',
     (tester) async {
       tester.view.physicalSize = const Size(2000, 2000);
       tester.view.devicePixelRatio = 1.0;
@@ -3902,9 +4592,15 @@ void main() {
       await openEditor(tester, testPackRelease('/tmp/x'));
 
       expect(find.byKey(const ValueKey('stashSection')), findsNothing);
-      expect(find.text('Screenshots'), findsOneWidget);
-      expect(find.byKey(const ValueKey('photosetBlock')), findsOneWidget);
-      expect(find.byKey(const ValueKey('photosetGallery')), findsOneWidget);
+      expect(find.byKey(const ValueKey('photosetListSection')), findsOneWidget);
+      expect(find.byKey(const ValueKey('photosetSection')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('photosetSection')),
+          matching: find.text('Screenshots'),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Poster image'), findsOneWidget);
     },
   );
@@ -3912,16 +4608,21 @@ void main() {
   // The other way round: the section list is per release type, not one list for
   // everything.
   testWidgets(
-    'a video form shows the Screenshots section and not the Photosets block',
+    'a video form shows the Screenshots section and not the photoset section',
     (tester) async {
       tester.view.physicalSize = const Size(2000, 2000);
       tester.view.devicePixelRatio = 1.0;
 
       await openEditor(tester, testRelease('/tmp/x'));
 
-      expect(find.text('Screenshots'), findsOneWidget);
-      expect(find.byKey(const ValueKey('photosetBlock')), findsNothing);
-      expect(find.byKey(const ValueKey('photosetGallery')), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('screenshotsSection')),
+          matching: find.text('Screenshots'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('photosetSection')), findsNothing);
     },
   );
 
@@ -3989,19 +4690,21 @@ void main() {
     }
   });
 
-  // The column shows the aggregates in the order the field list writes them, and
-  // the total is the first of them.
+  // The Source folder section puts the path first, then the aggregates in field
+  // list order, with the total first among the aggregates.
   testWidgets(
-    'the total size row is the first row of the Source folder column',
+    'the total size row is the first aggregate in the Source folder section',
     (tester) async {
       tester.view.physicalSize = const Size(2000, 2000);
       tester.view.devicePixelRatio = 1.0;
 
       await openEditor(tester, testVideoPackRelease('/tmp/x'));
 
+      final path = tester.getRect(find.byKey(sourceRowKey));
       final total = tester.getRect(find.byKey(const ValueKey('totalSize')));
       final count = tester.getRect(find.byKey(const ValueKey('videoCount')));
 
+      expect(total.top, greaterThan(path.bottom));
       expect(total.left, closeTo(count.left, 0.5), reason: 'one column');
       expect(total.top, lessThan(count.top));
     },
@@ -4115,15 +4818,14 @@ void main() {
     expect(find.text('Video title'), findsNothing);
   });
 
-  // The same two widgets as a pack, because nothing in the layout branches on
-  // the type: the block that draws its rows, and the area that draws the
-  // pictures. Only the words differ, and the block draws nothing below its rows
-  // for either type (`ai/single_photoset.md` §7, `ai/picking.md` §7). The Stash
-  // row is drawn here, because this type's field list names the scene link the
-  // row is (`ai/single_photoset.md` §9), and the video sections are not,
-  // because there is no video to take a frame from.
+  // The same section as a pack, because nothing in the layout branches on the
+  // type: the one widget that lists the sets and draws the pictures, with only
+  // the words differing (`ai/single_photoset.md` §7, `ai/picking.md` §7). The
+  // Stash row is drawn here, because this type's field list names the scene
+  // link the row is (`ai/single_photoset.md` §9), and the video sections are
+  // not, because there is no video to take a frame from.
   testWidgets(
-    'a single photoset form shows the Photoset block and its photo area, not the video sections',
+    'a single photoset form shows the photoset section, not the video sections',
     (tester) async {
       tester.view.physicalSize = const Size(2000, 2000);
       tester.view.devicePixelRatio = 1.0;
@@ -4132,14 +4834,15 @@ void main() {
 
       // The row this type's field list names, so the row is drawn.
       expect(find.byKey(const ValueKey('stashSection')), findsOneWidget);
-      expect(find.byKey(const ValueKey('photosetBlock')), findsOneWidget);
-      expect(find.byKey(const ValueKey('photosetGallery')), findsOneWidget);
+      expect(find.byKey(const ValueKey('photosetSection')), findsOneWidget);
 
-      // The block's title is the word for one folder of photos, and the area is
-      // titled with the word the picture area has, because what it shows is the
-      // pictures.
-      expect(find.text('Photoset'), findsOneWidget);
-      expect(find.text('Screenshots'), findsOneWidget);
+      // The word for the pictures is said twice: as the section's title and as
+      //
+      // the rail row that names it. It is the same word the pack has, and there
+      //
+      // is no list for this type, so no row names one (`ai/picking.md` §7).
+      expect(find.text('Screenshots'), findsNWidgets(2));
+      expect(find.byKey(const ValueKey('photosetListSection')), findsNothing);
 
       expect(find.text('Poster image'), findsOneWidget);
     },
@@ -4156,6 +4859,9 @@ void main() {
 
     await openEditor(tester, testSinglePhotosetRelease('/tmp/x'));
 
+    final content = tester.getRect(
+      find.byKey(const ValueKey('releaseEditorContent')),
+    );
     final poster = tester.getRect(find.byType(AspectRatio).first);
     final row = tester.getRect(find.byKey(const ValueKey('stashSection')));
     final firstField = find.byKey(const ValueKey('siteOrJournal'));
@@ -4163,7 +4869,10 @@ void main() {
     // A row is as wide as the column it is in.
     expect(row.width, closeTo(tester.getRect(firstField).width, 0.5));
 
-    expect(row.left, closeTo(poster.left, 0.5));
+    // The poster is the area above the columns, so the row is not under it at
+    // its left edge but at the left edge of the first column, and it is the
+    // first row of that column.
+    expect(row.left, closeTo(content.left + 24, 0.5));
     expect(row.top, greaterThan(poster.bottom));
     expect(row.top, lessThan(tester.getRect(firstField).top));
   });
@@ -4342,15 +5051,15 @@ void main() {
       messageBundle: _FakeBundle('{{videoTitle}}'),
     );
 
+    final generate = find.descendant(
+      of: find.byKey(const ValueKey('messageSection')),
+      matching: find.widgetWithText(FilledButton, 'Generate'),
+    );
+    await tester.ensureVisible(generate);
+    await tester.pumpAndSettle();
+
     await tester.runAsync(() async {
-      // The Screenshots section has a Generate button too, so the tap has to
-      // say which one it means.
-      await tester.tap(
-        find.descendant(
-          of: find.byKey(const ValueKey('messageSection')),
-          matching: find.widgetWithText(FilledButton, 'Generate'),
-        ),
-      );
+      await tester.tap(generate);
       await Future.delayed(const Duration(milliseconds: 200));
     });
     await tester.pump();

@@ -1,11 +1,12 @@
 # Picking photos from a pack
 
 **Implemented.** The rule is `lib/service/photosets/photoset_picker.dart`; the writing is the
-photosets controller and the showing is the block and the photo area (§7), with the preview
-thumbnails the run writes for both photoset types (§8). `ai/photoset_pack.md` §6 is the seam this
-fills, and the places in `ai/doc.md` that describe the feature — §2, the two inventory entries in §3,
-the runtime flow in §5, and the key list in §6 — were updated in the same change, as the project rule
-requires.
+photosets controller, and the showing is the three parts §7 describes: the scan action at the end of
+the Source folder section, the list of sets for the pack, and the section showing the picked photos.
+The preview thumbnails the run writes for both photoset types are §8. `ai/photoset_pack.md` §6 is
+the seam this fills, and the places in `ai/doc.md` that describe the feature — §2, the inventory
+entries in §3, the runtime flow in §5, and the key list in §6 — were updated in the same change, as
+the project rule requires.
 
 ## 1. How many
 
@@ -189,7 +190,7 @@ a re-pick with the same values recomputes the same picks and replaces the record
 differs when the scan changed or the popup was answered differently — and the popup does not remember
 the last answer, so a re-pick starts from the rule's values again (§7).
 
-## 7. The block and the photo area
+## 7. The section
 
 The Photoset feature is the extended section, not a new section. Pick opens a popup, and the popup's
 values are the popup's own widget state, as the other sections hold their slider values: the extremes
@@ -215,122 +216,138 @@ runs nothing, the same rule as the close popup (`ai/doc.md` §2). A widget test 
 popup answers it with the extremes off, because the fixtures those tests build carry no dimensions and
 the extremes are the only part of the rule that reads them (§4).
 
-For a photoset it is two widgets, because it is in two grid cells, and it is the same two widgets for
-both types: the block is the page's second column, at the most the width this feature gives it, and
-what the row has left after the fields' column and the block's column is the photo area. Nothing in
-the placement branches on the type. The block is its heading with the Scan and Pick buttons at its
-right and the rows the editor gives it, and it draws nothing below those rows, for either type. One
-widget cannot be two cells, so the two are two widgets, and what they have to share — the controller,
-and the generation the pictures are keyed with — is held by the editor, the widget that places them
-(`AGENTS.md` §5). The sections that need a column's width — the Upload section, the Message section,
-the draft — stay stacked below the fields in the fields' column, because the block's column is too
-narrow for their rows. The Torrent section is at the end of the block's column, because for this type
-the block is the form's second column; a pack keeps it at the top of the fields' column, above the
-Upload section, because its block is what takes the second column and its fields are the first
-(`ai/torrents.md`). What differs between the types is only what the rows are: a pack's include a count
-of sets, and a single set's do not, because the count of one item is the item
-(`ai/single_photoset.md` §3).
-
-- Scan and Pick are two buttons in the block's heading row. Pick is disabled until a scan has run,
-  because what the popup opens with is what the scan read: the slider's value is the number the curve
-  gives for the total, and a block that has not scanned has no total. The block keeps no values of its
-  own; it asks the rule what the popup should open with, the way the feature asks the rule for the
-  rest.
-
+For a photoset the feature is three parts, and the same code serves both types: the action that asks
+for a scan, the list of sets, and the section showing the picked photos. The scan action is drawn at
+the end of the Source folder section, below the values the run writes, because a run belongs with
+the values it counted, and the folder it reads is the path row the form has for every type
+(`ai/doc.md` §2). The list is a section of its own and is placed only for the pack: one set is
+nothing to list, so the words a list would need are null for the other type and nothing is placed or
+drawn for what is null. The section showing the pictures is placed like the other sections, below
+the form at the width the page gives, in the order the page lists its sections, and the list comes
+before it because that is the order the rail lists them.
+The state the three parts read — the controller, the generation the pictures are keyed with, the
+records the run in progress has written, what each run reports, and the scan a pick needs — is the
+object the editor builds and gives to all three (`AGENTS.md` §5). It is observable, because two of
+the three show what one run reports: the button that starts a scan is in one section and the
+pictures the same run wrote are in another, so the state cannot be one widget's own. Rule 3 is not
+broken: the controller still owns no `Listenable` and still reports through a plain callback, and
+the state does no work of its own — every run it holds is the controller's, and it keeps only what
+the controller reports. The values a run counted and the count a pick wrote go through the editor's
+single write path at the end of the run, through the callbacks the editor gave the state when it
+built it, rather than through the widget that shows the run (`ai/doc.md` §6). What a run could not
+read is mapped to words by the widget that asked for the run,
+because a state object cannot name a message (rule 13).
+The section showing the pictures titles itself with the shared word the app uses for a release's
+pictures, which is the same for both types; the list titles itself with the words naming a list of
+sets, which only the pack has. The rail lists the same words for the same sections, so a type's
+navigation and its sections
+cannot disagree (`ai/doc.md` §2).
+- Scan is the action at the end of the Source folder section, below the rows it writes, as the
+Screenshots section asks for its run below the values it controls (`ai/doc.md` §2). Pick is the
+first row below the title of the section showing the pictures, at the width a title-row action is
+drawn at and at the left of its row, because that is the shape this section's layout gives its
+button (`ai/doc.md` §2); it is not the title row's action, which is where a section's action is
+drawn otherwise. Pick is disabled until a scan has run, because what the popup opens with is what
+the scan read: the slider's value is the number the curve gives for the total, and a feature that
+has not scanned has no total. The feature keeps no values of its own; it asks the rule what the
+popup should open with, the way it asks the rule for the rest.
 - Pick asks the popup, and the run happens on its answer. There is no preview of the rule before the
-  files are written: the feature shows what is on disk, as the Screenshots section does. The popup is
-  the asking rather than a preview — it decides the number, the method, and the extremes, and the run
+files are written: the feature shows what is on disk, as the Screenshots section does. The popup is
+the asking rather than a preview — it decides the number, the method, and the extremes, and the run
   is the rule applied to what it decided, in one step.
 
-- While a run is going the block draws a progress row: the bar and the count next to it, with the
-  shared `ProgressRow` (`lib/feature/progress_row.dart`), the same shape as the bar the Upload
-  section draws for each hoster (`ai/upload_images.md`). The row is drawn only while a run is going,
-  as the Torrent section's progress is (`ai/torrents.md`): before a run there is nothing to show, and
-  after one the block draws nothing, because the pictures a pick wrote are what the area shows. The
-  words around the two numbers name what the run counts, so they are resolved per type and the row is
-  given what they say (`ai/doc.md` §6). The Video pack section draws the same row for its scan,
-  below its title row and above its sliders (`ai/video_pack.md` §5).
-
+- While a run is going its row is drawn below the button that asked for it: the bar and the count
+next to it, with the shared `ProgressRow` (`lib/feature/progress_row.dart`), the same shape as the
+bar the Upload section draws for each hoster (`ai/upload_images.md`). So the scan's row is at the
+end of the Source folder section, and the pick's row is below the Pick button, which is the row
+under that section's title. The row is drawn only while a run is going, as the Torrent
+section's progress is (`ai/torrents.md`): before a run there is nothing to show, and after one
+nothing is drawn, because the pictures a pick wrote are what the feature shows. The words around
+the two numbers name what the run counts, so they are resolved per type and the row is given what
+they say (`ai/doc.md` §6). The Video pack section draws the same row for its scan, below its title
+row and above its sliders (`ai/video_pack.md` §5).
 - Both counts are known before the run has done anything, because both are what the run can know
-  first: the scan decides which entries are items before it reads any of them, and the pick is the
-  rule's arithmetic before it copies a file. So a row has a measure from its first report. The scan
-  counts items, which is what a type's item is: for the type whose item is the folder the user picked
-  the item count is one, so a row counting items says nothing, its words for a scan row are null, and
+first: the scan decides which entries are items before it reads any of them, and the pick is the
+rule's arithmetic before it copies a file. So a row has a measure from its first report. The scan
+counts items, which is what a type's item is: for the type whose item is the folder the user picked
+the item count is one, so a row counting items says nothing, its words for a scan row are null, and
   nothing is drawn for that type (`ai/image_folder_upload.md` §5).
 
 - What a run shows while it is going is what it has done so far, not what it will do. While a scan
-  reads the folder the block draws nothing but its progress row, because a scan is a read and what it
-  finds is not shown anywhere; the items are replaced at the report that only gives the total — the
-  point the scan has decided what the source contains — so a scan that cannot read the folder replaces
-  nothing. A pick shows the photos in the area as it copies them, and the count the run answers with is
-  what it wrote, so a photo it could not copy is not in it, which is the rule the Upload section's bars
-  follow. Because the block and the photo area are two widgets in two grid cells, the block records
-  what its run wrote in the state the editor holds and tells the editor for each photo, so the area
-  builds as each photo is written rather than after the run — the generation cannot be the block's own
-  counter here for the same reason it is not a widget's counter in `AGENTS.md` §5.
-  What it tells the editor is the notice the sections that read `images.json` register with it
-  (`ai/upload_images.md`), so a run that records photos is a change the Upload section reads too:
-  without it, a pick that completes the pair its placeholder waits for leaves that section saying
-  what has to happen first.
-
-- The picked photos are one grid, not one column per set.
-  For both types the grid is split by kind instead of being one set of columns: the portraits are drawn
-  in columns of the portrait width and the landscapes in columns of the landscape width, and the two
-  never share a column. Within each kind the order is the order the source gives the sets and,
-  within a set, the order it gives the photos, so the order across the whole grid is not the order
-  the source gives — that is what grouping by kind means. Nothing groups them by set, so each tile says
-  which set its photo is from as well as its file name. The line naming the set is drawn only where the
-  grid mixes sets, which is what a pack's grid does; a grid with one set — a single photoset's — labels
-  its tiles with the file name alone, because there is no other set to tell its photos from. The
-  message still groups them by set (`ai/photoset_pack.md` §7), because that is a list rather than a
+reads the folder, the widget that asked for the run draws its progress row, and the list section
+draws the lines naming the sets the scan has read; a scan is a read, and what it finds is not shown
+anywhere else. The items are replaced at
+the report that only gives the total — the point the scan has decided what the source contains — so
+a scan that cannot read the folder replaces nothing. A pick shows the photos in its grid as it
+copies them, and the count the run answers with is what it wrote, so a photo it could not copy is
+not in it, which is the rule the Upload section's bars follow. The run records what it wrote as it
+goes — the cache is emptied for the path it wrote and the generation the pictures are keyed with
+moves — so a tile appears when its file is written rather than after the run (`AGENTS.md` §5). The
+notice the state gives the editor is for the end of a run, and only for a run that wrote something,
+because the notice is the one the sections that read `images.json` register with the editor: a run
+that records photos changes the counts the Upload section shows, and its placeholder is gated on a
+photo being there, so without the notice a run that completes the pair it waits for leaves that
+section saying what has to happen first (`ai/upload_images.md`).
+- The picked photos are one grid, not one column per set. For both types the grid is split by kind
+instead of being one set of columns: the portraits are drawn in columns of the portrait width and
+the landscapes in columns of the landscape width, and the two never share a column. Within each kind
+the order is the order the source gives the sets and, within a set, the order it gives the photos,
+so the order across the whole grid is not the order the source gives — that is what grouping by kind
+means. Nothing groups them by set, so each tile says which set its photo is from as well as its file
+name. The line naming the set is drawn only where the grid mixes sets, which is what a pack's grid
+does; a grid with one set — a single photoset's — labels its tiles with the file name alone, because
+there is no other set to tell its photos from. The message still groups them by set
+(`ai/photoset_pack.md` §7), because that is a list rather than a
   grid.
 
-- The rows the block draws — the path the user picked, the counts the scan took from the folder, and
-  the count the pick wrote — are built by the editor, because they are form rows. For both photoset
-  types they belong to the block; every other type keeps them as rows of the form.
+- The rows the feature used to draw are form rows, and they are the Source folder section's now, as
+they are for every type whose source is a folder: the path the user picked, the counts the scan
+took from the folder, and the count the pick wrote (`ai/doc.md` §2). The section showing the
+pictures draws no form rows; what it draws is its title row, the row its run reports on, and the
+grid. The list is a section of its own, and it takes the width the page gives, as the section
+showing the pictures does; what this feature caps is the Source folder section's counts and the
+scan action row drawn inside that capped block (`ai/doc.md` §2).
 
-- The count of what a pick wrote is a field value, so the block does not write it: it hands it to the
-  editor's single write path at the end of the run, as the scan's counts are handed there, for the same
-  reason — the count is what the whole run did, not what it has done so far. It is the count of the run
-  rather than of one set, because the field is the release's total of what was picked; for the type
-  whose item is the folder the two are the same number. It is what the run wrote, so a run that copied
-  nothing answers 0: a run replaces the photo records it wrote, so the count after it is the count that
-  run wrote. The name is in both types' field lists, next to the count the scan took, because the value
-  is the same for either (`ai/photoset_pack.md` §3, `ai/single_photoset.md` §3), and it is an app-filled
-  field like those: the row shows what is on disk, so it shows nothing until a run has written it.
-  The count of what the scan read for one set is recorded for each item, because that is what the
-  model writes and what a per-item field is (`ai/photoset_pack.md` §3); for the pack it is also what
-  the right column of a line of the list says, against the photos the run picked for that set, and
-  for the single photoset it is shown nowhere, because that type draws no list.
+- The count of what a pick wrote is a field value, so the feature does not write it: the state hands
+it to the editor's single write path at the end of the run, as the scan's counts are handed there,
+for the same reason — the count is what the whole run did, not what it has done so far. It is the
+count of the run rather than of one set, because the field is the release's total of what was
+picked; for the type whose item is the folder the two are the same number. It is what the run wrote,
+so a run that copied nothing answers 0: a run replaces the photo records it wrote, so the count
+after it is the count that run wrote. The name is in both types' field lists, next to the count the
+scan took, because the value is the same for either (`ai/photoset_pack.md` §3,
+`ai/single_photoset.md` §3), and it is an app-filled field like those: the row shows what is on
+disk, so it shows nothing until a run has written it. The count of what the scan read for one set is
+recorded for each item, because that is what the model writes and what a per-item field is
+(`ai/photoset_pack.md` §3); for the pack it is also what the right column of a line of the list
+says, against the photos the run picked for that set, and for the single photoset it is shown
+nowhere, because that type draws no list.
 
   The list the post shows is a different thing, and it is built in code, because the renderer has no
   iteration: it names the count the scan took with no picked half against it (`ai/photoset_pack.md`
   §7). It draws the sets in the order this list draws them in, and names each set the same way, by
   the rule above.
+- The section showing the pictures titles itself with the shared word the app uses for a release's
+pictures, the same word for both types, and the list titles itself with the words naming a list of
+sets, which are null for the type with no list and so are not drawn. Both words are the same as the
+rail rows that name those sections, so the two cannot disagree (`ai/doc.md` §2). The word for
+several sets is still the label of the count field the Source folder section draws, because a count
+of sets is a field; for a single photoset the count of one item is the item rather than a field, so
+its word is a field label only (`ai/single_photoset.md` §3, §4). Nothing names a set above its
+photos: the tile says which set its photo
+  is from where the grid mixes sets, and a grid with one set has nothing to tell apart.
 
-- The area is titled Screenshots for both types, because what it shows is the pictures rather than
-  the sets, and it uses the title the Screenshots section titles itself with, so the two areas that
-  show the same files the same way say the same word. The pack's list of sets is the block's, not
-  the area's. Nothing names a set above its photos: the tile says which set its photo is from where
-  the grid mixes sets, and a grid with one set has nothing to tell apart. The block titles itself,
-  with the word the type reads right for one folder or for several, so the area's title is the same
-  for both types while the block's is not (`ai/single_photoset.md` §4).
-
-- For a photoset only one column of the page is titled by the editor: the fields' column, because the
-  block titles itself as a section does and the area titles itself too (`ai/doc.md` §2). For a pack the
-  word Photosets is the block's heading and the label of the count field it draws, so it is said twice;
-  for a single photoset the count of one item is the item rather than a field, so the word for one
-  folder is said once.
-
-- The grid is the same for both types, at the three numbers `photoset_group.dart` gives it:
-  as many columns of `photosetColumnWidth` as fit in the space the area is given, and what those
-  columns cannot use is shared out rather than left as a strip at the right, so a column is that
-  width or a little more — except where the cap below bounds it. A landscape takes the number of
-  those columns that makes it `photosetLandscapeWidth` wide, worked out by `photoSpanCount`, because
-  a grid can only be a whole number of columns wide. The columns have no gap of their own, because a
-  spanned column must be exactly as many of them as the two numbers say: the space between two tiles
-  is the padding inside them. The block's column is at most `photosetBlockMaxWidth`, and the width
-  it does not use is the area's, so the cap does not leave an empty strip beside the block. The
+- A stacked form titles only its first column, the one with the fields the user writes, because the
+  sections below it title themselves, and the two sections the photoset feature has are two of those
+  (`ai/doc.md` §2, `ai/design_system.md` §3).
+- The grid is the same for both types, at the three numbers `photoset_group.dart` gives it: as many
+columns of `photosetColumnWidth` as fit in the space the section is placed in, and what those
+columns cannot use is shared out rather than left as a strip at the right, so a column is that width
+or a little more — except where the cap below bounds it. A landscape takes the number of those
+columns that makes it `photosetLandscapeWidth` wide, worked out by `photoSpanCount`, because a grid
+can only be a whole number of columns wide. The columns have no gap of their own, because a spanned
+column must be exactly as many of them as the two numbers say: the space between two tiles is the
+padding inside them.
   fitting is in `lib/service/images/masonry.dart` with the rest of the placement.
 
 - The grid splits the columns by kind, for both types, and the counts decide the split.
@@ -352,18 +369,20 @@ of sets, and a single set's do not, because the count of one item is the item
   split, and a zone capped at its photos cannot always use the whole space. The two counts are a pure
   function, `photoZoneColumnCounts`, for the same reason the assignment is one.
 
-- The two zones are drawn side by side, portraits first, each starting at the top of the area,
+- The two zones are drawn side by side, portraits first, each starting at the top of the grid,
   and each kind is packed inside its own columns. When the space cannot hold one column of both
   kinds — that is the least either can be given — or when only one kind of photo is present, the grid
   is not split at all and every photo is laid out as one grid with spans, as it was before. That is the
   case either type can be in.
 
-- The block's column is the cap when the page's column is wider, and the page's column width when it
-is narrower, so the cap only ever makes the block smaller. When what the row has left cannot hold
-one column of the grid, the area is below the row at the whole width instead, and the space beside
-the block is left empty: that is what a strict maximum costs at a narrow window. The alternative —
-letting the block take the whole width when nothing else can use it — would make the cap depend on
-the window, so it is not taken.
+- The section showing the pictures keeps the width the page gives it, because the grid it draws is
+fitted from the space it is placed in, and nothing is capped here: the section is not a column of
+the form. The list of sets is drawn at the width the page gives too, as the section showing the
+pictures is: a list has no grid to fit, so nothing here needs the shared cap, which the Upload and
+Torrent sections use, and the grid is fitted inside the width the pictures section is drawn at, as
+it is for the other sections that show images (`ai/video_pack.md` §5, `ai/doc.md` §2). The scan
+action is capped with the values the run writes, because it is the last row of that section rather
+than a section of its own.
 
 - A photo clearly wider than it is tall spans the number of columns the two widths give, because a
   landscape at one column width reads as a small tile rather than as a landscape. The line is a
@@ -406,21 +425,27 @@ the window, so it is not taken.
   show these files the same way can all reach a narrow column. Only what is painted is cut, not the
   text: a tile whose label is cut still says the whole name to a test that looks for it.
 
-- The block has a heading row, which is the title row a section titles itself with. Below the rows
-  the editor gave it it draws the list of sets for the pack, and nothing for the single photoset,
-  because one set is nothing to list: the words a list would need are null for that type, and the
-  block draws nothing for what its words are null (`ai/single_photoset.md` §4).
+- Pick is the row below the title of the section showing the pictures, at the shared action width
+and at the left of its row, because the layout puts this section's button under its label; a title
+row is otherwise the row a section titles itself with, and its action is the action of the whole
+section rather than of a row inside it. Scan is not drawn in a title row either: it is the action at
+the end of the Source folder section, for the reason above. The list is a section of its own for the
+nothing is placed for the single photoset, because one set is nothing to list: the words a list
+would need are null for that type, and nothing is drawn for what its words are null
+(`ai/single_photoset.md` §4).
 
-- The list is the header naming it, the row naming its two columns, and one line per set the scan
-  read. A header for a list is not drawn above an empty one, so what the block says when it has read
-  nothing takes its place rather than sitting under the header. The row naming the columns is drawn
-  only for the type that has a list, and nothing is put between it and the first line: the line's
-  own inset is the space, as a table's header row is followed by its rows, and the row carries that
-  inset so each header sits where its column's values sit. A line names a set by the name the
-  display rule gives its path and says the photos the run picked for that set against the count the
-  scan recorded for it; the key it is drawn with is the item's path, not the name, because two items
-  whose display names collide are still two sets (`ai/photoset_pack.md` §4). A set appears as the
-  scan reads it rather than when the run ends (`ai/photoset_pack.md` §4).
+- The list is a section of its own for the pack: the title it gives itself, the row naming its two
+columns, and one line per set the scan read. A header for a list is not drawn above an empty one, so
+what the section says when it has read nothing takes its place rather than sitting under the header,
+and a list with nothing to name does not title itself either. The row naming the columns is drawn
+only for the type that has a list, and nothing is put between it and the first line: the line's own
+inset is the space, as a table's header row is followed by its rows, and the row carries that inset
+so each header sits where its column's values sit. A line names a set by the name the display rule
+gives its path and says the photos the run picked for that set against the count the scan recorded
+for it; the key it is drawn with is the item's path, not the name, because two items whose display
+names collide are still two sets (`ai/photoset_pack.md` §4). A set appears as the scan reads it
+rather than when the run ends, because the list is read again for each report the run makes
+(`ai/photoset_pack.md` §4).
 
 - The lines of the list are tinted on alternate positions, so it reads as bands of text as the two
   tables do (`ai/video_pack.md` §5), with the inset that makes a band read as a band, and the parity
@@ -436,15 +461,16 @@ the window, so it is not taken.
   not a silent failure: the set is reported as what it is, and the count the run hands to the write
   path is 0 — a share below one photo under strategy one, no position inside it under strategy two,
   or a set the scan could not read.
-
 - Re—picking writes the same names, so the feature needs the cache eviction and a key that changes
-  on each run, as `AGENTS.md` §5 requires. This is the case the poster does not have and the picked
-  photos do. Eviction alone is not enough: the widget that shows a picture resolves its provider
-  once, and the key is the file path, so a picture written under the same name is shown as the one
-  decoded the first time. So the block records what its run wrote and the tiles are keyed with a
-  generation that moves on each run, and the area that draws them must build again — which it does
-  only when the editor does, because the generation cannot be the block's own counter when the
-  pictures are in another widget.
+on each rewrite, as `AGENTS.md` §5 requires. This is the case the poster does not have and the
+picked photos do. Eviction alone is not enough: the widget that shows a picture resolves its
+provider once, and the key is the file path, so a picture written under the same name is shown as
+the one decoded the first time. So the state the three parts are given carries the generation, both
+paths a run writes are emptied, and every tile is keyed with that generation, so a picture resolves
+against the empty cache; the widgets that show the pictures build again when that state reports what
+a run wrote. The generation is the state's counter rather than a widget's, because the drawing
+helpers read the same state
+  and more than one widget shows what a run reports.
 
 - The picked photos are `kind: photo` records with `item` set to the set's path, so the Upload
   section's progress bars count them unchanged.
@@ -453,39 +479,35 @@ the window, so it is not taken.
 
 The grid shows what is on disk, so a tile for a large photo decodes the whole file before it is
 drawn at the width of a column. For a pack with dozens of high-res photos that is what makes the
-area slow to build. The run therefore writes a small copy of each photo it copies, next to it, and
+grid slow to build. The run therefore writes a small copy of each photo it copies, next to it, and
 the tile draws that copy. Nothing here is a new kind of state: the tile still reads what is on disk.
-
-- Both photoset types write them: nothing in the rule branches on the type, so a run for one set asks
-  the tool for the same copies, with the same names and the same cap. An image folder has no run of its
-  own, so its tiles take the fallback path, which is what it does today.
-- The file lives in the same folder as the photo it is a copy of. Its name is `_rp_thumb_` followed
-  by the photo's own name with the extension `.jpg`, and the extension is not added to a name that
-  is already a JPEG: `001.jpg` gives `_rp_thumb_001.jpg` and `001.png` gives
-  `_rp_thumb_001.png.jpg`. Keeping the whole name is what makes the names unique — two photos in one
-  set cannot reach the same thumbnail.
-- The biggest side is capped at 800 px, through `Ffmpeg.resizeImage`, which keeps the proportions.
-  A photo already within the cap is not written, because the tool would write the same picture
-  again and the only thing gained would be a process. A photo whose header cannot be read has no
-  dimensions, so the rule cannot know whether it is within the cap and writes one for it: the rule
-  skips what it can know, never what it guesses.
-- The cost is one tool call per photo above the cap — the same kind of cost the header reader exists
-  to avoid (§4). It is paid once, while the run copies, and what it buys is a tile that decodes an
-  800 px file instead of the whole photo every time the area builds. A run of photos already within
-  the cap pays nothing, which is why the skip is part of the rule rather than an optimisation left
-  out.
-- Nothing is recorded in `images.json`. The path is derived from the photo, as the video thumbnail's
-  is (`ai/doc.md` §2), and that is what makes a thumbnail never uploaded: the Upload section sends
-  records, and there is no record for a thumbnail. The message, the counts and the order of the
-  manifest are unchanged.
-- A thumbnail is written from the file the run copied into the release, not from the file in the
-  source, because the source may be gone later and the release folder is what the tile reads.
-- A missing thumbnail is not an empty tile and not something the user is told about: the tile draws
-  the photo. A tool that is not installed, or a call that fails, does not stop the run, because a
-  thumbnail is an optimisation rather than a file the post uses. The progress row still counts
-  photos, not files written, and a photo whose thumbnail failed still counts as copied.
-- A run rewrites a thumbnail under the same name, so `AGENTS.md` §5 applies to it as it does to the
-  photo: the cache is emptied for the thumbnail path too, and the picture is keyed with the
+- Both photoset types write them: nothing in the rule branches on the type, so a run for one set
+asks the tool for the same copies, with the same names and the same cap. An image folder has no run
+of its own, so its tiles take the fallback path, which is what it does today. - The file lives in
+the same folder as the photo it is a copy of. Its name is `_rp_thumb_` followed by the photo's own
+name with the extension `.jpg`, and the extension is not added to a name that is already a JPEG:
+`001.jpg` gives `_rp_thumb_001.jpg` and `001.png` gives `_rp_thumb_001.png.jpg`. Keeping the whole
+name is what makes the names unique — two photos in one set cannot reach the same thumbnail. - The
+biggest side is capped at 800 px, through `Ffmpeg.resizeImage`, which keeps the proportions. A photo
+already within the cap is not written, because the tool would write the same picture again and the
+only thing gained would be a process. A photo whose header cannot be read has no dimensions, so the
+rule cannot know whether it is within the cap and writes one for it: the rule skips what it can
+know, never what it guesses. - The cost is one tool call per photo above the cap — the same kind of
+cost the header reader exists to avoid (§4). It is paid once, while the run copies, and what it buys
+is a tile that decodes an 800 px file instead of the whole photo every time the section builds. A
+run of photos already within the cap pays nothing, which is why the skip is part of the rule rather
+than an optimisation left out. - Nothing is recorded in `images.json`. The path is derived from the
+photo, as the video thumbnail's is (`ai/doc.md` §2), and that is what makes a thumbnail never
+uploaded: the Upload section sends records, and there is no record for a thumbnail. The message, the
+counts and the order of the manifest are unchanged. - A thumbnail is written from the file the run
+copied into the release, not from the file in the source, because the source may be gone later and
+the release folder is what the tile reads. - A missing thumbnail is not an empty tile and not
+something the user is told about: the tile draws the photo. A tool that is not installed, or a call
+that fails, does not stop the run, because a thumbnail is an optimisation rather than a file the
+post uses. The progress row still counts photos, not files written, and a photo whose thumbnail
+failed still counts as copied. - A run rewrites a thumbnail under the same name, so `AGENTS.md` §5
+applies to it as it does to the photo: the cache is emptied for the thumbnail path too, and the
+picture is keyed with the
   generation so it resolves against the empty cache.
 
 The name rule, the cap, the skip, and the derived path are in `PhotosetController`; drawing the

@@ -15,9 +15,10 @@ import 'message_controller.dart';
 import 'message_store.dart';
 import 'screenshot_layout.dart';
 
-/// The Message section below Upload (`ai/description_template.md`): its title
-/// row with the Generate button at the right, the title line, and the large
-/// text box showing the post text.
+/// The Message section below Upload (`ai/description_template.md`): its title,
+/// the app signature checkbox, the screenshot layout option when the type has
+/// one, the Generate button below that row, the title line, and a large text
+/// box showing the post text in a scrollable area capped at 1000 px high.
 ///
 /// The title line is drawn only for a type that has a title (`hasTitle`) and
 /// only when there is one. A type with no title has no title file, so there is
@@ -26,13 +27,15 @@ import 'screenshot_layout.dart';
 /// nothing has been generated: the placeholder instead of a box with nothing in
 /// it, like the Screenshots section does when it has no images.
 ///
-/// The Generate button is in the title row, but only once every image the message
-/// reads has been uploaded to the poster hoster: the message is made of those
-/// URLs, so before any upload there is nothing it could say, and the placeholder
-/// says what has to happen first instead. That is the one thing this section
-/// cannot see for itself — the Upload section is what writes `images.json` — so
-/// it registers its rebuild with the editor, the widget that places both, and the
-/// editor calls it when a run ends. A plain callback, not a listener (rule 3).
+/// The Generate button is below the app signature checkbox, and is drawn only
+/// once every image the message reads has been uploaded to the poster hoster.
+/// When the type has a screenshot layout option, Generate is below that row
+/// too. The message is made of those URLs, so before any upload there is
+/// nothing it could say, and the placeholder says what has to happen first
+/// instead. That is the one thing this section cannot see for itself — the
+/// Upload section is what writes `images.json` — so it registers its rebuild
+/// with the editor, the widget that places both, and the editor calls it when
+/// a run ends. A plain callback, not a listener (rule 3).
 ///
 /// Clicking it validates the fields first, and a generation that fails is said
 /// rather than run: nothing is written, so the box and the files stay as they
@@ -147,6 +150,10 @@ class MessageSection extends StatefulWidget {
 
 class _MessageSectionState extends State<MessageSection> {
   late final MessageController _controller;
+
+  /// The maximum height of the message text viewport. Longer text scrolls
+  /// inside it instead of making the whole section grow without bound.
+  static const _textMaxHeight = 1000.0;
 
   /// Whether every image the message reads is uploaded to the poster hoster.
   /// Widget state: it decides whether the section offers the Generate button, and
@@ -464,24 +471,16 @@ class _MessageSectionState extends State<MessageSection> {
     // row, and an empty message shows the placeholder rather than a box with
     // nothing in it, the same as the Screenshots section does when it has no
     // images. While the images the message reads are not uploaded there is
-    // nothing it could say, so the placeholder says what has to happen first and
-    // the title row has no action, which is the same row as a title with nothing
-    // on its right.
+    // nothing it could say, so the placeholder says what has to happen first
+    // and the title row has no action; Generate is below the app signature and,
+    // when present, the screenshot layout option.
     final hasMessage = _text.text.isNotEmpty;
 
     return Column(
       key: const ValueKey('messageSection'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionTitle(
-          title: l10n.messageSectionTitle,
-          action: _canGenerate
-              ? FilledButton(
-                  onPressed: _busy ? null : () => _generate(l10n),
-                  child: Text(l10n.generateMessage),
-                )
-              : null,
-        ),
+        SectionTitle(title: l10n.messageSectionTitle),
         const SizedBox(height: 12),
         // A row that sets a value the app cannot use is not drawn (rule 14).
         // While no image the message reads is uploaded there is no render,
@@ -496,6 +495,14 @@ class _MessageSectionState extends State<MessageSection> {
             _layoutRow(l10n),
             const SizedBox(height: 12),
           ],
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton(
+              onPressed: _busy ? null : () => _generate(l10n),
+              child: Text(l10n.generateMessage),
+            ),
+          ),
+          const SizedBox(height: 12),
         ],
         if (hasTitle(widget.release.releaseType) && _title.isNotEmpty) ...[
           Row(
@@ -512,22 +519,29 @@ class _MessageSectionState extends State<MessageSection> {
             style: theme.textTheme.bodySmall,
           )
         else
-          TextField(
-            key: const ValueKey('messageText'),
-            controller: _text,
-            minLines: 12,
-            maxLines: null,
-            enabled: !_busy,
-            // The copy button at the top of the box rather than in its middle.
-            // `suffixIcon` is placed by `InputDecorator` at the centre of the
-            // input area, and nothing the decoration takes changes that; the
-            // `suffix` slot is placed on the text's baseline, so with the text
-            // aligned to the top the button sits with the first line.
-            textAlignVertical: TextAlignVertical.top,
-            decoration: InputDecoration(
-              suffix: _copyButton('copyMessage', _text.text, l10n),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: _textMaxHeight),
+            child: SingleChildScrollView(
+              key: const ValueKey('messageTextScroll'),
+              child: TextField(
+                key: const ValueKey('messageText'),
+                controller: _text,
+                minLines: 12,
+                maxLines: null,
+                enabled: !_busy,
+                // The copy button is at the top of the box, not in its middle.
+                // `suffixIcon` is placed by `InputDecorator` at the centre of
+                // the input area, and nothing the decoration changes that;
+                // the `suffix` slot is placed on the text's baseline, so with
+                // the text aligned to the top puts the button with the first
+                // line.
+                textAlignVertical: TextAlignVertical.top,
+                decoration: InputDecoration(
+                  suffix: _copyButton('copyMessage', _text.text, l10n),
+                ),
+                onChanged: (value) => _saveText(value, l10n),
+              ),
             ),
-            onChanged: (value) => _saveText(value, l10n),
           ),
       ],
     );

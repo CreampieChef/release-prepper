@@ -5,9 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
 import 'package:release_prepper/feature/photosets/photosets_controller.dart';
-import 'package:release_prepper/feature/photosets/photoset_block.dart';
-import 'package:release_prepper/feature/photosets/photoset_gallery.dart';
 import 'package:release_prepper/feature/photosets/photoset_group.dart';
+import 'package:release_prepper/feature/photosets/photoset_list_section.dart';
+import 'package:release_prepper/feature/photosets/photoset_scan_action.dart';
+import 'package:release_prepper/feature/photosets/photoset_section.dart';
 import 'package:release_prepper/feature/progress_row.dart';
 import 'package:release_prepper/feature/release/release.dart';
 import 'package:release_prepper/feature/release/release_fields.dart';
@@ -130,18 +131,23 @@ void main() {
     includeExtremes: false,
   );
 
-  // The state the two widgets share is built by the editor, so a test builds it
+  // The state the three places the feature draws read is built by the editor,
+  // so
   //
-  // the way the editor does.
+  // a test builds it the way the editor does. The write path and the notice are
+  //
+  // given here rather than to a widget, because the runs are in the state now.
   PhotosetState testState(
     Release release, {
     List<PhotosetReader>? readers,
     _FakeFfmpeg? ffmpeg,
+    void Function(Map<String, String> values) onApplyValues = discardValues,
+    void Function() onImagesChanged = discardNotice,
   }) {
     final tabManager = TabManager();
     final tabId = tabManager.addReleaseEditor(release);
 
-    return PhotosetState(
+    final state = PhotosetState(
       controller: testController(
         release,
         ImagesStore(),
@@ -150,25 +156,30 @@ void main() {
         readers: readers,
         ffmpeg: ffmpeg,
       ),
+      onApplyValues: onApplyValues,
+      onImagesChanged: onImagesChanged,
     );
+
+    addTearDown(state.dispose);
+
+    return state;
   }
 
-  // The block is the page's second column and the gallery the space after it
+  // A test that shows a photoset builds the three widgets the editor places,
+  // with
   //
-  // for both photoset types, so a test that shows a photoset builds both with
+  // the state they read: the scan action at the end of the Source folder
+  // section,
   //
-  // the state they share. A test is not the editor, so it cannot rebuild on a
+  // the list for the type that has one, and the section showing the pictures. A
   //
-  // run the way the editor does; where a test needs the pictures to show what a
+  // test that changes the state itself rather than running the feature calls
+  // this
   //
-  // run wrote, it calls this again, which builds both widgets again against the
-  //
-  // state the run changed.
-  Future<void> openPhotosets(
-    WidgetTester tester,
-    PhotosetState state, {
-    void Function(Map<String, String> values) onApplyValues = discardValues,
-  }) async {
+  // again to make the drawing read the state it changed.
+  Future<void> openPhotosets(WidgetTester tester, PhotosetState state) async {
+    final type = state.controller.release.releaseType;
+
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -178,12 +189,11 @@ void main() {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                PhotosetBlock(
-                  state: state,
-                  onApplyValues: onApplyValues,
-                  onRunWritten: () {},
-                ),
-                PhotosetGallery(state: state),
+                PhotosetScanAction(state: state),
+                if (type == ReleaseType.photosetPack) ...[
+                  PhotosetListSection(state: state),
+                ],
+                PhotosetSection(state: state),
               ],
             ),
           ),
@@ -660,7 +670,7 @@ void main() {
     expect(controller.displayName('set01.zip'), 'set01');
   });
 
-  // The block is its heading with its buttons and the rows the editor gives
+  // The section is its heading with its buttons and the rows the editor gives
   // it, and for the pack the header naming the list of sets, the row naming
   // each set the scan read (`ai/picking.md` §7). The line says the name the
   // display rule gives the item and the photos the run picked for it against
@@ -668,7 +678,7 @@ void main() {
   // it goes through the editor's write path rather than being written here, and
   // what the run could not take is reported rather than guessed at
   // (`ai/picking.md` §2).
-  testWidgets('the block lists the sets the scan read', (tester) async {
+  testWidgets('the section lists the sets the scan read', (tester) async {
     tester.view.physicalSize = const Size(2000, 2000);
     tester.view.devicePixelRatio = 1.0;
 
@@ -679,17 +689,16 @@ void main() {
 
     final release = testRelease(directory.path);
     final applied = <Map<String, String>>[];
-    final state = testState(release);
-
-    await openPhotosets(
-      tester,
-      state,
+    final state = testState(
+      release,
       onApplyValues: (values) => applied.add(values),
     );
 
+    await openPhotosets(tester, state);
+
     // Nothing is shown before a scan: opening a release is a read and changes
     // nothing. A header naming a list is not drawn above an empty one, so what
-    // the block says when it has read nothing takes the header's place
+    // the section says when it has read nothing takes the header's place
     // (`ai/picking.md` §7).
     expect(
       find.text('There are no photosets. Pick the folder and scan it.'),
@@ -704,7 +713,7 @@ void main() {
     expect(find.text('Photoset List'), findsOneWidget);
     expect(lineFor('set01', 0, 1), findsOneWidget);
 
-    // The values go through the editor's write path, not the block's.
+    // The values go through the editor's write path, not the section's.
     expect(applied.single['photosetCount'], '1');
     expect(applied.single['totalPhotoCount'], '1');
 
@@ -755,10 +764,18 @@ void main() {
     expect(lineFor('set02', 0, 1), findsOneWidget);
   });
 
-  // The header naming the list is drawn above the lines, and only for the
-  // type that has a list: before a scan there is nothing to name, so nothing
-  // is drawn above the placeholder (`ai/picking.md` §7).
-  testWidgets('the header naming the list is drawn above the lines', (
+  // The list is its own section for the pack, so its title is the row a section
+  //
+  // titles itself with, and the row naming its columns is below it. Only the
+  // type
+  //
+  // with a list has it, and before a scan there is nothing to name, so neither
+  // is
+  //
+  // drawn: the placeholder says what has to happen first instead
+  //
+  // (`ai/picking.md` §7).
+  testWidgets('the list section titles itself above the lines it draws', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(2000, 2000);
@@ -777,13 +794,16 @@ void main() {
 
     expect(find.text('Photoset List'), findsOneWidget);
 
-    // The block's heading row names the block; the header names the lines,
-    // so it is drawn below that row and above the first line.
-    final heading = tester.getRect(find.text('Photosets'));
-    final header = tester.getRect(find.text('Photoset List'));
+    // The title names the section; the header names the lines, so it is drawn
+    //
+    // below the title and above the first line.
+    final title = tester.getRect(find.text('Photoset List'));
+    final header = tester.getRect(
+      find.byKey(const ValueKey('photosetListHeader')),
+    );
     final line = tester.getRect(find.byKey(ValueKey(('setLine', 'set01'))));
 
-    expect(header.top, greaterThan(heading.bottom));
+    expect(header.top, greaterThan(title.bottom));
     expect(line.top, greaterThan(header.bottom));
   });
 
@@ -837,7 +857,7 @@ void main() {
 
     // The row is not a line, so it has no band of its own: the nearest
     // `Material` above it is the page's, not a tinted one.
-    final theme = Theme.of(tester.element(find.byType(PhotosetBlock)));
+    final theme = Theme.of(tester.element(find.byType(PhotosetListSection)));
 
     expect(
       tester
@@ -875,7 +895,7 @@ void main() {
     // they are read: the lines appear one by one as the scan reads them.
     await scanAndWait(tester);
 
-    final theme = Theme.of(tester.element(find.byType(PhotosetBlock)));
+    final theme = Theme.of(tester.element(find.byType(PhotosetListSection)));
 
     // The line's own `Material` is the nearest one above it, which is the shape
     // the two tables use.
@@ -902,7 +922,7 @@ void main() {
     );
   });
 
-  // The count the pick wrote is a field value, so the block hands it to the
+  // The count the pick wrote is a field value, so the section hands it to the
   //
   // editor's write path instead of writing it, and hands it at the end of the
   //
@@ -921,13 +941,12 @@ void main() {
 
       final release = testRelease(p.join(directory.path, 'source'));
       final applied = <Map<String, String>>[];
-      final state = testState(release);
-
-      await openPhotosets(
-        tester,
-        state,
+      final state = testState(
+        release,
         onApplyValues: (values) => applied.add(values),
       );
+
+      await openPhotosets(tester, state);
 
       await scanAndWait(tester);
 
@@ -978,12 +997,13 @@ void main() {
     },
   );
 
-  // The two buttons are in the block's heading row, at the right of its title,
-  //
-  // because they are the actions of the whole block rather than a row inside
-  //
-  // it.
-  testWidgets('the Scan and Pick buttons are in the heading row', (
+  // Pick is the first row below the section's title, at the width a section
+  // action is drawn at and at the left of the row, rather than the title row's
+  // action or the width the section gives it (`ai/picking.md` §7, `ai/doc.md`
+  // §2). Scan is not here: it is the row at the end of the Source folder
+  // section, and `test/release_editor_test.dart` is where that placement and
+  // the same width are checked.
+  testWidgets('the Pick button is the row below the section title', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(2000, 2000);
@@ -994,26 +1014,28 @@ void main() {
 
     await openPhotosets(tester, state);
 
-    for (final key in ['photosetScanButton', 'photosetPickButton']) {
-      expect(
-        find.ancestor(
-          of: find.byKey(ValueKey(key)),
-          matching: find.byType(SectionTitle),
-        ),
-        findsOneWidget,
-      );
-    }
+    final section = tester.getRect(
+      find.byKey(const ValueKey('photosetSection')),
+    );
+    final title = tester.getRect(find.text('Screenshots'));
+    final button = tester.getRect(
+      find.byKey(const ValueKey('photosetPickButton')),
+    );
+
+    expect(button.top, greaterThan(title.bottom));
+    expect(button.left, closeTo(section.left, 0.5));
+    expect(button.width, equals(SectionTitle.actionMinWidth));
   });
 
-  // The same block for a single set: the strings that read wrong for one set
+  // The same section for a single set: the strings that read wrong for one set
   //
   // are resolved per type, and the area it shows its pictures in is the same
   //
   // area a pack has, so it says the same word (`ai/single_photoset.md` §4,
   // `ai/picking.md` §7). What a list of sets would need is not resolved for
-  // this type: one set is nothing to list, so the block draws nothing below
+  // this type: one set is nothing to list, so the section draws nothing below
   // its rows.
-  testWidgets('the block shows the strings of the type it is showing', (
+  testWidgets('the section shows the strings of the type it is showing', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(2000, 2000);
@@ -1021,21 +1043,22 @@ void main() {
 
     writePhotoAt('set01', 'a.png', 100, 100);
 
-    // The source is empty at first, so the block says which folder it needs.
+    // The source is empty at first, so the section says which folder it needs.
     final release = testRelease('', releaseType: ReleaseType.singlePhotoset);
     final applied = <Map<String, String>>[];
-    final state = testState(release);
-
-    await openPhotosets(
-      tester,
-      state,
+    final state = testState(
+      release,
       onApplyValues: (values) => applied.add(values),
     );
 
-    // One title, and it is the one this type reads right for one set.
-    // Nothing is drawn below the rows, because this type has no list
-    // (`ai/picking.md` §7).
-    expect(find.text('Photoset'), findsOneWidget);
+    await openPhotosets(tester, state);
+
+    // One title, and it is the word the app uses for the section that shows a
+    //
+    // release's pictures — the same for both types. Nothing is drawn below the
+    //
+    // rows, because this type has no list (`ai/picking.md` §7).
+    expect(find.text('Screenshots'), findsOneWidget);
     expect(find.byType(Positioned), findsNothing);
 
     await clickAndWait(
@@ -1049,7 +1072,7 @@ void main() {
     // The scan itself is the same for both types; only the words differ.
     release.source = p.join(directory.path, 'set01');
 
-    // For this type the block draws no scan row at all — a row counting items
+    // For this type the section draws no scan row at all — a row counting items
     // says nothing when the item is the folder (`ai/picking.md` §7) — and no
     // line for what it read, because it has no list to draw, so the page shows
     // nothing for the scan.
@@ -1071,7 +1094,7 @@ void main() {
   //
   // finish before the first build would never reach it — so the run here is
   //
-  // genuinely going, held by the reader's own delay, and the block is read
+  // genuinely going, held by the reader's own delay, and the section is read
   //
   // while it is mid-run.
   testWidgets('the scan row is drawn only for the words the type has', (
@@ -1095,19 +1118,21 @@ void main() {
 
       // The first report is the one that only gives the total, and it comes
       //
-      // before any reading, so the block is built with a run going. The window
+      // before any reading, so the section is built with a run going. The
+      // window
       //
       // is the reader's hold, not a guess at how long a run takes.
       await Future.delayed(const Duration(milliseconds: 200));
 
       await tester.pump();
 
-      // The block itself, not an error widget in its place: a build that threw
+      // The section itself, not an error widget in its place: a build that
+      // threw
       //
       // is the failure this test is about, and it would show here as well as in
       //
       // the row's absence.
-      expect(find.byKey(const ValueKey('photosetBlock')), findsOneWidget);
+      expect(find.byKey(const ValueKey('photosetSection')), findsOneWidget);
       expect(find.byType(ProgressRow), findsNothing);
 
       // The test cannot return with the run still going: the fixture is removed
@@ -1796,7 +1821,7 @@ void main() {
   //
   // not one column per set — so each tile says which set its photo is from as
   //
-  // well as its file name, because the block draws nothing that names a set
+  // well as its file name, because the section draws nothing that names a set
   //
   // (`ai/picking.md` §7).
   testWidgets('the picked photos are one grid labelled with their set', (
@@ -1826,7 +1851,7 @@ void main() {
 
     // Pick is the next step, so the run has to be over before it is clicked,
     //
-    // and the block draws nothing while a scan reads, so the wait is for the
+    // and the section draws nothing while a scan reads, so the wait is for the
     //
     // end of the run.
     await scanAndWait(tester);
@@ -1849,7 +1874,8 @@ void main() {
         ),
     ], defaultOptions(20));
 
-    // Before a run nothing is drawn for a set: the block names no list, so the
+    // Before a run nothing is drawn for a set: the section names no list, so
+    // the
     //
     // only thing the page shows is the photos a run has written, and there are
     //
@@ -1867,12 +1893,12 @@ void main() {
     // the end of the run rather than for the first photo it copies.
     await confirmPick(tester);
 
-    // A run rebuilds the block, which is the widget that ran it. The gallery is
+    // A run rebuilds the section as it copies, because the same widget draws
+    // the
     //
-    // another widget, so it is rebuilt by the page that places both — here the
+    // list and the grid, so the tiles it wrote are there without the test
     //
-    // test builds it again the way the editor does.
-    await openPhotosets(tester, state);
+    // building anything again.
 
     // The picks, in the order the source gives the sets and, within a set, the
     //
@@ -1923,13 +1949,12 @@ void main() {
 
     final release = testRelease(p.join(directory.path, 'source'));
     final applied = <Map<String, String>>[];
-    final state = testState(release);
-
-    await openPhotosets(
-      tester,
-      state,
+    final state = testState(
+      release,
       onApplyValues: (values) => applied.add(values),
     );
+
+    await openPhotosets(tester, state);
 
     // Pick cannot run before the scan has, so the wait is for the end of the
     //
@@ -1992,7 +2017,7 @@ void main() {
   //
   // the rule rather than against a number written in it — the run's answer is
   //
-  // read from what it hands to the editor's write path, since the block draws
+  // read from what it hands to the editor's write path, since the section draws
   //
   // nothing for it. The part of the popup this fixture does have is drawn: a
   //
@@ -2009,13 +2034,12 @@ void main() {
 
     final release = testRelease(p.join(directory.path, 'source'));
     final applied = <Map<String, String>>[];
-    final state = testState(release);
-
-    await openPhotosets(
-      tester,
-      state,
+    final state = testState(
+      release,
       onApplyValues: (values) => applied.add(values),
     );
+
+    await openPhotosets(tester, state);
 
     await scanAndWait(tester);
 
@@ -2077,14 +2101,13 @@ void main() {
         p.join(directory.path, 'source'),
         releaseType: ReleaseType.singlePhotoset,
       );
-      final state = testState(release);
       final applied = <Map<String, String>>[];
-
-      await openPhotosets(
-        tester,
-        state,
+      final state = testState(
+        release,
         onApplyValues: (values) => applied.add(values),
       );
+
+      await openPhotosets(tester, state);
 
       await scanAndWait(tester);
 
@@ -2160,13 +2183,12 @@ void main() {
       releaseType: ReleaseType.singlePhotoset,
     );
     final applied = <Map<String, String>>[];
-    final state = testState(release);
-
-    await openPhotosets(
-      tester,
-      state,
+    final state = testState(
+      release,
       onApplyValues: (values) => applied.add(values),
     );
+
+    await openPhotosets(tester, state);
 
     await scanAndWait(tester);
 
@@ -2299,10 +2321,9 @@ void main() {
 
     await confirmPick(tester);
 
-    // The gallery is another widget, so the test builds it again the way the
+    // The same widget draws the list and the grid, so a run rebuilds both as it
     //
-    // editor does, as the other pack tests do.
-    await openPhotosets(tester, state);
+    // copies, and the test reads what it wrote without building again.
 
     for (final photo in picked) {
       expect(
@@ -2383,18 +2404,13 @@ void main() {
     // editor builds them after a run.
     await openPhotosets(tester, state);
 
-    final gallery = tester.getRect(
-      find.byKey(const ValueKey('photosetGallery')),
-    );
+    final grid = tester.getRect(find.byKey(const ValueKey('photosetGrid')));
 
     final span = photoSpanCount(
       portraitWidth: photosetColumnWidth,
       landscapeWidth: photosetLandscapeWidth,
     );
-    final fit = photoColumnCount(
-      width: gallery.width,
-      min: photosetColumnWidth,
-    );
+    final fit = photoColumnCount(width: grid.width, min: photosetColumnWidth);
 
     // The two zones, in the order the drawing places them: portraits first,
     //
@@ -2433,7 +2449,7 @@ void main() {
     expect(landscapes.length, greaterThan(0));
 
     final columnWidth = photoColumnWidth(
-      width: gallery.width,
+      width: grid.width,
       columnCount: zones!.portraitColumns + zones.landscapeColumns,
       maxWidth: photosetColumnMaxWidth,
     );
@@ -2605,15 +2621,11 @@ void main() {
     // run.
     await scanAndWait(tester);
 
-    // The pick runs in the block, which is the widget that ran it; the gallery
+    // The pick runs in the section, and the same widget draws the grid, so the
     //
-    // is another widget, so a run reaches it only when the page builds again —
+    // run rebuilds the pictures as it copies them. The helper waits for the end
     //
-    // here the test builds it again the way the editor does. The helper waits
-    //
-    // for the end of the run, because the block draws nothing a run changes,
-    //
-    // and the end is the point the run has copied every photo it picked.
+    // of the run, which is the point the run has copied every photo it picked.
     await clickAndWait(
       tester,
       find.text('Pick'),
@@ -2622,17 +2634,13 @@ void main() {
 
     await confirmPick(tester);
 
-    await openPhotosets(tester, state);
-
     // More than one photo and more than one set, which is what the drawing
     //
     // needs: a grid that mixes sets names the set on each tile.
     expect(picked.length, greaterThan(1));
     expect(picked.map((photo) => photo.$1).toSet().length, greaterThan(1));
 
-    final gallery = tester.getRect(
-      find.byKey(const ValueKey('photosetGallery')),
-    );
+    final grid = tester.getRect(find.byKey(const ValueKey('photosetGrid')));
 
     // The test cannot know what a widget is given by its parent, so it reads
     //
@@ -2645,10 +2653,7 @@ void main() {
       portraitWidth: photosetColumnWidth,
       landscapeWidth: photosetLandscapeWidth,
     );
-    final fit = photoColumnCount(
-      width: gallery.width,
-      min: photosetColumnWidth,
-    );
+    final fit = photoColumnCount(width: grid.width, min: photosetColumnWidth);
 
     final ratiosBySet = {
       for (var set = 0; set < sets.length; set++)
@@ -2688,14 +2693,14 @@ void main() {
     expect(zones.landscapeColumns, greaterThan(span));
 
     final columnWidth = photoColumnWidth(
-      width: gallery.width,
+      width: grid.width,
       columnCount: zones.portraitColumns + zones.landscapeColumns,
       maxWidth: photosetColumnMaxWidth,
     );
 
     final labelHeight = photosetLabelHeight + photosetSetLineHeight;
 
-    // The gallery's title row is above the grid, and its height comes from
+    // The grid's title row is above the grid, and its height comes from
     //
     // measuring text, which the test cannot compute from the constants. So the
     //
@@ -2768,7 +2773,7 @@ void main() {
     }
   });
 
-  // A set with no photos is drawn nowhere: the block names no list, and the
+  // A set with no photos is drawn nowhere: the section names no list, and the
   //
   // grid has no column for a set with no photos in it, so the only thing the
   //
@@ -2811,12 +2816,10 @@ void main() {
     // A set this small is picked in full; the set with no photos is picked as
     //
     // nothing.
-    await confirmPick(tester);
-
-    // The gallery shows what the pick wrote only when the page builds again, so
+    // The same widget draws the list and the grid, so the run has already
     //
-    // the test builds it again the way the editor does.
-    await openPhotosets(tester, state);
+    // built the tiles it wrote by the time it answers.
+    await confirmPick(tester);
 
     for (var index = 0; index < 3; index++) {
       expect(
@@ -2874,10 +2877,9 @@ void main() {
       // A pack this small is picked in full, so both tiles are drawn.
       await confirmPick(tester);
 
-      // The gallery is another widget, so the test builds it again the way the
+      // The same widget draws the list and the grid, so a run rebuilds both as
       //
-      // editor does, as the other pack tests do.
-      await openPhotosets(tester, state);
+      // it copies, and the test reads what it wrote without building again.
 
       expect(
         find.byKey(
@@ -2910,7 +2912,7 @@ void main() {
   //
   // what the first one reached, so the test reports the record through the
   //
-  // callback the block uses.
+  // callback the section uses.
   testWidgets('a tile re-resolves a thumbnail written under the same name', (
     tester,
   ) async {
@@ -2962,7 +2964,7 @@ void main() {
   });
 }
 
-/// What the block hands to the editor's write path is the values the scan
+// What the feature hands to the editor's write path is the values the scan
 ///
 /// counted. A test that does not check them takes a function that takes
 ///
@@ -2970,6 +2972,10 @@ void main() {
 ///
 /// function written at each call.
 void discardValues(Map<String, String> values) {}
+
+/// The same for the notice a run sends when it wrote images, for the same
+/// reason.
+void discardNotice() {}
 
 /// The same for the two progress callbacks: a test that is not about what a run
 ///

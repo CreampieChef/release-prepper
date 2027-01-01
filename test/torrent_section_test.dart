@@ -226,7 +226,7 @@ void main() {
   }
 
   testWidgets(
-    'the title row has the Create button, and there is no bar before a run',
+    'the Create button is below the private checkbox, and there is no bar before a run',
     (tester) async {
       tester.view.physicalSize = const Size(1200, 1200);
       tester.view.devicePixelRatio = 1.0;
@@ -244,6 +244,24 @@ void main() {
       expect(find.byType(SectionTitle), findsOneWidget);
       expect(find.text(l10n.torrentSectionTitle), findsOneWidget);
       expect(find.text(l10n.torrentButton), findsOneWidget);
+      final sectionRect = tester.getRect(
+        find.byKey(const ValueKey('torrentSection')),
+      );
+      expect(sectionRect.width, closeTo(1000, 0.5));
+      expect(
+        find.ancestor(
+          of: find.widgetWithText(FilledButton, l10n.torrentButton),
+          matching: find.byType(SectionTitle),
+        ),
+        findsNothing,
+      );
+      final flagRect = tester.getRect(
+        find.byKey(const ValueKey('torrentPrivate')),
+      );
+      final createRect = tester.getRect(
+        find.widgetWithText(FilledButton, l10n.torrentButton),
+      );
+      expect(createRect.top, greaterThan(flagRect.bottom));
 
       // Nothing has run, so there is nothing to show.
       expect(find.byType(LinearProgressIndicator), findsNothing);

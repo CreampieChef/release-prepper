@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 
+import 'package:release_prepper/feature/image_tile.dart';
 import 'package:release_prepper/feature/release/release.dart';
 import 'package:release_prepper/feature/release/release_fields.dart';
 import 'package:release_prepper/feature/release/release_store.dart';
@@ -730,6 +731,14 @@ void main() {
     tester.widget<Slider>(find.byType(Slider)).onChanged!(value.toDouble());
   }
 
+  // The open row's images are placed by position, so the file name is what says
+  // which tile a position is, and the tile widget is what says what the drawing
+  // reserves for it.
+  Map<String, Positioned> placedTiles(WidgetTester tester) => {
+    for (final tile in tester.widgetList<Positioned>(find.byType(Positioned)))
+      p.basename((tile.child as ImageTile).path): tile,
+  };
+
   testWidgets('the section shows what the scan could not take', (tester) async {
     writeVideo('first.mp4', videoType: '1080p');
     writeOther('cover.txt');
@@ -1040,15 +1049,25 @@ void main() {
     },
   );
 
-  // The two buttons are in the title row, at the right of the section's title,
-  // because they are the actions of the whole section rather than a row inside
-  // it. The row that remains is the label, the slider and the count.
-  testWidgets('the Scan and Generate buttons are in the title row', (
+  // The controls are capped at 1000 px, and both buttons are below the slider,
+  // not in the title row. The table remains full width.
+  testWidgets('the Scan and Generate buttons are below the slider', (
     tester,
   ) async {
     final release = testRelease(directory.path);
 
     await pumpSection(tester, release, []);
+
+    final controls = tester.getRect(
+      find.byKey(const ValueKey('videoPackControls')),
+    );
+    final section = tester.getRect(
+      find.byKey(const ValueKey('videoPackSection')),
+    );
+    final slider = tester.getRect(find.byType(Slider));
+
+    expect(controls.width, closeTo(1000, 0.5));
+    expect(section.width, greaterThan(controls.width));
 
     for (final key in ['videoScanButton', 'videoGenerateButton']) {
       expect(
@@ -1056,8 +1075,10 @@ void main() {
           of: find.byKey(ValueKey(key)),
           matching: find.byType(SectionTitle),
         ),
-        findsOneWidget,
+        findsNothing,
       );
+      final button = tester.getRect(find.byKey(ValueKey(key)));
+      expect(button.top, greaterThan(slider.bottom));
     }
 
     expect(
@@ -1113,9 +1134,9 @@ void main() {
     );
   });
 
-  // The images the run wrote are shown in the open row: the screenlist at the
-  // detail's width, the screenshots as small tiles. A closed row shows none,
-  // because only the open row builds them.
+  // The images the run wrote are shown in the open row: the screenlist and
+  // screenshots are capped at 500 px. A closed row shows none, because only
+  // the open row builds them.
   testWidgets('the open row shows the images the run wrote', (tester) async {
     writeVideo('first.mp4');
 
@@ -1136,6 +1157,176 @@ void main() {
 
     // The screenlist plus the two screenshots the fake tool wrote.
     expect(find.byType(Image), findsNWidgets(3));
+  });
+
+  // The bytes of files whose headers report dimensions, so the row's grid sizes
+  // a tile at the ratio the file gives rather than at the square fallback. The
+  // two are the shapes the grid is tested with: a screenlist wider than it is
+  // tall, and a frame taller than it is wide, so the tallest column is a
+  // frame's. The ratios are what those headers say, and the assertions work
+  // from them.
+  const screenlistBytes =
+      'iVBORw0KGgoAAAANSUhEUgAAAGQAAAAyCAIAAAAlV+npAAAAJUlEQVR4nO3BMQEAAADCoPVPbQo/oAAAAAAAAAAAAAAAAAAA4GE6ygABaiExsAAAAABJRU5ErkJggg==';
+  const frameBytes =
+      'iVBORw0KGgoAAAANSUhEUgAAADIAAABkCAIAAABLivQMAAAAJklEQVR4nO3BMQEAAADCoPVPbQ0PoAAAAAAAAAAAAAAAAAAA4MMAOvwAAcBnTZUAAAAASUVORK5CYII=';
+  const screenlistRatio = 2.0;
+  const frameRatio = 0.5;
+
+  // The gap the open row's grid uses, which is what the row's own section keeps
+  // between its tiles.
+  const detailGap = 8.0;
+
+  void writeImageBytes(String relative, String bytes) {
+    File(p.join(directory.path, relative))
+        .writeAsBytesSync(base64Decode(bytes));
+  }
+
+  // The open row's images are the grid the Single video section builds: the
+  // screenlist is the first tile the packing places, so it is the top of the
+  // left column and the frames fill the columns after it — a frame shares its
+  // row with the screenlist instead of starting a row below it, which two
+  // separate blocks could not do, because a flow begins below whatever is above
+  // it. The height the grid takes is the tallest column the packing produced,
+  // so nothing is drawn past the box it reserved.
+  testWidgets('the open row lays its images out as one grid, screenlist first', (
+    tester,
+  ) async {
+    writeVideo('first.mp4');
+
+    final release = testRelease(directory.path);
+
+    await pumpSection(tester, release, []);
+    await scan(tester);
+
+    // Two frames and the screenlist.
+    setCount(tester, 2);
+    await tester.pump();
+
+    await generate(tester);
+
+    writeImageBytes('images/first.mp4/_rp_screenlist.jpg', screenlistBytes);
+    writeImageBytes('images/first.mp4/_rp_screenshot01.jpg', frameBytes);
+    writeImageBytes('images/first.mp4/_rp_screenshot02.jpg', frameBytes);
+
+    // A row wide enough for two columns of the shared minimum width.
+    tester.view.physicalSize = const Size(1000, 4000);
+    await tester.pump();
+
+    await tester.tap(find.byKey(const ValueKey('video-row-first.mp4')));
+    await tester.pump();
+
+    final grid = tester.getRect(find.byKey(const ValueKey('videoDetailGrid')));
+
+    final placed = placedTiles(tester);
+    final screenlist = placed['_rp_screenlist.jpg']!;
+    final firstFrame = placed['_rp_screenshot01.jpg']!;
+    final secondFrame = placed['_rp_screenshot02.jpg']!;
+
+    // The screenlist is the first tile, at the top of the first column, and the
+    // first frame is in that same row, beside it at the gap.
+    expect(screenlist.left, 0);
+    expect(screenlist.top, 0);
+    expect(firstFrame.top, 0);
+    expect(firstFrame.left, screenlist.width! + detailGap);
+
+    // Every tile is the column width, and the picture box is the height its own
+    // file reports at that width, so nothing is cropped. The box the drawing
+    // reserves for a tile is that height plus the label area — 0 here, because
+    // these tiles show no names — plus the gap the packing counts for the row,
+    // which is the same number the assignment added, so the two agree.
+    final screenlistPicture = (screenlist.child as ImageTile).height!;
+    final framePicture = (firstFrame.child as ImageTile).height!;
+
+    expect(firstFrame.width, screenlist.width);
+    expect(
+      screenlistPicture,
+      closeTo(screenlist.width! / screenlistRatio, 0.5),
+    );
+    expect(framePicture, closeTo(firstFrame.width! / frameRatio, 0.5));
+    expect(screenlist.height, closeTo(screenlistPicture + detailGap, 0.5));
+
+    // The next frame goes to the column that is free first, which is the
+    // screenlist's, below it.
+    expect(secondFrame.left, screenlist.left);
+    expect(secondFrame.top, screenlistPicture + detailGap);
+
+    // The grid is as tall as the tallest column — here the one a frame is in,
+    // not the row the screenlist is in — so no tile is drawn past its bottom.
+    expect(grid.height, closeTo(secondFrame.top! + secondFrame.height!, 0.5));
+    expect(grid.height, greaterThan(framePicture + detailGap));
+    for (final tile in placed.values) {
+      expect(tile.top! + tile.height!, lessThanOrEqualTo(grid.height));
+    }
+  });
+
+  // A column wider than the cap does not stretch a tile past it, and a row that
+  // fits one column is that one column; the tiles stay at their own ratios at
+  // whatever width the row has.
+  testWidgets('the tiles are capped and a narrow row gets one column', (
+    tester,
+  ) async {
+    writeVideo('first.mp4');
+
+    final release = testRelease(directory.path);
+
+    await pumpSection(tester, release, []);
+    await scan(tester);
+
+    setCount(tester, 1);
+    await tester.pump();
+
+    await generate(tester);
+
+    writeImageBytes('images/first.mp4/_rp_screenlist.jpg', screenlistBytes);
+    writeImageBytes('images/first.mp4/_rp_screenshot01.jpg', frameBytes);
+
+    await tester.tap(find.byKey(const ValueKey('video-row-first.mp4')));
+    await tester.pump();
+
+    // A row wide enough for two columns, where a column is more than the cap:
+    // the tile is the cap and the rest of the column is left unused, and the
+    // frame is beside the screenlist.
+    tester.view.physicalSize = const Size(1050, 2000);
+    await tester.pump();
+
+    final capped = placedTiles(tester);
+    final cappedScreenlist = capped['_rp_screenlist.jpg']!;
+    final cappedFrame = capped['_rp_screenshot01.jpg']!;
+
+    expect(cappedScreenlist.width, 500);
+    expect(cappedFrame.width, 500);
+    expect(
+      (cappedScreenlist.child as ImageTile).height,
+      closeTo(500 / screenlistRatio, 0.5),
+    );
+    expect(
+      (cappedFrame.child as ImageTile).height,
+      closeTo(500 / frameRatio, 0.5),
+    );
+    expect(cappedFrame.left, 500 + detailGap);
+    expect(cappedFrame.top, 0);
+
+    // A row that fits one column is that one column: the tiles are what the row
+    // has, and the frame is below the screenlist rather than beside it.
+    tester.view.physicalSize = const Size(400, 2000);
+    await tester.pump();
+
+    final single = placedTiles(tester);
+    final singleScreenlist = single['_rp_screenlist.jpg']!;
+    final singleFrame = single['_rp_screenshot01.jpg']!;
+
+    expect(singleScreenlist.width, 400);
+    expect(singleFrame.width, 400);
+    expect(
+      (singleScreenlist.child as ImageTile).height,
+      closeTo(400 / screenlistRatio, 0.5),
+    );
+    expect(
+      (singleFrame.child as ImageTile).height,
+      closeTo(400 / frameRatio, 0.5),
+    );
+    expect(singleFrame.left, singleScreenlist.left);
+    expect(singleFrame.top, closeTo(400 / screenlistRatio + detailGap, 0.5));
   });
 
   // A record whose file is not on disk is not an image the app can show, so

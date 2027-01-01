@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../service/images/masonry.dart';
 import '../../service/videos/image_generator.dart';
 import '../../service/videos/video_scanner.dart';
 import '../image_tile.dart';
@@ -12,14 +13,16 @@ import '../release/release_fields.dart';
 import '../release/release_store.dart';
 import '../screenshots/images.dart';
 import '../screenshots/images_store.dart';
+import '../section_layout.dart';
 import '../section_title.dart';
 import '../tab/tab_manager.dart';
 import 'video_pack_controller.dart';
 
 /// The Video pack section, in place of the Screenshots section for a video pack
-/// (`ai/video_pack.md` §5): its title row with the Scan and Generate buttons at
-/// the right, the slider, the videos as a table with one row each, and what the
-/// runs could not do, listed by name. Nothing is shown before a scan, because
+/// (`ai/video_pack.md` §5): its title, the capped controls with the slider and
+/// the Scan and Generate buttons below it, the videos as a table with one row
+/// each, and what the runs could not do, listed by name. Nothing is shown
+/// before a scan, because
 /// opening a release is a read and changes nothing — but a release opened from
 /// a manifest shows the items it recorded, because those are what the file
 /// holds.
@@ -118,10 +121,20 @@ class _VideoPackSectionState extends State<VideoPackSection> {
   /// the manifest is what the section reads.
   final List<ImageRecord> _running = [];
 
-  // The width of a small tile in the detail. A row of a table is a compact
-  // thing, so the frames are shown at thumbnail size rather than as the
-  // full-width tiles the Single video section uses.
-  static const _tileWidth = 120.0;
+  /// The widest a screenshot preview is drawn in the open row. The cap matches
+  /// the Single video section; a narrow row's available width still wins.
+  static const _imageMaxWidth = 500.0;
+
+  /// The gap between the tiles of the open row: between the columns as well as
+  /// between the rows, so the packing and the drawing use one number for it.
+  /// These are the row's own values rather than the Screenshots section's,
+  /// because the grid is drawn inside a table row.
+  static const _gap = 8.0;
+
+  /// The label area the open row's grid reserves. It is 0 because these tiles
+  /// do not show names — the row already names the item — and the packing and
+  /// the drawing are given the same number, so they agree on what a tile takes.
+  static const _labelHeight = 0.0;
 
   @override
   void initState() {
@@ -476,13 +489,101 @@ class _VideoPackSectionState extends State<VideoPackSection> {
     );
   }
 
+  /// One image in the open row, in the box the packing sized for it, which is
+  /// the height its own file header reports at the width the grid drew it at,
+  /// so nothing is cropped. The picture is contained rather than cropped, and
+  /// an unreadable header uses the same square fallback as the other image
+  /// grids. The names are not drawn, because the row already names the item,
+  /// which is why the grid reserves no label area for these tiles.
+  Widget _detailTile(ImageRecord record, double height) {
+    final path = _controller.absolutePath(record);
+
+    return ImageTile(
+      path: path,
+      height: height,
+      showName: false,
+      picture: imageFromFile(path, _generation, fit: BoxFit.contain),
+    );
+  }
+
+  /// The images of the open row as the grid the Single video section builds
+  /// (`ai/picking.md` §7): the screenlist is the first tile the packing places,
+  /// so it is the top of the left column, and the frames fill the columns after
+  /// it. That is what puts a frame on the same row as the screenlist when the
+  /// row is wide enough for a second column; as two separate blocks they could
+  /// never share a row, because a flow starts below whatever is above it.
+  ///
+  /// Each tile stays in one column, so the span is 1: a column is never
+  /// stretched past the 500 px cap this row gives a preview, and a tile
+  /// spanning two columns would be twice that.
+  ///
+  /// The height the grid takes is the tallest column the packing produced, and
+  /// a tile is drawn in a box of the height the packing computed from the ratio
+  /// it draws at, so the drawing reserves what it measured and a picture cannot
+  /// take more height than the box it was given. A flow reserves nothing: its
+  /// rows are as tall as whatever its children ask for, which is what the row
+  /// showed as a bottom overflow.
+  Widget _detailGrid(List<ImageRecord> records) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : _imageMaxWidth * 2;
+        final columnCount = photoColumnCount(width: width, min: minColumnWidth);
+        final columnWidth = photoColumnWidth(
+          width: width - (columnCount - 1) * _gap,
+          columnCount: columnCount,
+          maxWidth: _imageMaxWidth,
+        );
+
+        final ratios = [
+          for (final record in records)
+            _controller.aspectRatio(_controller.absolutePath(record)),
+        ];
+
+        final tiles = masonryPositions(
+          ratios: ratios,
+          columnCount: columnCount,
+          columnWidth: columnWidth,
+          labelHeight: _labelHeight,
+          gap: _gap,
+          maxSpan: 1,
+        );
+
+        var gridHeight = 0.0;
+
+        for (final tile in tiles) {
+          final bottom = tile.top + tile.height + _labelHeight + _gap;
+
+          if (bottom > gridHeight) {
+            gridHeight = bottom;
+          }
+        }
+
+        return SizedBox(
+          key: const ValueKey('videoDetailGrid'),
+          height: gridHeight,
+          child: Stack(
+            children: [
+              for (final tile in tiles)
+                Positioned(
+                  left: tile.column * (columnWidth + _gap),
+                  top: tile.top,
+                  width: columnWidth,
+                  height: tile.height + _labelHeight + _gap,
+                  child: _detailTile(records[tile.index], tile.height),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   /// The values the row does not show, each with the label its field has, and
-  /// the images the run wrote for this item. The screenlist is shown at the
-  /// detail's full width, because it is the summary of the video and a grid is
-  /// as tall as its rows; the screenshots are small tiles in a wrap, because an
-  /// expanded row of a table that lists many items has to stay a row. Only the
-  /// open row builds them, so a closed row costs nothing. The names are not
-  /// repeated under the tiles, because the row already names the item.
+  /// the images the run wrote for this item as one grid, in the order the
+  /// packing is given them: the screenlist first, then the frames. Only the
+  /// open row builds them, so a closed row costs nothing.
   ///
   /// Only a file that is on disk is shown, for the same reason the flag columns
   /// are: a record whose file was deleted is not an image the app can show.
@@ -497,57 +598,25 @@ class _VideoPackSectionState extends State<VideoPackSection> {
           '${fieldLabel(name, l10n, widget.release.releaseType)}: ${item.fields.value(name)}',
     ];
 
-    final screenlists = [
+    // The order the grid packs in is the order the section builds it, so the
+    // screenlist is the first tile and the top of the left column.
+    final shown = [
       for (final record in images)
-        if (record.kind == ImageKind.screenlist)
-          _controller.absolutePath(record),
-    ];
-    final screenshots = [
+        if (record.kind == ImageKind.screenlist) record,
       for (final record in images)
-        if (record.kind == ImageKind.screenshot)
-          _controller.absolutePath(record),
+        if (record.kind == ImageKind.screenshot) record,
     ];
 
-    if (lines.isEmpty && images.isEmpty) return const SizedBox.shrink();
+    if (lines.isEmpty && shown.isEmpty) return const SizedBox.shrink();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final line in lines)
           _line(line, Theme.of(context).textTheme.bodySmall),
-        if (screenlists.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          for (final path in screenlists)
-            ImageTile(
-              path: path,
-              showName: false,
-              picture: imageFromFile(path, _generation),
-            ),
-        ],
-        if (screenshots.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final path in screenshots)
-                SizedBox(
-                  width: _tileWidth,
-                  child: ImageTile(
-                    path: path,
-                    showName: false,
-                    picture: AspectRatio(
-                      aspectRatio: 16 / 9,
-                      child: imageFromFile(
-                        path,
-                        _generation,
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+        if (shown.isNotEmpty) ...[
+          const SizedBox(height: _gap),
+          _detailGrid(shown),
         ],
       ],
     );
@@ -581,7 +650,7 @@ class _VideoPackSectionState extends State<VideoPackSection> {
     ];
   }
 
-  /// The buttons for the title row. They keep the shape the section had when
+  /// The buttons below the slider. They keep the shape the section had when
   /// they were in its body: the child is replaced by the spinner while the run
   /// goes.
   Widget _scanButton(AppLocalizations l10n) {
@@ -640,54 +709,62 @@ class _VideoPackSectionState extends State<VideoPackSection> {
       key: const ValueKey('videoPackSection'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // The buttons are in the title row because they are the actions of the
-        // whole section, not of a row inside it. The folder the scan reads is
-        // the source row above the form; the section does not repeat it.
-        SectionTitle(
-          title: l10n.videoPackSectionTitle,
-          action: Row(
+        SectionTitle(title: l10n.videoPackSectionTitle),
+        const SizedBox(height: 12),
+        // The controls are capped at 1000 px, while the videos table keeps the
+        // section's full width. Scan and Generate follow the slider.
+        capSectionWidth(
+          Column(
+            key: const ValueKey('videoPackControls'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _scanButton(l10n),
-              const SizedBox(width: 8),
-              _generateButton(l10n, videos.isNotEmpty),
+              // The row is drawn only while a scan is going, as the block's is
+              // (`ai/picking.md` §7). It is below the title row because that is
+              // where a section shows what its run is doing.
+              if (_scanning && _scanProgress != null) ...[
+                ProgressRow(
+                  key: const ValueKey('videoScanProgress'),
+                  done: _scanProgress!.done,
+                  total: _scanProgress!.total,
+                  count: l10n.videoScanProgress(
+                    _scanProgress!.done,
+                    _scanProgress!.total,
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              Row(
+                children: [
+                  Text(l10n.screenshotCountLabel),
+                  Expanded(
+                    child: Slider(
+                      value: _count.toDouble(),
+                      min: _minCount.toDouble(),
+                      max: ImageGenerator.maxCount.toDouble(),
+                      divisions: ImageGenerator.maxCount - _minCount,
+                      label: '$_count',
+                      onChanged: (value) =>
+                          setState(() => _count = value.round()),
+                    ),
+                  ),
+                  // A fixed width so the number changing does not move the
+                  // slider.
+                  SizedBox(
+                    width: 28,
+                    child: Text('$_count', textAlign: TextAlign.center),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  _scanButton(l10n),
+                  const SizedBox(width: 8),
+                  _generateButton(l10n, videos.isNotEmpty),
+                ],
+              ),
             ],
           ),
-        ),
-        const SizedBox(height: 12),
-        // The row is drawn only while a scan is going, as the block's is
-        // (`ai/picking.md` §7). It is below the title row because that is where
-        // a section shows what its run is doing, as the Image folder section
-        // shows its copy row (`ai/image_folder_upload.md` §5).
-        if (_scanning && _scanProgress != null)
-          ProgressRow(
-            key: const ValueKey('videoScanProgress'),
-            done: _scanProgress!.done,
-            total: _scanProgress!.total,
-            count: l10n.videoScanProgress(
-              _scanProgress!.done,
-              _scanProgress!.total,
-            ),
-          ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Text(l10n.screenshotCountLabel),
-            Expanded(
-              child: Slider(
-                value: _count.toDouble(),
-                min: _minCount.toDouble(),
-                max: ImageGenerator.maxCount.toDouble(),
-                divisions: ImageGenerator.maxCount - _minCount,
-                label: '$_count',
-                onChanged: (value) => setState(() => _count = value.round()),
-              ),
-            ),
-            // A fixed width so the number changing does not move the slider.
-            SizedBox(
-              width: 28,
-              child: Text('$_count', textAlign: TextAlign.center),
-            ),
-          ],
         ),
         const SizedBox(height: 12),
         // The placeholder is not drawn during a scan, because the progress row

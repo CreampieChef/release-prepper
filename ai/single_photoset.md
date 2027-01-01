@@ -83,7 +83,7 @@ App-generated, at the item level:
 
 `photoCount` and `totalPhotoCount` are the same number here, and both are kept on purpose: the scan
 writes the item's value, and the aggregate is the name the pack already has. Nothing shows the item's
-value for this type, because the block draws no list of sets for it, so a per-item count is written
+value for this type, because no list of sets is drawn for it, so a per-item count is written
 and read by the model rather than by the form (`ai/picking.md` §7). `pickedPhotoCount` is not what
 the scan counts: it is what the pick run wrote, so it is filled by the run rather than by the scan,
 and it is handed to the editor's write path at the end of the run, as the scan's values are. It is
@@ -116,15 +116,15 @@ reports the set's stats, and the sample is what the post shows, not what it meas
 
 The poster is not a field. It is the poster box every type has (`ai/doc.md` §5).
 
-The form has the first column the other types have: the user fields with the poster box above them, and
-the scene link row as its first row, as it is for a single video (§9). The derived values are not a
-second column of rows: they are the rows the Photosets block draws, as they are for the pack, so the
-form's second column is the block and what the row has left is the photo area
-(`ai/picking.md` §7). They are drawn in the order the field list gives them, so the count the pick wrote
-is the row after the count the scan took. Because the block is this type's second column, the Torrent
-section is at the end of it, below the block (`ai/torrents.md`). There is no second image box, because
-there is no video to take a frame from, and the form titles only its first column, because the block
-titles itself and the area titles itself.
+The form has the first column the other types have: the user fields with the poster box above them,
+and the scene link row as its first row, as it is for a single video (§9). The derived values are not
+a column of the form: they are rows of the Source folder section, as they are for every type whose
+source is a folder, and that section is placed below Release Info in the order the page lists its
+sections (`ai/doc.md` §2). They are drawn in the order the field list gives them, so the count the
+pick wrote is the row after the count the scan took, and the section that shows the pictures follows
+it. There is no second image box, because there is no video to take a frame from, and a stacked form
+titles only its first column, so this type's section titles itself (`ai/design_system.md` §3,
+`ai/picking.md` §7).
 
 ## 4. Labels become per type
 
@@ -135,19 +135,23 @@ the Video pack section, so its signature took the type; what it returns for the 
 change. The Stash section has no release to ask, so the type is passed to it; it is rendered for the two
 types whose field list names the scene link, a single video and a single photoset (§9).
 
-The same applies to the strings the Photosets block shows. "Photo packs" and "Pick the folder with the
-photosets" read wrong for one set, so the strings are resolved per type as
-well, by `photosetStrings()` in `photoset_group.dart` — one switch over the type, no table, the same
-shape as `_sourceLabel` in the editor. The three keys that were named for the pack were given pack names, because they are no
-longer the only ones. The Scan and Pick buttons, the count line and the report lines keep their existing
-wording, because they say the same thing for one set as for many. The words a run's progress is said with
-are part of the same switch: the pick counts photos, which is the same measure for one set as for many,
-so it is one set of words; the scan counts the sets it found, and that reads wrong for one item, so it is
-null for this type and the block draws nothing (`ai/picking.md` §7). The title of the photo area is not
-one of these: what the area shows is the pictures, so it says the word the other area that shows the same
-pictures says, for both types. And there is no title for the block's column, because the block titles
-itself rather than being titled by the form, so the key that named that column is gone (`ai/picking.md`
-§7).
+The same applies to the strings the photoset feature shows. "Photo packs" and "Pick the folder with
+the photosets" read wrong for one set, so those strings are resolved per type as well, by
+`photosetStrings()` in `photoset_group.dart` — one switch over the type, no table, the same shape as
+`_sourceLabel` in the editor. The three keys that were named for the pack were given pack names,
+because they are no longer the only ones. The Scan and Pick buttons, the count line and the report
+lines keep their existing wording, because they say the same thing for one set as for many. The
+words a run's progress is said with are part of the same switch: the pick counts photos, which is
+the same measure for one set as for many, so it is one set of words; the scan counts the sets it
+found, and that reads wrong for one item, so it is null for this type and nothing is drawn
+(`ai/picking.md` §7).
+The title of the section showing the pictures is not part of the switch: it is the shared word the
+app uses for a release's pictures, the same for both photoset types and for single video, and the
+rail rows read that same word for the same sections, so a type's title row and its navigation row
+cannot disagree. The title of the list of sets is part of the switch and is null for this type: one
+set is nothing to list, so there is no list to place and nothing to title. No column of this type's
+is titled, because a stacked form
+titles only its first column (`ai/doc.md` §2, `ai/picking.md` §7).
 
 The source row needs its own key: *Folder with the photos*, distinct from *Folder with the
 photosets* — the row label is per type today (`ai/doc.md` §2), and this is one more arm of it.
@@ -161,39 +165,38 @@ The only thing that differs is the item-boundary rule, which is the open questio
 
 - **pack**: the entries directly under the source are the items;
 - **single photoset**: the source itself is the item.
-
-So the scan is given the rule per type rather than holding one. It decides both what the items are and
-where a reader reads from: for this type the reader is called on the source, not on an entry inside
-it. Everything else is unchanged — the reader interface, the extension list, the header reader, the
+So the scan is given the rule per type rather than holding one. It decides both what the items are
+and where a reader reads from: for this type the reader is called on the source, not on an entry
+inside it. Everything else is unchanged — the reader interface, the extension list, the header
+reader, the
 order the source gives, and the reports for what it could not take.
-
 A subfolder inside the set is not read, as for a pack (`ai/photoset_pack.md` §9): the question of
-whether a photoset may contain subfolders is still open, so the reader does not decide it by accident.
-With the source as the set, this is the first case where a set is likely to have one. It is left out
-rather than reported, because the report is for entries the scan looked at and could not take, and a
+whether a photoset may contain subfolders is still open, so the reader does not decide it by
+accident. With the source as the set, this is the first case where a set is likely to have one. It
+is left out rather than reported, because the report is for entries the scan looked at and could not
+take, and a
 subfolder inside a set is not an entry the scan looks at.
-
-The values it counts go through the editor's single write path; the item it records is the scan's own
+The values it counts go through the editor's single write path; the item it records is the scan's
+own
 output, as for a pack.
 
 ## 6. The picking
-
-`ai/picking.md`, unchanged. With one set the rule degenerates at every point, and the degenerate case
+`ai/picking.md`, unchanged. With one set the rule degenerates at every point, and the degenerate
+case
 is the same rule:
-
-- the popup is the same for this type as for a pack for the two things it can decide here — the count
-  and the extremes — but not for the strategy: with one set the two answers are the same, so there is
-  nothing to choose and the row is not drawn for this type (`ai/picking.md` §7). The answer carries the
-  strategy the popup opens with, which is what both answers give for one set;
-- the count row is the same here, with `total` meaning this set's own size: it opens at the curve's
-  value and can be raised to the smaller of 100 and what the set has, and for a set of 5 or fewer the
-  two are the same number, so there is nothing to choose and the row is not drawn (`ai/picking.md` §1);
-- the whole of the count goes to the one set, because its share is the whole of the count, and the
-  choice of strategy cannot change that: the second strategy places the count over the whole array,
-  and with one set the whole array is that set. So the two answers are the same here, and the choice
-  is not shown — a type is not shown a part of the popup it has nothing to decide in;
-- the positions inside the set are the interval centres, as the rule defines them;
-- the extremes are the same two photos the rule looks for in a pack, and with one set both are inside
+- the popup is the same for this type as for a pack for the two things it can decide here — the
+count and the extremes — but not for the strategy: with one set the two answers are the same, so
+there is nothing to choose and the row is not drawn for this type (`ai/picking.md` §7). The answer
+carries the strategy the popup opens with, which is what both answers give for one set; - the count
+row is the same here, with `total` meaning this set's own size: it opens at the curve's value and
+can be raised to the smaller of 100 and what the set has, and for a set of 5 or fewer the two are
+the same number, so there is nothing to choose and the row is not drawn (`ai/picking.md` §1); - the
+whole of the count goes to the one set, because its share is the whole of the count, and the choice
+of strategy cannot change that: the second strategy places the count over the whole array, and with
+one set the whole array is that set. So the two answers are the same here, and the choice is not
+shown — a type is not shown a part of the popup it has nothing to decide in; - the positions inside
+the set are the interval centres, as the rule defines them; - the extremes are the same two photos
+the rule looks for in a pack, and with one set both are inside
   it, so the swap that keeps the count is the same swap.
 
 So a set of 30 photos shows 5 when the popup is answered with what it opened at, and a set of 1200
@@ -207,28 +210,29 @@ unchanged. The run writes the preview thumbnails here as it does for a pack, bec
 branches on the type (`ai/picking.md` §8): a tile shows the thumbnail when the file is there, and the
 photo itself when the run skipped the photo, could not write the thumbnail, or the tool is not installed.
 
-## 7. The block
+## 7. The section
 
-For a single photoset the block is the page's second column, at the most the width this feature
-gives it, and the picked photos are the photo area beside it — the same two widgets the pack has,
-with the same drawing (`ai/picking.md` §7). The block is its heading with the Scan and Pick buttons
-at its right, the rows the editor gives it, and nothing below them: one set is nothing to list, so
-the words a list would need are null for this type and the block draws no list for it
-(`ai/picking.md` §7). Its tiles keep one label line: the line naming the set is drawn only where the
-grid mixes sets, and here there is one set, so a tile has nothing to say about which set its photo
-is from. The grid is split by kind, as it is for the pack, and the columns are capped at the same
-width, because the drawing is one implementation for both types (`ai/picking.md` §7). Nothing here
-is tinted: the rule that tints alternate lines reaches the pack's list of sets, and this type draws
-none (`ai/picking.md` §7).
-
-The block titles itself with the word for one folder of photos, while the area titles itself with the word
-the picture area has for both types, so the only title the form has is the first column's
-(`ai/picking.md` §7, `ai/single_photoset.md` §4).
-
-Re-picking writes the same names, so the cache has to be evicted and the tiles keyed with a key that
-changes on each run, as `AGENTS.md` §5 requires. The key cannot be a widget's counter here, because the
-pictures are in another widget, so the generation is the state the editor holds and it moves on each photo
-the run writes rather than once per run, as `ai/picking.md` §7 says — the same rule the poster follows.
+For a single photoset the feature is the same code the pack has, with the same drawing
+(`ai/picking.md` §7): the scan action at the end of the Source folder section, the Pick button as
+the first row below the title of the section showing the pictures, at the shared action width and at
+the left of its row, and that section's grid. The list of sets is not placed for this type — one set
+is nothing to list, so the words a list would need are null for it, and nothing is drawn for what is
+null. It is placed like the other sections, below the form at the width the page gives, and the
+values the scan counted are rows of the Source folder section above it (§3). Its tiles keep one
+label line: the line naming the set is drawn only where the grid mixes sets, and here there is one
+set, so a tile has nothing to say about which set its photo is from. The grid is split by kind, as
+it is for the pack, and the columns are capped at the same width, because the drawing is one
+implementation for both types (`ai/picking.md` §7). Nothing here is tinted: the rule that tints
+alternate lines reaches the pack's list of sets, and this type draws none (`ai/picking.md` §7). The
+section showing the pictures titles itself with the shared word the app uses for a release's
+pictures, the same word the pack has, and the rail lists the same word for the same section; the
+form titles nothing else for this type, because a stacked form titles only its first column
+(`ai/picking.md` §7, §4, `ai/doc.md` §2). Re-picking writes the same names, so the cache has to be
+evicted and the tiles keyed with a key that changes on each rewrite, as `AGENTS.md` §5 requires. The
+key is the generation the state carries, because the drawing helpers read that state rather than a
+widget's counter, and it moves on each photo the run writes rather than once per run, as
+`ai/picking.md` §7 says — the same rule the poster follows. The section is the widget that draws the
+tiles, so it builds again as its own run reports what it wrote.
 
 A row for a run going now is drawn here only for the pick, for the reason §4 gives: the scan counts
 the items, and here the item is the folder the user picked, so a row counting items says nothing.
@@ -304,7 +308,8 @@ than the single video's names: the message is the same key, with the label this 
 The values are listed in the order the type's field list lists them, and that is the order the popup
 shows them in and the order its notes are in. For this type that is the site first, then the model, the
 set name, the date, the tags, the description — the same order the field list writes the values in,
-which is what the block's rows follow (§3). What a single video shows does not change, because its field
+which is what the Source folder section's rows follow (§3). What a single video shows
+does not change, because its field
 list already listed the values in the order the popup showed them.
 
 The section takes the type for its labels and the field list for its names: the widget builds the field
@@ -316,27 +321,29 @@ list for the type it is given and passes it to the controller, as the photoset c
 1. `release_type.dart` — the enum value, and the `releaseTypeLabel` arm.
 2. `release_fields.dart` — `singlePhotosetFieldList`, the `imageFormats` label, `hasField`, and
    `fieldLabel` taking the release type (§4).
-3. `release_editor.dart` — the source row label, and the arms of the switches for the field list, the
-   column titles and the section list. The placement is one arm for both photoset types: the block is the
-   page's second column and the pictures are the space after it (`ai/picking.md` §7), so there is nothing
-   here that says which of the two it is drawing. All of these are exhaustive switches over `ReleaseType`,
-   so the compiler named the places a new type had to be handled.
+3. `release_editor.dart` — the source row label, and the arms of the switches for the field list,
+   the column titles, the navigation list and the placement. Both photoset types are stacked, so their
+   placement is the one the two video types have: the section below the form at the width the page
+   gives, in the order the navigation lists it, with the Source folder section before it
+   (`ai/picking.md` §7, `ai/doc.md` §2). All of these are exhaustive switches over `ReleaseType`, so
+   the compiler named the places a new type had to be handled.
 4. `lib/service/photosets/photoset_scanner.dart` — the item-boundary rule per type (§5), carried on the
    field list as `itemBoundary`, and `SourceEntry.readPath`, so a picked file is not joined to the
    source twice. The readers and the header reader do not change.
-5. `lib/feature/photosets/` — the controller writes the formats field, keeps the values it returns to
-   the names the type has, and writes the preview thumbnails with the same rule the pack's run has; the
-   block shows the set with the per-type strings, and the pictures are drawn by the same area the pack
-   uses (`ai/picking.md` §7, §8).
-6. l10n keys in both arb files: the type label, the source row label, the two field labels, and the
-   block's strings for this type. The pack's own keys were renamed to say they are the pack's,
-   because they are no longer the only ones. The key that named the block's column was taken out,
-   because the block is not a column the form titles (§4).
+5. `lib/feature/photosets/` — the controller writes the formats field, keeps the values it returns
+   to the names the type has, and writes the preview thumbnails with the same rule the pack's run
+   has; the section lists the set with the per-type strings and draws the pictures with the same grid
+   the pack uses (`ai/picking.md` §7, §8).
+6. l10n keys in both arb files: the type label, the source row label, the two field labels, and
+   the section's strings for this type. The pack's own keys were renamed to say they are the pack's,
+   because they are no longer the only ones. Nothing was added for a picture area or for a titled
+   column, because the section has one title and a stacked form titles only its first column (§4,
+   `ai/doc.md` §2).
 7. `assets/templates/pornolab/singlePhotoset.txt`, and `TemplateStore` reading the title per type with
    the tracker's file as the fallback.
 8. Tests: the form for the type, the scan with the source as the item, the formats field, the
-   block's strings, the drawing that is the same as the pack's, the placement of the block and the photo
-   area, and the title template of the type with the tracker's as the fallback.
+   section's strings, the drawing that is the same as the pack's, the placement of the section, and
+   the title template of the type with the tracker's as the fallback.
 9. `release_fields.dart` — `sceneUrl` on this type's field list, with no row the form builds, because its
    row is the Stash row's (§3, §9).
 10. `lib/feature/stashdb/` — `StashController` is given the field list, so the names it offers are the

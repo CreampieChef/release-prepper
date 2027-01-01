@@ -543,27 +543,39 @@ void main() {
 
       expect(find.text('Generate'), findsOneWidget);
 
-      // The button is in the title row, at the right of the section's title,
-      // because it is the action of the whole section rather than one of the
-      // controls that set what it does. The controls that remain are the label,
-      // the slider and the count, on one row.
+      // The button is below the slider, not in the title row. The shared 1000
+      // px cap limits the controls, while the section and grid stay full width,
+      // and the label and count stay next to the slider.
       expect(
         find.ancestor(
-          of: find.text('Generate'),
-          matching: find.byType(SectionTitle),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.ancestor(
-          of: find.byType(Slider),
+          of: find.byType(FilledButton),
           matching: find.byType(SectionTitle),
         ),
         findsNothing,
       );
+      final sliderRect = tester.getRect(find.byType(Slider));
+      final labelRect = tester.getRect(find.text('Number of screenshots'));
+      final buttonRect = tester.getRect(find.byType(FilledButton));
+      final sectionRect = tester.getRect(
+        find.byKey(const ValueKey('screenshotsSection')),
+      );
+      expect(sectionRect.width, greaterThan(1000));
+      expect(sliderRect.width, lessThanOrEqualTo(1000));
+      expect(sliderRect.width, greaterThan(600));
+      expect(buttonRect.width, lessThanOrEqualTo(1000));
+      final countRect = tester.getRect(
+        find.descendant(
+          of: find.ancestor(
+            of: find.byType(Slider),
+            matching: find.byType(Row),
+          ),
+          matching: find.text('5'),
+        ),
+      );
+      expect(labelRect.right, closeTo(sliderRect.left, 0.5));
+      expect(countRect.left, closeTo(sliderRect.right, 0.5));
+      expect(buttonRect.top, greaterThan(sliderRect.bottom));
 
-      // The label is on that same row, so the row is the label and the controls
-      // it sets.
       expect(
         find.descendant(
           of: find.ancestor(
@@ -602,38 +614,50 @@ void main() {
 
       final screenlistKey = keyOf(ImageGenerator.screenlistFileName());
 
-      // The grid is two equal columns with the gap between them, so a tile is
-      // the width left after one gap is taken out of the section, and the
-      // second column starts at the first plus the gap. Nothing spans: with
-      // spans every frame would be as wide as the grid and the grid would be
-      // one column. The screenlist is first in the order the section builds, so
-      // it is the top of the left column, and the first frame goes to the right
-      // one because the left is occupied.
-      final placed = {
+      // The grid fits as many columns as the section width allows, with each
+      // tile capped at 500 px. The screenlist remains first in the left column.
+      Map<String, Positioned> placedTiles() => {
         for (final tile in tester.widgetList<Positioned>(
           find.byType(Positioned),
         ))
           p.basename((tile.child as ImageTile).path): tile,
       };
 
-      final columnWidth = placed[ImageGenerator.screenlistFileName()]!.width!;
+      final placed = placedTiles();
+      final screenlist = placed[ImageGenerator.screenlistFileName()]!;
+      final firstFrame = placed[ImageGenerator.screenshotFileName(1)]!;
 
+      expect(screenlist.width, lessThanOrEqualTo(500));
+      expect(firstFrame.width, lessThanOrEqualTo(500));
       expect(
-        columnWidth,
-        (tester
-                    .getSize(find.byKey(const ValueKey('screenshotsSection')))
-                    .width -
-                12) /
-            2,
+        placed.values.map((tile) => tile.left!).toSet().length,
+        greaterThan(2),
+        reason: 'a wide section can use more than two columns',
       );
+      expect(screenlist.left, 0);
+      expect(screenlist.top, 0);
+      expect(firstFrame.left, greaterThan(0));
+      expect(firstFrame.top, 0);
 
-      expect(placed[ImageGenerator.screenlistFileName()]!.left, 0);
-      expect(placed[ImageGenerator.screenlistFileName()]!.top, 0);
+      tester.view.physicalSize = const Size(800, 2000);
+      await tester.pump();
+      final narrow = placedTiles();
       expect(
-        placed[ImageGenerator.screenshotFileName(1)]!.left,
-        columnWidth + 12,
+        narrow[ImageGenerator.screenlistFileName()]!.width,
+        lessThanOrEqualTo(500),
       );
-      expect(placed[ImageGenerator.screenshotFileName(1)]!.top, 0);
+      expect(
+        narrow[ImageGenerator.screenshotFileName(1)]!.left,
+        narrow[ImageGenerator.screenlistFileName()]!.left,
+      );
+      expect(
+        narrow[ImageGenerator.screenshotFileName(1)]!.top,
+        greaterThan(narrow[ImageGenerator.screenlistFileName()]!.top!),
+      );
+      expect(
+        tester.getRect(find.byType(Slider)).width,
+        lessThanOrEqualTo(1000),
+      );
 
       // The name under an image is centred, because the tile is the shared one
       // and the name is the label of a tile, not of a column.
@@ -736,6 +760,70 @@ void main() {
       directory.deleteSync(recursive: true);
     },
   );
+
+  // The label area is measured at the current text scale: the old fixed 20 px
+  // allowance overflowed the bottom of the tiles at 2x.
+  testWidgets('scaled text does not overflow the screenshot tiles', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(2000, 2000);
+    tester.view.devicePixelRatio = 1.0;
+
+    final directory = Directory.systemTemp.createTempSync(
+      'release_prepper_test',
+    );
+    final video = File(p.join(directory.path, 'movie.mp4'));
+    video.writeAsStringSync('not a real video file');
+
+    final release = testRelease(directory.path, source: video.path);
+    final mtn = _FakeMtn(
+      result: const ToolRunFailure(exitCode: 1, stdout: '', stderr: ''),
+      writesFile: false,
+    );
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<ImageGenerator>(
+            create: (_) => testGenerator(
+              ffmpeg: _FakeFfmpeg(),
+              ffprobe: _FakeProbe(_probeInfo),
+              mtn: mtn,
+            ),
+          ),
+          Provider<ImagesStore>(create: (_) => ImagesStore()),
+          Provider<ReleaseStore>(create: (_) => ReleaseStore()),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: MediaQuery(
+            data: MediaQueryData.fromView(tester.view)
+                .copyWith(textScaler: TextScaler.linear(2)),
+            child: Scaffold(
+              body: SingleChildScrollView(
+                child: ScreenshotsSection(
+                  release: release,
+                  onImagesChanged: ignoreImagesChanged,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Generate'));
+      await Future.delayed(const Duration(milliseconds: 100));
+      await tester.pump();
+    });
+
+    expect(find.byType(Image), findsNWidgets(5));
+    expect(find.text('Could not create the screenlist.'), findsOneWidget);
+
+    directory.deleteSync(recursive: true);
+  });
 
   // A frame is shown when it is written, not when the run ends. The fake writes
   // each frame and then waits for the test, so the test can look at the section

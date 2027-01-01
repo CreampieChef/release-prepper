@@ -12,6 +12,7 @@ import 'package:release_prepper/feature/release/release.dart';
 import 'package:release_prepper/feature/release/release_fields.dart';
 import 'package:release_prepper/feature/release/release_type.dart';
 import 'package:release_prepper/feature/release/tracker.dart';
+import 'package:release_prepper/feature/section_title.dart';
 import 'package:release_prepper/feature/settings/settings.dart';
 import 'package:release_prepper/feature/settings/settings_controller.dart';
 import 'package:release_prepper/feature/settings/settings_store.dart';
@@ -797,6 +798,26 @@ void main() {
         matching: find.byType(Tooltip),
       ),
       findsNothing,
+    );
+
+    final forum = tester.getRect(find.byKey(const ValueKey('draftForumInput')));
+    final upload = tester.getRect(
+      find.byKey(const ValueKey('draftUploadButton')),
+    );
+    expect(upload.top, greaterThan(forum.bottom));
+    expect(
+      find.ancestor(
+        of: find.byKey(const ValueKey('draftUploadButton')),
+        matching: find.byType(SectionTitle),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.ancestor(
+        of: find.byKey(const ValueKey('publishButton')),
+        matching: find.byType(SectionTitle),
+      ),
+      findsOneWidget,
     );
   });
 

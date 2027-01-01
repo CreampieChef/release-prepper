@@ -1,21 +1,20 @@
 # Torrent
 
-A new section called **Torrent** is added to the release editor, as the last
-thing in the form's second column, under its fields, in every layout branch. It
-is not tied to a release type: the tool takes a file or a folder, so the section
-works for every type.
+A new section called **Torrent** is added to the release editor. It is not tied
+to a release type: the tool takes a file or a folder, so the section works for
+every type.
 
-The photoset pack is the one exception, because for that type the form's second
-column is its data block and the first column is the one that stacks the
-sections below the fields. For the pack the section is drawn in that first
-column, directly above the Upload section; where the pack's form is one column,
-there is no second column, so the rule is the same one — directly above the
-Upload section. In every other type the rule above stands, including the single
-photoset: its second column is its block, so the section is the last thing in
-that column, below the rows the block draws — the section follows the block the
-run it belongs to is a run of. When the form is one column for that type, the
-block is stacked in the single column, and the section stays with it rather than
-moving to the other sections.
+The section follows the Message section, in the order the page lists its
+sections, for every type whose sections are stacked below Release Info — the
+single video, the video pack and the two photoset types (`ai/doc.md` §2). The
+image folder is the one type that is not stacked: its form is the poster box and
+the column of the values its scan counted, and the section is the last thing in
+that column, as it has always been for a type whose second column is the one
+listing the release's files.
+
+The section is at the shared 1000 px cap when the place it is in is wider, and
+at the width of the column it is in when that column is narrower, because the cap
+is a maximum rather than a fixed width.
 
 ## What it does
 
@@ -74,9 +73,10 @@ exists.
 
 ## The section
 
-Its title row has the **Create** button at the right, as every section's action
-does. The button is disabled while a run is going: the tool cannot run twice on
-the same output at the same time.
+Its title row has no action. The **Create** button is below the Private flag
+checkbox, and the whole section is capped at 1000 px when it is full width. The
+button is disabled while a run is going: the tool cannot run twice on the same
+output at the same time.
 
 With no source picked there is nothing to hash, so the title row is drawn with
 nothing on the right — the same row as one with an action — and the section says
@@ -101,7 +101,8 @@ without building again (rule 3). A run that wrote nothing says nothing, because
 the notice is about what a run wrote.
 
 Below the title row is the Private flag row, drawn only when the flag applies to
-something (§The Private flag), then the bar and the percentage, then the rate and
+something (§The Private flag), then the Create button, then the bar and the
+percentage, then the rate and
 the time left as two labelled lines, then what the run ended with — the path
 written, or the reason it did not. A line is drawn only when the tool reported that
 field. The outcome is said in the section rather than in a snackbar, because the
