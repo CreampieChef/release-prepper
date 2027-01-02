@@ -289,28 +289,24 @@ void main() {
   ) async {
     await pump(tester, template: 'a\n{{blank}}\nb');
 
+    final box = find.byKey(const ValueKey('messageText'));
+
     await tester.runAsync(() async {
       await tapInView(tester, find.widgetWithText(FilledButton, 'Generate'));
 
-      // The write is real file IO, so the test waits for the file the render
-      // wrote rather than for a turn of the event loop.
-      await waitUntil(
-        tester,
-        () => written(MessageStore.messageFile, 'a\n\nb'),
-        'the message file the generation wrote',
-      );
+      // The write is real file IO, so the test waits for the end of the
+      // generation rather than for a turn of the event loop. The end is the
+      // box, not the file appearing on disk: the box is drawn only when there
+      // is text in it, and the text is what the widget puts in it after the
+      // write returns (`test_waits.dart`). So the file is certainly complete by
+      // the time the box is there, which is what the assertion after the wait
+      // reads.
+      await waitUntilFound(tester, box);
     });
-    await tester.pump();
 
     const expected = 'a\n\nb';
 
-    expect(
-      tester
-          .widget<TextField>(find.byKey(const ValueKey('messageText')))
-          .controller!
-          .text,
-      expected,
-    );
+    expect(tester.widget<TextField>(box).controller!.text, expected);
     expect(
       File(storePath(MessageStore.messageFile)).readAsStringSync(),
       expected,
@@ -324,18 +320,19 @@ void main() {
       title: 'the generated title',
     );
 
+    // The title line is drawn only when there is a title, so it is the state
+    // this test asserts about, and it is the end of the generation: the file on
+    // disk is not, because the widget is not done when the bytes are
+    // (`test_waits.dart`).
+    final titleLine = find.text('the generated title');
+
     await tester.runAsync(() async {
       await tapInView(tester, find.widgetWithText(FilledButton, 'Generate'));
 
-      await waitUntil(
-        tester,
-        () => written(MessageStore.titleFile, 'the generated title'),
-        'the title file the generation wrote',
-      );
+      await waitUntilFound(tester, titleLine);
     });
-    await tester.pump();
 
-    expect(find.text('the generated title'), findsOneWidget);
+    expect(titleLine, findsOneWidget);
     expect(
       File(storePath(MessageStore.titleFile)).readAsStringSync(),
       'the generated title',
