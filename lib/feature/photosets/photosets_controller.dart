@@ -8,6 +8,7 @@ import '../../service/logging/tool_log.dart';
 import '../../service/logging/tool_log_entry.dart';
 import '../../service/native_tools/ffmpeg.dart';
 import '../../service/photosets/converter.dart';
+import '../../service/photosets/display_name.dart';
 import '../../service/photosets/photoset_picker.dart';
 import '../../service/photosets/photoset_scanner.dart';
 import '../release/release.dart';
@@ -413,7 +414,7 @@ class PhotosetController {
         // name (`ai/release_structure.md` §4). The record path is relative to
         // the release directory with `/` separators, because that path is the
         // record ID.
-        final relative = '${displayName(pick.set.path)}/${photo.name}';
+        final relative = '${photosetDisplayName(pick.set.path)}/${photo.name}';
 
         try {
           final target = File(p.join(release.directoryPath, relative));
@@ -530,7 +531,7 @@ class PhotosetController {
       for (final item in photosets())
         ConversionItem(
           itemPath: item.path,
-          displayName: displayName(item.path),
+          displayName: photosetDisplayName(item.path),
         ),
     ], onProgress: onProgress);
 
@@ -629,13 +630,6 @@ class PhotosetController {
 
     return dimensions.width / dimensions.height;
   }
-
-  /// The name a photoset is shown by: its path without the extension. It is
-  /// derived here and not stored, because the stored path is the ID the image
-  /// records link to and `set01.zip` and `set01/` would collide on it
-  /// (`ai/photoset_pack.md` §2). It is also the folder the copied photos go in,
-  /// because the release folder mirrors the structure the user picked.
-  String displayName(String path) => p.basenameWithoutExtension(path);
 }
 
 enum PhotosetFailureKind {

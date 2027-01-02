@@ -874,6 +874,25 @@ void main() {
     );
   });
 
+  // The rule is the one the list in the form follows, and the part after the
+  // dot in a date is not an extension, so a set named with a date is named in
+  // full (`ai/photoset_pack.md` §2).
+  test('a set named with a date is named in full', () async {
+    const name = '[oopsfamily.com] - 2023.11.10 - Chloe Rose (x160)';
+
+    expect(
+      await _generate(
+        const ImagesManifest(images: []),
+        '{{photosetList}}',
+        releaseType: ReleaseType.photosetPack,
+        items: [
+          _item(name, {'photoCount': '160'}),
+        ],
+      ),
+      ['[spoiler="Список сетов"]', '$name, 160 фото', '[/spoiler]'].join('\n'),
+    );
+  });
+
   // A count the scan did not write is left out rather than shown as an empty
   // part, the same rule as the line a group is titled with.
   test(

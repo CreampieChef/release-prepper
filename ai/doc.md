@@ -2014,10 +2014,11 @@ lib/
                                 (`ai/picking.md` §7), and returns the count it
                                 wrote as a value for the same write path,
                                 because nothing in the feature shows a list of
-                                counts (`ai/picking.md` §7). The display name is
-                                derived from the item path here, because the
-                                stored path is the record ID and is also the
-                                folder the copied photos go in. `aspectRatio()`
+                                counts (`ai/picking.md` §7). The name a set is
+                                shown by is the shared rule in
+                                `display_name.dart`, and it is the name the
+                                folder the copied photos are written under
+                                (`ai/photoset_pack.md` §2). `aspectRatio()`
                                 is the ratio a tile is laid out at, from the
                                 header of the file shown. The scan and the pick
                                 report what they have done through a callback
@@ -3594,6 +3595,19 @@ lib/
                                 that gives the top of its range for a total —
   the cap, taken as far as
                                 the pack has (`ai/picking.md` §1).
+      display_name.dart          photosetDisplayName(): the name a photoset is
+                                 shown by, the last segment of its path without
+                                 its extension. An extension is a segment one of
+                                 the app's format lists contains, the same test
+                                 the readers use, so the part after a dot in a
+                                 name the user wrote — a date — is not one, and
+                                 the name is shown as it is. One rule, because
+                                 the places that say the name have to say the
+                                 same one: a line of the list of sets, the
+                                 folder the copies are written to, and the block
+                                 the post builds (`ai/photoset_pack.md` §2, §7).
+                                 Pure: the name is what the path says, not what
+                                 the entry is on disk.
     videos/
       image_generator.dart ImageGenerator: the rules that turn one video file
   into the images the
@@ -6835,7 +6849,11 @@ only what is painted is cut.
 list, the row naming its two columns, and the line naming each set the scan
 read, with the pair a line says being the photos the run picked for that set
 against the count the scan recorded for it, and the lines appearing one by one
-as the scan reads them. It covers that a header is not drawn above an empty
+as the scan reads them. It covers that a line names a set with its whole name
+when the name has a date in it, because the part after a dot in a date is not an
+extension (`ai/photoset_pack.md` §2), and `test/display_name_test.dart` covers
+the rule itself: `set01.zip` is read as `set01`, and a name the user wrote is
+not cut at a dot. It covers that a header is not drawn above an empty
 list, that the row naming the columns sits between the header and the first line
 with each header above its own column, and that alternate lines are tinted as
 the two tables tint their rows. For the single photoset it covers the same

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../l10n/app_localizations.dart';
 import '../../service/images/masonry.dart';
 import '../../service/photosets/converter.dart';
+import '../../service/photosets/display_name.dart';
 import '../../service/photosets/photoset_picker.dart';
 import '../../service/photosets/photoset_scanner.dart';
 import '../image_tile.dart';
@@ -820,7 +821,7 @@ Widget photosetPhotoGrid(PhotosetState state, List<PhotosetGroup> groups) {
                 photo.path,
                 tile.height,
                 setName: showSet
-                    ? state.controller.displayName(photo.group.item.path)
+                    ? photosetDisplayName(photo.group.item.path)
                     : null,
               ),
             ),

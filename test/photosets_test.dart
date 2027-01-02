@@ -696,21 +696,28 @@ void main() {
     },
   );
 
-  // The name shown is derived from the path, because the stored path is the
-  //
-  // record ID.
-  test('the display name is derived from the path, not stored', () {
-    final controller = testController(
-      testRelease(directory.path),
-      ImagesStore(),
-      TabManager(),
-      'tab-1',
-    );
+  // The name a line draws is the display rule's, not the stored path, and the
+  // part after a dot is an extension only when it is a format the app reads
+  // (`ai/photoset_pack.md` §2), so a set named with a date is drawn with its
+  // whole name.
+  testWidgets('a line names a set named with a date in full', (tester) async {
+    tester.view.physicalSize = const Size(2000, 2000);
+    tester.view.devicePixelRatio = 1.0;
 
-    // The name is derived from the path, and the same name is the folder the
-    //
-    // copied photos go in.
-    expect(controller.displayName('set01.zip'), 'set01');
+    const name = '[oopsfamily.com] - 2023.11.10 - Chloe Rose (x160)';
+
+    Directory(p.join(directory.path, name)).createSync();
+    writePhoto(name, 'a.png', 100, 100);
+
+    final state = testState(testRelease(directory.path));
+
+    await openPhotosets(tester, state);
+    await scanAndWait(tester);
+
+    // The key is the item path, and the text is the name the rule gives it,
+    // which for a folder is the name itself.
+    expect(lineFor(name, 0, 1), findsOneWidget);
+    expect(find.text(name), findsOneWidget);
   });
 
   // The section is its heading with its buttons and the rows the editor gives
