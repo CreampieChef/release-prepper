@@ -16,6 +16,7 @@ import 'package:release_prepper/feature/tab/tab_manager.dart';
 import 'package:release_prepper/service/native_tools/ffmpeg.dart';
 import 'package:release_prepper/service/photosets/converter.dart';
 import 'package:release_prepper/service/photosets/directory_reader.dart';
+import 'package:release_prepper/service/photosets/display_name.dart';
 import 'package:release_prepper/service/photosets/photoset_scanner.dart';
 
 import 'fake_tool_log.dart';
@@ -82,10 +83,7 @@ void main() {
   // §2), in the order the app holds the items in.
   List<ConversionItem> items(List<String> paths) => [
     for (final path in paths)
-      ConversionItem(
-        itemPath: path,
-        displayName: p.basenameWithoutExtension(path),
-      ),
+      ConversionItem(itemPath: path, displayName: photosetDisplayName(path)),
   ];
 
   Future<ConversionResult> run(
@@ -207,6 +205,20 @@ void main() {
       File(p.join(backupPath(), 'set01', 'a.png')).readAsBytesSync(),
       pngPhoto(400, 150),
     );
+  });
+
+  // The name the run writes is the display rule's name with the extension of
+  // the form it became, and the part after the dot in a date is not an
+  // extension, so the whole name is what is on disk (`ai/photoset_pack.md` §2).
+  test('a set named with a date is packed under its whole name', () async {
+    const name = '[oopsfamily.com] - 2023.11.10 - Chloe Rose (x160)';
+
+    writePhoto(name, 'a.png', 100, 100);
+
+    final result = await run([name]) as ConversionSuccess;
+
+    expect(result.items.single.convertedPath, '$name.zip');
+    expect(entriesOf('$name.zip').map((entry) => entry.name), ['a.png']);
   });
 
   // A pack of archives is written as folders, and an entry with compression is

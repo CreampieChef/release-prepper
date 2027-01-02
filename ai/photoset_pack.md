@@ -38,10 +38,15 @@ recorded at scan time. - **The item path is the real relative path** — `set01`
 so it keeps the extension. - **The name without the extension is derived for display, not stored.**
 Storing it would make `set01.zip` and `set01/` collide on one ID. The name is what a line of the
 list of sets is drawn with, what a tile in a grid that mixes sets names its set with, and what the
-path the copies are written to is built from (`ai/picking.md` §7). - The two namespaces stay as they
-are: item paths are paths in the source, image record paths are paths inside the release. A mirrored
-folder in the release carries the display name; that is not a conflict, it is the two namespaces
-working as designed.
+path the copies are written to is built from (`ai/picking.md` §7). - **An extension is a segment one
+of the app's format lists contains**, the same test the photo and the archive readers use (§4), so
+the part after a dot in a name the user wrote is not one: a set named with a date, `2023.11.10 -
+Chloe Rose`, keeps its whole name, while `set01.zip` still reads as `set01`. The rule is one
+function, `display_name.dart`, because the places that say the name have to say the same one: the
+line of the list of sets, the folder the copies are written to, and the block the post builds (§7).
+- The two namespaces stay as they are: item paths are paths in the source, image record paths are
+paths inside the release. A mirrored folder in the release carries the display name; that is not a
+conflict, it is the two namespaces working as designed.
 
 ## 3. Field list
 
@@ -320,9 +325,10 @@ The list of sets is the one part of the post that names items, so it is a block 
 `{{photosetList}}`, placed before the image block. One line per item, in the order the model holds
 them, which is the order the list in the form draws them in too (`ai/picking.md` §7): the name the
 display rule gives the item (§2), and the count the scan took for that set (§3). An archive and a
-directory are named the same way, because the display name is the path without its extension either
-way (§2). A value an item does not have is left out rather than shown as an empty part, as the line
-a video pack group is titled with does (`ai/video_pack.md` §7).
+directory are named by that same rule (§2), so a name the user wrote is only cut at a dot when what
+follows it is one of the formats the app reads. A value an item does not have is left out rather
+than shown as an empty part, as the line a video pack group is titled with does
+(`ai/video_pack.md` §7).
 
 The size is not part of a line, because the model keeps nothing per set: the scan sums the sizes the
 counted photos have into the release's `totalSize` and writes no value for an item. A line can show
@@ -516,8 +522,9 @@ package, which rule 12 in `ai/doc.md` allows for this job. The rules it is writt
 - **A converted item is written under the display name with the extension of the form it became**:
   `set01` for an unpacked set, `set01.zip` for a packed one. That name is the item path after the
   run, so the record ID moves to the name its own path says it has, and the image records that point
-  at the item move with it (`ai/release_structure.md` §4). The display rule stays the feature's: the
-  name is given to the run, because the run is the part that touches the filesystem.
+  at the item move with it (`ai/release_structure.md` §4). The display rule is the one §2 states,
+  shared with the places that say the same name, and it is given to the run rather than worked out
+  there, because the run is the part that touches the filesystem.
 - **What is written is what the scan counts as a photo** (§4), in the order the source gives it —
   for an archive the order the archive lists, for a folder the order a file manager shows, which is
   by name. Files outside the extension list, and entries in a folder inside an archive, are not part

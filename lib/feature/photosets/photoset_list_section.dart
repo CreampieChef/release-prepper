@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../service/photosets/converter.dart';
+import '../../service/photosets/display_name.dart';
 import '../progress_row.dart';
 import '../section_title.dart';
 import 'photoset_group.dart';
@@ -256,7 +257,7 @@ class _PhotosetListSectionState extends State<PhotosetListSection> {
           children: [
             Expanded(
               child: Text(
-                state.controller.displayName(group.item.path),
+                photosetDisplayName(group.item.path),
                 style: theme.textTheme.bodyMedium,
               ),
             ),

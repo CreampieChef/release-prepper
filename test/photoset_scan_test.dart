@@ -709,6 +709,23 @@ void main() {
       'set01': ['set01', 'set01.zip'],
     });
   });
+
+  // The names compared are the ones the user is shown, so the dot in a date is
+  // not an extension and two sets whose names differ after a date are not one
+  // display name (`ai/photoset_pack.md` §2).
+  test('two names that differ after a dot in a date do not collide', () async {
+    Directory(p.join(directory.path, '2023.11.10 - Chloe Rose (x160)'))
+        .createSync();
+    Directory(p.join(directory.path, '2023.11.10 - Demi Hawks (x180)'))
+        .createSync();
+
+    final result = await scanningArchives().scan(
+      directory.path,
+      ItemBoundary.entries,
+    ) as ScanSuccess;
+
+    expect(result.nameCollisions, isEmpty);
+  });
 }
 
 class _ZipEntry {

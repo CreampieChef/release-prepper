@@ -1,6 +1,7 @@
 import 'package:path/path.dart' as p;
 
 import '../../app/app_info.dart';
+import '../../service/photosets/display_name.dart';
 import '../../service/template/template_renderer.dart';
 import '../../service/template/template_store.dart';
 import '../release/field_validation.dart';
@@ -497,7 +498,7 @@ class MessageController {
       final count = item.fields.value('photoCount');
 
       final line = [
-        p.basenameWithoutExtension(item.path),
+        photosetDisplayName(item.path),
         if (count.isNotEmpty) '$count $postPhotoCountWord',
       ].where((part) => part.isNotEmpty).join(', ');
 

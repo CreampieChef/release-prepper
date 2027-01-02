@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'dart:isolate';
 
 import '../images/image_dimensions.dart';
+import 'display_name.dart';
 
 /// What the scan treats as an item (`ai/release_structure.md` §9,
 /// `ai/single_photoset.md` §5). A type decides this, so the scan is given the
@@ -389,12 +390,14 @@ final class ScanSuccess extends ScanResult {
   /// Display names more than one item would share, because `set01.zip` and
   /// `set01/` both read as `set01`. The scan reports it and renames nothing
   /// (`ai/photoset_pack.md` §4); with directories only this cannot happen, so
-  /// the report comes with the archive reader.
+  /// the report comes with the archive reader. The names are the rule the list
+  /// and the post use, so a collision is reported for the names the user is
+  /// shown, not for a name cut at a dot that is part of the name.
   Map<String, List<String>> get nameCollisions {
     final names = <String, List<String>>{};
 
     for (final set in sets) {
-      final name = p.basenameWithoutExtension(set.path);
+      final name = photosetDisplayName(set.path);
       (names[name] ??= <String>[]).add(set.path);
     }
 
