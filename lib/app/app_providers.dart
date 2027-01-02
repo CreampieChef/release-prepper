@@ -41,6 +41,7 @@ import '../service/native_tools/uptooda.dart';
 import '../service/network/image_downloader.dart';
 import '../service/network/pornolab_client.dart';
 import '../service/network/stash_client.dart';
+import '../service/photosets/converter.dart';
 import '../service/photosets/directory_reader.dart';
 import '../service/photosets/photoset_scanner.dart';
 import '../service/photosets/zip_reader.dart';
@@ -196,6 +197,11 @@ List<SingleChildWidget> appProviders() => [
       readers: [const DirectoryPhotosetReader(), const ZipPhotosetReader()],
     ),
   ),
+
+  // The run that turns a photoset pack into the other form
+  // (`ai/photoset_pack.md` §11). It holds nothing between two items, so there
+  // is no state here to build: the entry is the service itself.
+  Provider<PhotosetConverter>(create: (_) => const PhotosetConverter()),
 
   // The scan that reads the picked folder for a video pack (`ai/video_pack.md`
   // §4). It is the filesystem walk plus the probe the app already has; there is

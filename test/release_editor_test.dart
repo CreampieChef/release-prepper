@@ -42,6 +42,7 @@ import 'package:release_prepper/service/native_tools/uptooda.dart';
 import 'package:release_prepper/service/network/image_downloader.dart';
 import 'package:release_prepper/service/network/pornolab_client.dart';
 import 'package:release_prepper/service/network/stash_client.dart';
+import 'package:release_prepper/service/photosets/converter.dart';
 import 'package:release_prepper/service/photosets/directory_reader.dart';
 import 'package:release_prepper/service/photosets/photoset_scanner.dart';
 import 'package:release_prepper/service/stashdb/domain_map.dart';
@@ -385,6 +386,7 @@ void main() {
             create: (_) =>
                 PhotosetScanner(readers: [const DirectoryPhotosetReader()]),
           ),
+          Provider<PhotosetConverter>(create: (_) => const PhotosetConverter()),
           Provider<VideoScanner>(
             create: (context) => VideoScanner(probe: context.read<Ffprobe>()),
           ),

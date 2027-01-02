@@ -806,6 +806,54 @@ abstract class AppLocalizations {
   /// **'Could not read the picked folder.'**
   String get photosetSourceNotReadable;
 
+  /// No description provided for @convertArchivesToFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'Convert archives to folders'**
+  String get convertArchivesToFolders;
+
+  /// No description provided for @convertFoldersToArchives.
+  ///
+  /// In en, this message translates to:
+  /// **'Convert folders to archives'**
+  String get convertFoldersToArchives;
+
+  /// No description provided for @convertMixedPack.
+  ///
+  /// In en, this message translates to:
+  /// **'The pack has both archives and folders, so there is no one direction to convert it in.'**
+  String get convertMixedPack;
+
+  /// No description provided for @convertProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Photosets converted: {done} / {total}'**
+  String convertProgress(int done, int total);
+
+  /// No description provided for @convertBackupExists.
+  ///
+  /// In en, this message translates to:
+  /// **'The folder with the originals is already there, so nothing was written.'**
+  String get convertBackupExists;
+
+  /// No description provided for @convertNotCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'The picked folder could not be renamed, or the folder for the converted photosets could not be made, so nothing was written.'**
+  String get convertNotCreated;
+
+  /// No description provided for @convertNotConverted.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not convert: {names}'**
+  String convertNotConverted(String names);
+
+  /// No description provided for @convertNotWritten.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not write: {names}'**
+  String convertNotWritten(String names);
+
   /// No description provided for @imageFolderSectionTitle.
   ///
   /// In en, this message translates to:

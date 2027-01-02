@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../service/images/masonry.dart';
+import '../../service/photosets/converter.dart';
 import '../../service/photosets/photoset_picker.dart';
 import '../../service/photosets/photoset_scanner.dart';
 import '../image_tile.dart';
@@ -80,9 +81,11 @@ const photosetLandscapeWidth = 400.0;
 const photosetColumnMaxWidth = 2 * photosetColumnWidth;
 
 /// Which run the state is in, for the button that shows a spinner while it is
-/// going. The two runs are the two buttons the feature has, and they are in two
-/// different sections now, so the action cannot be one widget's own state.
-enum PhotosetRunAction { none, scan, pick }
+/// going. The three runs are the three buttons the feature has, and they are in
+/// three different sections now — the scan's is the Source folder section's,
+/// the pick's is the section showing the pictures', the conversion's is the
+/// list of sets' — so the action cannot be one widget's own state.
+enum PhotosetRunAction { none, scan, pick, convert }
 
 /// The state the three places the feature draws read: the controller they all
 /// use, the generation the pictures are keyed with, the records the run in
@@ -140,13 +143,22 @@ class PhotosetState extends ChangeNotifier {
   /// run, and a run cannot start while another is going.
   PhotosetRunAction action = PhotosetRunAction.none;
 
-  /// What the two runs have reported, for the rows that show them. A row is
+  /// What the three runs have reported, for the rows that show them. A row is
   ///
   /// drawn only while its run is going, so this is what the sections with a
   ///
-  /// button read; both are cleared when a run starts.
+  /// button read, and what a run has reported is cleared when that run starts.
   ScanProgress? scanProgress;
   CopyProgress? pickProgress;
+  ConversionProgress? convertProgress;
+
+  /// The direction the conversion was asked for, kept while that run is going.
+  /// It is not read from the disk while its own run runs, because the run
+  /// renames the folder the direction is read from and leaves the new one empty
+  /// until it has written, so the row that started the run would lose the
+  /// control it drew. Nothing is kept after the run: the direction is read
+  /// again then (`ai/photoset_pack.md` §11).
+  PackKind? convertDirection;
 
   /// The last scan the feature was given. The pick needs the photo names, and
   ///
@@ -233,6 +245,41 @@ class PhotosetState extends ChangeNotifier {
     }
 
     action = PhotosetRunAction.none;
+    notifyListeners();
+
+    return result;
+  }
+
+  /// Runs the conversion for the pack, on the items the controller holds, and
+  /// keeps what it reports so the row under the button shows the count as the
+  /// run goes (`ai/picking.md` §7). The direction the run was asked for is kept
+  /// for the length of the run, because the row cannot read it from the disk
+  /// while the run is emptying the folder it reads (`ai/photoset_pack.md` §11).
+  /// The result is handed back to the widget that asked for the run, because
+  /// that widget is the one that shows what the run could not do (rule 13). The
+  /// item paths and the records that point at them are the controller's writes,
+  /// not this state's, and nothing goes through the write path: a run counts
+  /// the same photos, so there are no values to hand over
+  /// (`ai/photoset_pack.md` §11). The notice that images changed is not called
+  /// either, because this run writes nothing the Upload section counts — the
+  /// records it rewrites are the link from a shown photo to its item, and the
+  /// photo and its count are the same afterwards. What the list draws is read
+  /// again at the end of the run, through this notification.
+  Future<ConversionResult> convert(PackKind direction) async {
+    action = PhotosetRunAction.convert;
+    convertDirection = direction;
+    convertProgress = null;
+    notifyListeners();
+
+    final result = await controller.convert(
+      onProgress: (progress) {
+        convertProgress = progress;
+        notifyListeners();
+      },
+    );
+
+    action = PhotosetRunAction.none;
+    convertDirection = null;
     notifyListeners();
 
     return result;

@@ -461,6 +461,9 @@ Left:
 
 - Whether a photoset may contain subfolders. The reader does not read them, so a set is the files
   directly inside it until this is decided.
+- Whether a set may hold files that are not photos, and what a run does with them. The scan does not
+  count them and the conversion writes only what it counts, so a set with other files is written
+  without them (§11).
 - Whether the app copies the picked photos into the release or uploads them from the source. The
   structure spec says copy; the cost is disk space and a source that may be gone later.
 - Whether the item record needs the container kind. It does not, unless a re-scan has to work after
@@ -483,3 +486,71 @@ Left:
 3. The ZIP reader.
 4. The picker.
 5. The message: iteration and the grouping rule.
+6. The conversion (§11), for the pack.
+
+## 11. Conversion
+
+A service under `lib/service/`, `lib/service/photosets/converter.dart`, called only when the user
+asks: opening a release is a read and changes nothing (`ai/release_structure.md` §4). It turns a
+pack into the other form — archives to folders, or folders to archives — through the `archive`
+package, which rule 12 in `ai/doc.md` allows for this job. The rules it is written to:
+
+- **The direction is what the entries are on disk**, not what their names say, because a name is
+  what the app records an item by and does not say what an entry is: a folder named `set01.zip` is
+  a folder, and its display name is derived from the name either way (§2). It is the same decision
+  the scan makes when it chooses a reader for an entry, so the page and the run cannot disagree
+  about which kind a pack is.
+- **The direction is one for the whole pack.** A pack whose items are not all one kind has no single
+  direction, so there is nothing to ask for it and nothing is drawn for it (rule 14, `ai/doc.md`
+  §2), and the page says that there is nothing to choose. Converting a mixed pack one item at a time
+  is in `lib/TODO.MD`.
+- **The picked folder is renamed, and the run writes at the path the app records the source as.**
+  The folder the user picked is renamed with `_rp_backup`, a folder with the original name is
+  created in its place, and the converted containers are written there. `source` in `release.json`
+  is unchanged, and the name the originals are under is never recorded: it is derived, as a preview
+  thumbnail's path is derived from the record it belongs to (`ai/release_structure.md` §4). The
+  rename is the one exception to the rule that the app never alters the user's directories
+  (`ai/release_structure.md` §2).
+- **The originals are never modified.** Every photo is written as a copy, so a run can be read back
+  against the folder it renamed, and a run that changed nothing changed nothing on disk.
+- **A converted item is written under the display name with the extension of the form it became**:
+  `set01` for an unpacked set, `set01.zip` for a packed one. That name is the item path after the
+  run, so the record ID moves to the name its own path says it has, and the image records that point
+  at the item move with it (`ai/release_structure.md` §4). The display rule stays the feature's: the
+  name is given to the run, because the run is the part that touches the filesystem.
+- **What is written is what the scan counts as a photo** (§4), in the order the source gives it —
+  for an archive the order the archive lists, for a folder the order a file manager shows, which is
+  by name. Files outside the extension list, and entries in a folder inside an archive, are not part
+  of an item, so they are not written; what a set may contain is §9's open question, and what a run
+  should do about extra files is left there too.
+- **A source archive may have compression, so a deflated entry is decoded** rather than copied as it
+  was (§5). The archives the run writes are stored, with nothing done to the bytes, because a photo
+  is already compressed: a stored archive is the same bytes with no work, and a reader takes such an
+  entry as it is.
+- **An empty set is an empty container rather than nothing** — an archive with no entries becomes
+  an empty folder, a folder with no photos an empty archive. A photo the run could not read or
+  write is reported for that photo and does not stop the item, as one file does not fail a scan
+  (§4), and the reason travels with it as data, because a run is a container and cannot hold the
+  log. The controller is the place that writes it, one entry per item or photo, in the order the
+  run worked on them, as the scan writes what it could not read. Nothing is written for what the
+  run wrote.
+- **A name that is taken is refused.** A second run in the same folder is this case, because the
+  backup is what the first run left, and the run does not overwrite what the user has: nothing is
+  written, and the page says the folder with the originals is already there.
+- **Each item is converted on another isolate**, as the readers are, and the run holds nothing
+  between two items: a real pack is tens of thousands of photos, and work that cannot be
+  interrupted on the UI isolate would freeze the page until the last set was written.
+
+The page is the list of sets, and the button is its one control: the row between the row naming the
+columns and the lines, because that is where a pack is read as a list of sets and the conversion is
+the work on the whole list. The label is the words for the direction, so it is not one of the
+strings resolved per type (`ai/doc.md` §6), and the direction is read again after a run rather than
+remembered, because a run changes what the pack is. A pack with nothing on disk draws no row at all,
+and a mixed pack states that there is nothing to choose (rule 14). The row is kept for the run it
+started: while that run is going the folder the direction is read from is the empty one the run
+made, so the row draws from what that run was asked for rather than from the disk, and nothing is
+read from the state after the run. The row the run reports on is
+drawn only while it is going, and its count is what the run wrote, so an item it could not convert
+does not move it (`ai/picking.md` §7, `ai/upload_images.md`). What a run could not do is reported by
+the widget that asked for it, since a state object cannot name a message (rule 13), and the names it
+lists are the items as the app held them before the run.

@@ -4,18 +4,24 @@ import 'package:path/path.dart' as p;
 import '../images/image_dimensions.dart';
 import 'photoset_scanner.dart';
 
-/// The formats this reader reads: ZIP only (`ai/photoset_pack.md` §5). RAR and
-/// 7z need a real decoder, not a container parser, so they would mean an
-/// external tool as a new required native tool and are not in scope.
-const _zipExtensions = {'zip'};
+/// The format this reader reads and the conversion writes: ZIP only
+/// (`ai/photoset_pack.md` §5, §11). RAR and 7z need a real decoder, not a
+/// container parser, so they would mean an external tool as a new required
+/// native tool and are not in scope. The name is here because it is the format,
+/// so the reader and the run cannot disagree about which extension is an
+/// archive or which one the run writes.
+const zipExtension = 'zip';
+
+const zipExtensions = {zipExtension};
 
 /// A photoset that is a ZIP archive.
 ///
-/// This is the one place rule 12 in `ai/doc.md` is set aside, and the reason is
-/// not convenience: the parts a hand-written reader gets wrong are the ones
-/// real archives have — zip64 sizes when the plain end-of-central-directory
-/// record holds placeholders, data descriptors from a streaming writer,
-/// encrypted entries.
+/// This is the reader half of what rule 12 in `ai/doc.md` records for the
+/// `archive` package — the writer half is `converter.dart` — and the reason the
+/// package is used is not convenience: the parts a hand-written reader gets
+/// wrong are the ones real archives have — zip64 sizes when the plain
+/// end-of-central-directory record holds placeholders, data descriptors from a
+/// streaming writer, encrypted entries.
 ///
 /// The order is the order the archive lists its entries, which is what
 /// `ai/photoset_pack.md` §4 says for an archive; a directory has no order of
@@ -25,7 +31,7 @@ class ZipPhotosetReader implements PhotosetReader {
 
   @override
   bool canRead(SourceEntry entry) =>
-      _zipExtensions.contains(entry.name.split('.').last.toLowerCase());
+      zipExtensions.contains(entry.name.split('.').last.toLowerCase());
 
   @override
   Future<List<ScannedPhoto>> read(String path) async {
