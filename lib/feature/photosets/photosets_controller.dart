@@ -7,6 +7,7 @@ import '../../service/images/image_dimensions.dart';
 import '../../service/logging/tool_log.dart';
 import '../../service/logging/tool_log_entry.dart';
 import '../../service/native_tools/ffmpeg.dart';
+import '../../service/photosets/converter.dart';
 import '../../service/photosets/photoset_picker.dart';
 import '../../service/photosets/photoset_scanner.dart';
 import '../release/release.dart';
@@ -47,10 +48,31 @@ import '../tab/tab_manager.dart';
 /// photo it copies (`ai/picking.md` §8). That is the only place those files
 /// come from, and nothing is recorded for them, so the path is derived here,
 /// from the photo's record.
+///
+/// The conversion is the one feature that changes what the user picked: the
+/// name
+///
+/// of the folder, and nothing inside it (`ai/photoset_pack.md` §11). It writes
+///
+/// the item paths, because a converted item has the name the form it became
+/// says
+///
+/// it has, and the records that link to the item are rewritten with it. What
+/// the
+///
+/// field lists holds is not changed by a run, so there is nothing here to hand
+/// to
+///
+/// the editor's write path for the conversion — the items and the records are
+///
+/// writes of the same kind as the scan's items, and the tab is marked dirty for
+///
+/// them.
 class PhotosetController {
   PhotosetController({
     required this.release,
     required this.scanner,
+    required this.converter,
     required this.ffmpeg,
     required this.store,
     required this.releaseStore,
@@ -61,6 +83,11 @@ class PhotosetController {
 
   final Release release;
   final PhotosetScanner scanner;
+
+  /// The run that turns the pack into the other form (`ai/photoset_pack.md`
+  /// §11). It is a container with no state, so the work runs on another
+  /// isolate.
+  final PhotosetConverter converter;
 
   /// The tool the run writes a preview thumbnail with. A call that cannot
   /// run is not reported: the photo the tile shows is the one the run wrote,
@@ -86,6 +113,10 @@ class PhotosetController {
   /// ran. A scan is not a tool call, so it names the work, as the check entries
   /// name what was checked.
   static const scanLogName = 'photoset-scan';
+
+  /// The same for the conversion (`ai/photoset_pack.md` §11): it is not a tool
+  /// call either, so the entry names the work.
+  static const convertLogName = 'photoset-convert';
 
   /// The largest side a preview thumbnail is written at (`ai/picking.md` §8).
   static const thumbnailMaxSize = 800;
@@ -264,6 +295,41 @@ class PhotosetController {
     }
   }
 
+  /// One log entry for each item the conversion could not write, in the order
+  /// the run worked on them, and one for each photo inside an item it could not
+  /// take. The names are what the page shows and the reasons are what the log
+  /// keeps, as the scan's failures are (`ai/photoset_pack.md` §4). Nothing is
+  /// written for what the run wrote.
+  Future<void> _logConversionFailures(ConversionSuccess result) async {
+    for (final item in result.items) {
+      final reason = item.error;
+
+      if (reason != null) {
+        await log.write(
+          release.directoryPath,
+          ToolLogRead(
+            date: DateTime.now().toUtc(),
+            tool: convertLogName,
+            input: [release.source, item.itemPath],
+            error: reason,
+          ),
+        );
+      }
+
+      for (final photo in item.notWritten) {
+        await log.write(
+          release.directoryPath,
+          ToolLogRead(
+            date: DateTime.now().toUtc(),
+            tool: convertLogName,
+            input: [release.source, '${item.itemPath}/${photo.name}'],
+            error: photo.error,
+          ),
+        );
+      }
+    }
+  }
+
   /// One item, as the scan read it. An item is what the scan produces, so this
   /// is the controller's write, not the editor's.
   void _recordItem(FieldList fieldList, ScannedSet set) {
@@ -423,6 +489,103 @@ class PhotosetController {
           if (pick.set.photoCount == 0) pick.set.path,
       ],
     );
+  }
+
+  /// Which way the pack can be converted, for the items this release has
+  /// (`ai/photoset_pack.md` §11): null when there is nothing to decide — no
+  /// items, or entries with no kind on disk — and `mixed` when the items are
+  /// not all one kind, which is the case no run can be asked for, so nothing is
+  /// drawn for it (rule 14). It is a synchronous method because the widget asks
+  /// while it builds: the label and the button are what the answer draws, as
+  /// `hasUploadableImages()` is for the Upload section (`ai/upload_images.md`).
+  /// The source is read as it is, not as the scan read it, because a run may be
+  /// asked for a folder that changed since, and the run is the place that says
+  /// what a folder contains.
+  PackKind? convertKind() {
+    final itemPaths = [for (final item in photosets()) item.path];
+
+    return itemPaths.isEmpty
+        ? null
+        : converter.packKind(release.source, itemPaths);
+  }
+
+  /// Converts the pack to the other form (`ai/photoset_pack.md` §11): the
+  /// folder the user picked is renamed with the backup suffix, a folder with
+  /// the original name is created at the path the app records the source as,
+  /// and the items are written into it as archives or as folders. The originals
+  /// are never modified. The run changes the item paths, because the name the
+  /// new folder has an item under is the name its path says it has, and that
+  /// path is the ID the image records link to — so the records that point at a
+  /// converted item are rewritten with it (`ai/release_structure.md` §4). What
+  /// the field lists hold does not change: the same photos are counted, and a
+  /// stored archive states the same size the file had. Nothing is written when
+  /// nothing moved, and nothing is marked, because a run that converted nothing
+  /// changed nothing. The items and the records are written here, as the scan
+  /// writes the items, so the tab is marked dirty here; the values are not,
+  /// because there are none to hand to the editor's write path.
+  Future<ConversionResult> convert({
+    required void Function(ConversionProgress progress) onProgress,
+  }) async {
+    final result = await converter.convert(release.source, [
+      for (final item in photosets())
+        ConversionItem(
+          itemPath: item.path,
+          displayName: displayName(item.path),
+        ),
+    ], onProgress: onProgress);
+
+    if (result is ConversionFailure) {
+      if (result.error != null) {
+        await log.write(
+          release.directoryPath,
+          ToolLogRead(
+            date: DateTime.now().toUtc(),
+            tool: convertLogName,
+            input: [release.source],
+            error: result.error!,
+          ),
+        );
+      }
+
+      return result;
+    }
+
+    final success = result as ConversionSuccess;
+
+    await _logConversionFailures(success);
+
+    final moved = {
+      for (final item in success.items)
+        if (item.converted) item.itemPath: item.convertedPath,
+    };
+
+    if (moved.isEmpty) {
+      return success;
+    }
+
+    for (final item in photosets()) {
+      final name = moved[item.path];
+
+      if (name != null) {
+        item.path = name;
+      }
+    }
+
+    final manifest = await store.load(release.directoryPath);
+
+    await store.save(
+      release.directoryPath,
+      ImagesManifest(
+        images: [
+          for (final record in manifest.images)
+            record.withItem(moved[record.item] ?? record.item),
+        ],
+      ),
+    );
+
+    tabManager.setUnsavedChanges(tabId, true);
+
+    return success;
   }
 
   /// The photosets the release has, in the order the scan wrote them.

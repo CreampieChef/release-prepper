@@ -26,6 +26,7 @@ import 'package:release_prepper/service/logging/tool_log.dart';
 import 'package:release_prepper/service/logging/tool_log_entry.dart';
 import 'package:release_prepper/service/native_tools/ffmpeg.dart';
 import 'package:release_prepper/service/native_tools/tool_runner.dart';
+import 'package:release_prepper/service/photosets/converter.dart';
 import 'package:release_prepper/service/photosets/directory_reader.dart';
 import 'package:release_prepper/service/photosets/photoset_picker.dart';
 import 'package:release_prepper/service/photosets/photoset_scanner.dart';
@@ -45,6 +46,11 @@ void main() {
   tearDown(() {
     directory.deleteSync(recursive: true);
   });
+
+  // The service the feature is given by the app's providers. A test that
+  // asserts where a run put a file uses its rule for the backup path, so the
+  // test and the run cannot disagree about the name.
+  const converter = PhotosetConverter();
 
   // A photo fixture: the shared header, written as a file inside a set folder.
   void writePhoto(String setName, String name, int width, int height) {
@@ -106,11 +112,13 @@ void main() {
     List<PhotosetReader>? readers,
     _FakeFfmpeg? ffmpeg,
     ToolLog? log,
+    PhotosetConverter? convertService,
   }) => PhotosetController(
     release: release,
     scanner: PhotosetScanner(
       readers: readers ?? [const DirectoryPhotosetReader()],
     ),
+    converter: convertService ?? converter,
     ffmpeg: ffmpeg ?? _FakeFfmpeg(),
     store: store,
     releaseStore: ReleaseStore(),
@@ -142,6 +150,7 @@ void main() {
     Release release, {
     List<PhotosetReader>? readers,
     _FakeFfmpeg? ffmpeg,
+    PhotosetConverter? converter,
     void Function(Map<String, String> values) onApplyValues = discardValues,
     void Function() onImagesChanged = discardNotice,
   }) {
@@ -156,6 +165,7 @@ void main() {
         tabId,
         readers: readers,
         ffmpeg: ffmpeg,
+        convertService: converter,
       ),
       onApplyValues: onApplyValues,
       onImagesChanged: onImagesChanged,
@@ -316,6 +326,60 @@ void main() {
     of: find.byKey(ValueKey(('setLine', set))),
     matching: find.text('$picked / $total'),
   );
+
+  // The picked folder. A conversion writes the new containers at this same
+  // path, so the path the release records does not change and the test that
+  // asserts where the run put things uses the same name the release holds
+  // (`ai/photoset_pack.md` §11).
+  String sourcePath() => p.join(directory.path, 'source');
+
+  // Where the run puts the originals, by the service's own rule rather than a
+  //
+  // name the test writes out.
+  String backupPath() => converter.backupPath(sourcePath());
+
+  // An item the app holds without a scan producing it, because the state can
+  // hold an item from a scan whose folder was removed afterwards — that is a
+  // state the app can be in, and a run is what reports it
+  // (`ai/photoset_pack.md` §4).
+  ReleaseItem testItem(String path) =>
+      ReleaseItem(path: path, type: 'photoset', fields: FieldValues());
+
+  // The end of a conversion run. A scan's end is Pick gaining its action and a
+  // pick's is the values reaching the write path, but a conversion has nothing
+  // that appears only at its end: its row is drawn while it goes, and a message
+  // is shown only when the run could not do something. So the end is the state
+  // having no action, which is the state the button is drawn from. The run
+  // writes on another isolate and the fixture is removed at teardown, so a test
+  // that asserts what a run leaves behind has to reach the end first, and all
+  // of this only works inside `runAsync`.
+  Future<void> waitUntilConvertEnd(
+    WidgetTester tester,
+    PhotosetState state,
+  ) async {
+    await waitUntil(
+      tester,
+      () => state.action == PhotosetRunAction.none,
+      'the end of the conversion',
+    );
+  }
+
+  // A test that wants a conversion to happen, rather than to look at one while
+  // it goes, taps the button and waits for its end. The run is what changes the
+  // pack, so a test that asserts what a run leaves behind waits for the end and
+  // then draws the frame that shows it.
+  Future<void> convertAndWait(WidgetTester tester, PhotosetState state) async {
+    await tester.runAsync(() async {
+      await tapInView(
+        tester,
+        find.byKey(const ValueKey('photosetConvertButton')),
+      );
+
+      await waitUntilConvertEnd(tester, state);
+    });
+
+    await tester.pump();
+  }
 
   // The controller records the items, because an item is what the scan
   //
@@ -813,8 +877,11 @@ void main() {
     expect(find.text('Set name'), findsOneWidget);
     expect(find.text('Photos (picked / total)'), findsOneWidget);
 
-    // Below the header naming the list and above the first line, with nothing
-    // between the row and the line: the line's own inset is the space.
+    // Below the header naming the list and above the lines. What sits between
+    // the row naming the columns and the first line is the Convert row, and the
+    // test about that button is where its position is asserted; here the
+    // fixture is a pack of folders, so the row is drawn, and the lines are
+    // still below the row that names their columns.
     final listHeader = tester.getRect(find.text('Photoset List'));
     final columnHeader = tester.getRect(find.byKey(headerKey));
     final line = tester.getRect(find.byKey(ValueKey(('setLine', 'set01'))));
@@ -851,6 +918,349 @@ void main() {
           .color,
       isNot(theme.colorScheme.surfaceContainerHigh),
     );
+  });
+
+  // The Convert row is the list's one control, and it is drawn between the row
+  // naming the columns and the lines, because that is where a pack is read as a
+  // list of sets and the run is the work on the whole list
+  // (`ai/photoset_pack.md` §11). The button is the shape the feature's other
+  // two run buttons have: the shared action width, at the left of the row
+  // (`ai/doc.md` §2).
+  testWidgets(
+    'the convert row is drawn between the row naming the columns and the lines',
+    (tester) async {
+      tester.view.physicalSize = const Size(2000, 2000);
+      tester.view.devicePixelRatio = 1.0;
+
+      writePhotoAt('source/set01', 'a.png', 100, 100);
+
+      final release = testRelease(sourcePath());
+      final state = testState(release);
+
+      await openPhotosets(tester, state);
+
+      await scanAndWait(tester);
+
+      final listHeader = tester.getRect(find.text('Photoset List'));
+      final section = tester.getRect(
+        find.byKey(const ValueKey('photosetListSection')),
+      );
+      final columnHeader = tester.getRect(
+        find.byKey(const ValueKey('photosetListHeader')),
+      );
+      final convertRow = tester.getRect(
+        find.byKey(const ValueKey('photosetConvertRow')),
+      );
+      final button = tester.getRect(
+        find.byKey(const ValueKey('photosetConvertButton')),
+      );
+      final line = tester.getRect(find.byKey(ValueKey(('setLine', 'set01'))));
+
+      expect(columnHeader.top, greaterThan(listHeader.bottom));
+      expect(convertRow.top, greaterThan(columnHeader.bottom));
+      expect(line.top, greaterThan(convertRow.bottom));
+
+      // The row is not a line, so it has no band of its own, and the button is
+      //
+      // at the left edge of the section rather than inside a line's inset, at
+      // the width the feature's other two run buttons are drawn at. The label
+      // is longer than the Pick label, so the minimum is not what decides this
+      // button's width — the assertion is that it is at least that wide, as the
+      // test for the shared action rule reads it (`ai/doc.md` §2).
+      expect(button.left, closeTo(section.left, 0.5));
+      expect(button.width, greaterThanOrEqualTo(SectionTitle.actionMinWidth));
+    },
+  );
+
+  // The label is the words for the direction, and the direction is what the
+  // pack is on disk. A run changes what the pack is, so the same row asks for
+  // the other direction afterwards: the direction is read again, not
+  // remembered. The line names the item by the path the run wrote, because that
+  // is the name the form it became says it has (`ai/photoset_pack.md` §2, §11).
+  testWidgets('the label is the direction, and a run changes it', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(2000, 2000);
+    tester.view.devicePixelRatio = 1.0;
+
+    writePhotoAt('source/set01', 'a.png', 100, 100);
+
+    final release = testRelease(sourcePath());
+    final state = testState(release);
+
+    await openPhotosets(tester, state);
+
+    await scanAndWait(tester);
+
+    expect(find.text('Convert folders to archives'), findsOneWidget);
+
+    await convertAndWait(tester, state);
+
+    expect(find.text('Convert archives to folders'), findsOneWidget);
+
+    expect(find.byKey(ValueKey(('setLine', 'set01.zip'))), findsOneWidget);
+    expect(find.byKey(ValueKey(('setLine', 'set01'))), findsNothing);
+
+    // The archive is at the path the app records the source as, and the
+    // original folder is where the run put it.
+    expect(File(p.join(sourcePath(), 'set01.zip')).existsSync(), isTrue);
+    expect(Directory(p.join(backupPath(), 'set01')).existsSync(), isTrue);
+
+    // A run that converted everything has nothing to report.
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
+  // A pack of archives is asked for in the other direction, and a pack with
+  //
+  // nothing on disk has no direction, so nothing is drawn for it (rule 14): the
+  //
+  // lines are still there, because the app holds the items it read.
+  testWidgets('the label follows the pack as the disk answers for it', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(2000, 2000);
+    tester.view.devicePixelRatio = 1.0;
+
+    // An archive the scan can record without a real ZIP, as the tests that are
+    //
+    // about the reader use. The kind is what the entry is, so a file with the
+    //
+    // extension is an archive here.
+    writeRawAt('source', 'set01.zip', [1, 2, 3]);
+
+    final release = testRelease(sourcePath());
+    final state = testState(release, readers: [_FakeArchiveReader()]);
+
+    await openPhotosets(tester, state);
+
+    await scanAndWait(tester);
+
+    expect(find.text('Convert archives to folders'), findsOneWidget);
+
+    // The entry the app holds an item for is not on disk, so the direction
+    // cannot be read and there is nothing to draw. The run is the place that
+    // says what the folder contains, so this is reported by the run rather than
+    // decided here. The drawing reads the state again, so the widgets are
+    // opened again after the fixture changes.
+    File(p.join(sourcePath(), 'set01.zip')).deleteSync();
+
+    await openPhotosets(tester, state);
+
+    expect(find.text('Convert archives to folders'), findsNothing);
+    expect(find.byKey(const ValueKey('photosetConvertRow')), findsNothing);
+    expect(lineFor('set01.zip', 0, 1), findsOneWidget);
+  });
+
+  // A pack whose items are not all one kind has no single direction, so there
+  // is no run to ask for. The absence of a button would be nothing the page
+  // says, so the section states it (rule 14, `ai/doc.md` §2). Converting such a
+  // pack one item at a time is in `lib/TODO.MD`.
+  testWidgets('a pack that is not one kind says there is no direction', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(2000, 2000);
+    tester.view.devicePixelRatio = 1.0;
+
+    writePhotoAt('source/set01', 'a.png', 100, 100);
+    writeRawAt('source', 'set02.zip', [1, 2, 3]);
+
+    final release = testRelease(sourcePath());
+    final state = testState(
+      release,
+      readers: [const DirectoryPhotosetReader(), _FakeArchiveReader()],
+    );
+
+    await openPhotosets(tester, state);
+
+    await scanAndWait(tester);
+
+    expect(find.text('Convert archives to folders'), findsNothing);
+    expect(find.text('Convert folders to archives'), findsNothing);
+    expect(
+      find.text(
+        'The pack has both archives and folders, so there is no one direction '
+        'to convert it in.',
+      ),
+      findsOneWidget,
+    );
+
+    expect(lineFor('set01', 0, 1), findsOneWidget);
+    expect(lineFor('set02.zip', 0, 1), findsOneWidget);
+  });
+
+  // The row a conversion reports on is drawn while its run is going and not
+  // before or after it, as the other sections draw theirs (`ai/picking.md` §7),
+  // and it is drawn for the run it started even though the direction is read
+  // from the disk: the run renames the folder that answer comes from and leaves
+  // the new one empty until it writes, so this is what the app does when the
+  // button is clicked (`ai/photoset_pack.md` §11).
+  //
+  // A conversion has no reader to slow, so the converter this test is given is
+  // one that holds on the item it is asked for, which is what makes the state
+  // between two reports something the test sees rather than something it races
+  // (`ai/doc.md` §9).
+  testWidgets('the row is drawn for the run it started, while that run goes', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(2000, 2000);
+    tester.view.devicePixelRatio = 1.0;
+
+    for (final set in ['set01', 'set02']) {
+      writePhotoAt('source/$set', 'a.png', 100, 100);
+    }
+
+    final release = testRelease(sourcePath());
+    final state = testState(release, converter: _SlowConverter());
+
+    await openPhotosets(tester, state);
+
+    await scanAndWait(tester);
+
+    // Before a run there is nothing to show: the row is the button and the row
+    // below it, and no run has started.
+    expect(find.byKey(const ValueKey('photosetConvertButton')), findsOneWidget);
+    expect(find.byType(ProgressRow), findsNothing);
+
+    await tester.runAsync(() async {
+      await tapInView(
+        tester,
+        find.byKey(const ValueKey('photosetConvertButton')),
+      );
+
+      await waitUntilFound(
+        tester,
+        find.byKey(const ValueKey('photosetConvertProgress')),
+      );
+
+      final row = tester.widget<ProgressRow>(
+        find.byKey(const ValueKey('photosetConvertProgress')),
+      );
+      final l10n = AppLocalizations.of(
+        tester.element(find.byKey(const ValueKey('photosetConvertProgress'))),
+      )!;
+
+      // The count is below the total, so this is the run in flight rather than
+      // its end, and the numbers are the report the run made rather than a
+      // count the widget worked out.
+      expect(row.total, 2);
+      expect(row.done, lessThan(row.total));
+      expect(
+        find.text(l10n.convertProgress(row.done, row.total)),
+        findsOneWidget,
+      );
+
+      // The button is still drawn, and with its spinner, as the feature's other
+      // two are, because this is the row that asked for the run.
+      expect(
+        find.byKey(const ValueKey('photosetConvertButton')),
+        findsOneWidget,
+      );
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+      await waitUntilConvertEnd(tester, state);
+    });
+
+    await tester.pump();
+
+    // Only while the run is going: at its end the row is not drawn, and the
+    // direction is read from the disk again.
+    expect(find.byType(ProgressRow), findsNothing);
+  });
+
+  // What a run could not do is reported by the widget that asked for it, since
+  // a state object cannot name a message (rule 13). An item with no entry in
+  // the folder is the case the run cannot answer for itself, so it is reported
+  // as the run found it; the reasons stay in the log, as the scan's do
+  // (`ai/photoset_pack.md` §4).
+  testWidgets('the run reports the sets it could not convert', (tester) async {
+    tester.view.physicalSize = const Size(2000, 2000);
+    tester.view.devicePixelRatio = 1.0;
+
+    writePhotoAt('source/set01', 'a.png', 100, 100);
+
+    final release = testRelease(sourcePath());
+
+    // The state can hold an item from a scan whose folder was removed
+    // afterwards, so an item with no entry on disk is a state the app can be
+    // in, and a run is what reports it. The one that is on disk decides the
+    // direction.
+    release.items.addAll([testItem('set01'), testItem('set02')]);
+
+    final state = testState(release);
+
+    await openPhotosets(tester, state);
+
+    // The direction is read from what is on disk, so the one item that is there
+    //
+    // decides it, and the item that is not is left for the run to report.
+    await tester.runAsync(() async {
+      await tapInView(
+        tester,
+        find.byKey(const ValueKey('photosetConvertButton')),
+      );
+
+      await waitUntilConvertEnd(tester, state);
+
+      await waitUntilFound(tester, find.text('Could not convert: set02'));
+    });
+
+    // The set the run could write is the archive it wrote, and the item the run
+    //
+    // could not is recorded as the app held it.
+    expect(File(p.join(sourcePath(), 'set01.zip')).existsSync(), isTrue);
+    expect(release.items.last.path, 'set02');
+  });
+
+  // The name the originals are renamed to is not overwritten, so a second run
+  // in the same folder is refused and reported, and nothing is written: the
+  // pack stays as the first run left it (`ai/photoset_pack.md` §11).
+  testWidgets('a second run is refused because the name is taken', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(2000, 2000);
+    tester.view.devicePixelRatio = 1.0;
+
+    writePhotoAt('source/set01', 'a.png', 100, 100);
+
+    final release = testRelease(sourcePath());
+    final state = testState(release);
+
+    await openPhotosets(tester, state);
+
+    await scanAndWait(tester);
+
+    await convertAndWait(tester, state);
+
+    expect(find.byType(SnackBar), findsNothing);
+
+    await convertAndWait(tester, state);
+
+    await tester.runAsync(() async {
+      await waitUntilFound(
+        tester,
+        find.text(
+          'The folder with the originals is already there, so nothing was '
+          'written.',
+        ),
+      );
+    });
+
+    // Nothing was written for a name that is taken, so the pack and the item
+    // are as the first run left them: the first backup is still there, and a
+    // second one was not made.
+    expect(File(p.join(sourcePath(), 'set01.zip')).existsSync(), isTrue);
+    expect(Directory(p.join(backupPath(), 'set01')).existsSync(), isTrue);
+    expect(
+      Directory(
+        p.join(
+          directory.path,
+          'source${PhotosetConverter.backupSuffix}'
+          '${PhotosetConverter.backupSuffix}',
+        ),
+      ).existsSync(),
+      isFalse,
+    );
+    expect(release.items.single.path, 'set01.zip');
   });
 
   // Every other line of the list is tinted, so it reads as bands of text,
@@ -3116,4 +3526,61 @@ class _FakeFfmpeg implements Ffmpeg {
     required String outputPath,
     required double seekSeconds,
   }) async => const ToolRunSuccess(stdout: '', stderr: '');
+}
+
+/// A converter that holds on the item it is asked for, so a test can look at
+/// what the widget shows between two reports (`ai/doc.md` §9), the way
+/// `_SlowReader` does for the scan.
+///
+/// It answers the direction as a real run does while it is going: a real run
+/// renames the folder the direction is read from and leaves the new one empty
+/// until it writes, so nothing there answers while it works, and only the row
+/// that started the run still knows which way the pack was being converted.
+class _SlowConverter extends PhotosetConverter {
+  _SlowConverter() : super();
+
+  /// How long this converter holds on an item. The window between two reports
+  /// has to be wide enough that the test sees the state between them, and it
+  /// stays inside the bound the test's wait uses.
+  static const delay = Duration(seconds: 2);
+
+  bool running = false;
+
+  @override
+  PackKind? packKind(String sourcePath, List<String> itemPaths) =>
+      running ? null : super.packKind(sourcePath, itemPaths);
+
+  @override
+  Future<ConversionResult> convert(
+    String sourcePath,
+    List<ConversionItem> items, {
+    required void Function(ConversionProgress progress) onProgress,
+  }) async {
+    running = true;
+
+    onProgress(ConversionProgress(done: 0, total: items.length));
+
+    final converted = <ConvertedItem>[];
+
+    for (final item in items) {
+      await Future.delayed(delay);
+
+      converted.add(
+        ConvertedItem(itemPath: item.itemPath, convertedPath: item.displayName),
+      );
+
+      onProgress(
+        ConversionProgress(
+          done: converted.length,
+          total: items.length,
+          item: converted.last,
+        ),
+      );
+    }
+
+    return ConversionSuccess(
+      backupPath: backupPath(sourcePath),
+      items: converted,
+    );
+  }
 }

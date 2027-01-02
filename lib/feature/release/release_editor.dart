@@ -17,6 +17,7 @@ import '../../service/native_tools/ffmpeg.dart';
 import '../../service/native_tools/ffprobe.dart';
 import '../../service/native_tools/media_info.dart';
 import '../../service/network/image_downloader.dart';
+import '../../service/photosets/converter.dart';
 import '../../service/photosets/photoset_scanner.dart';
 import '../draft/draft_section.dart';
 import '../image_folder/image_folder_section.dart';
@@ -484,6 +485,7 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
         controller: PhotosetController(
           release: widget.release,
           scanner: context.read<PhotosetScanner>(),
+          converter: context.read<PhotosetConverter>(),
           ffmpeg: context.read<Ffmpeg>(),
           store: context.read<ImagesStore>(),
           releaseStore: context.read<ReleaseStore>(),

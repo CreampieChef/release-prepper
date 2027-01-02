@@ -399,6 +399,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String get photosetSourceNotReadable => 'Could not read the picked folder.';
 
   @override
+  String get convertArchivesToFolders => 'Convert archives to folders';
+
+  @override
+  String get convertFoldersToArchives => 'Convert folders to archives';
+
+  @override
+  String get convertMixedPack =>
+      'The pack has both archives and folders, so there is no one direction to convert it in.';
+
+  @override
+  String convertProgress(int done, int total) {
+    return 'Photosets converted: $done / $total';
+  }
+
+  @override
+  String get convertBackupExists =>
+      'The folder with the originals is already there, so nothing was written.';
+
+  @override
+  String get convertNotCreated =>
+      'The picked folder could not be renamed, or the folder for the converted photosets could not be made, so nothing was written.';
+
+  @override
+  String convertNotConverted(String names) {
+    return 'Could not convert: $names';
+  }
+
+  @override
+  String convertNotWritten(String names) {
+    return 'Could not write: $names';
+  }
+
+  @override
   String get imageFolderSectionTitle => 'Images';
 
   @override

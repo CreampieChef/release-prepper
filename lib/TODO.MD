@@ -36,6 +36,17 @@
 * Editor: a button that fills the release-level tags from the items.
   One-directional on purpose — editing a release field must not overwrite the
   items it was built from.
+* Converting a pack that is not one kind: the run needs one direction for the
+  whole pack, so a pack with both archives and folders has no run to ask for and
+  the page says there is none. Converting such a pack one item at a time is what
+  is left, and it needs the label to say what each item becomes rather than what
+  the pack is (`ai/photoset_pack.md` §11).
+* Extra files in a set: the conversion writes only the files the scan counts as
+  photos, so a set with a text file, a subfolder, or an archive entry outside
+  the photo extension list is written without them. Whether a set may hold those
+  at all is the open question `ai/photoset_pack.md` §9 keeps, so the rules about
+  files outside the photo list have to be reviewed there before the run says
+  something different from the scan.
 * Window size on macOS: the Linux and Windows runners read `window_size.txt`
   before they create the window, so a run starts at the size the last one had.
   The macOS runner does not read it — `macos/Runner/MainFlutterWindow.swift`

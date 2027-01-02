@@ -255,10 +255,20 @@ What is left unfinished is not a compile error but missing behaviour:
   label row has its own space above its label.
   A button that a section draws as a row rather than as its title-row action
   keeps that same width at the left of its row, because a row stretches a
-  control it does not fill. That is how the two photoset run buttons are
+  control it does not fill. That is how the three photoset run buttons are
   drawn, and Pick is the row below its section's title rather than the title
   row's action, which is the shape that section's layout gives it
-  (`ai/picking.md` §7).
+  (`ai/picking.md` §7). The third is the Convert row, between the row naming
+  the columns of the list of sets and the lines, because that is where a pack
+  is read as a list of sets and the conversion is the work on the whole list
+  (`ai/photoset_pack.md` §11). It is drawn only for a pack with one
+  direction, read from what the entries are on disk: a pack with nothing on
+  disk draws no row at all, and a pack that mixes the two states that there
+  is nothing to choose, because the absence of a button would otherwise be
+  nothing the page says (rule 14). The row is kept for the run it started:
+  while that run goes the folder the direction is read from is the empty one
+  the run made, so while it works the row draws from what that run was asked
+  for (`ai/photoset_pack.md` §11).
   Single video's Release Info columns have no image box inside them in the new
   layout; the Video section below Release Info keeps the thumbnail's 4 px gap.
   The poster box shows the image the user chose; the video thumbnail shows the
@@ -1927,7 +1937,12 @@ lib/
   order is data, so the
                                 editor and the clone feature read it through
   this rather than each
-                                keeping its own copy
+                                keeping its own copy, and `withItem`, the same
+  record with a
+                                different item: the item path is the ID the
+  records link to, so the
+                                records that point at a converted item move with
+  it (`ai/photoset_pack.md` §11)
       images_store.dart ImagesStore (load/loadSync/save) for images.json at
                                 the release directory root; a missing or
   unreadable
@@ -2019,12 +2034,26 @@ lib/
                                 cap, the skip for a photo already within it, and
                                 the path a tile resolves when that file is on
                                 disk and the photo when it is not are here
-                                (`ai/picking.md` §8).
+                                (`ai/picking.md` §8). The conversion is a
+                                controller's write as well: it records the item
+                                paths the run moved, because a converted item has
+                                the name the form it became says it has, and the
+                                records that point at an item move with it
+                                (`ai/photoset_pack.md` §11,
+                                `ai/release_structure.md` §4). It marks the tab
+                                for those writes, and writes what the run could
+                                not do to the log as the scan does; there is
+                                nothing to hand to the editor's write path,
+                                because a run counts the same photos.
       photoset_group.dart      PhotosetState: the observable state the three
                                parts read — the controller they all use, the
                                generation the pictures are keyed with, the
                                records the run in progress has written, what
-                               each run reports, the scan a pick needs, and the
+                               each run reports, the direction a conversion was
+                               asked for while that run is going, because the run
+                               empties the folder that answer is read from
+                               (`ai/photoset_pack.md` §11), the scan a pick needs,
+                               and the
                                editor's write path and the notice a run sends,
                                both given to it by the editor when it builds it.
                                It is not a widget's counter, because the drawing
@@ -2045,8 +2074,11 @@ lib/
                                cleared when the run ends, because from then on
                                the manifest is what the widgets read
                                (`ai/picking.md` §7). Also the button a run's
-                               widget draws, since the two runs are in two
-                               different widgets, drawn at the shared action
+                               widget draws, since the three runs are in three
+                               different widgets — the scan's action is the
+                               Source folder section's, the pick's is the one
+                               showing the pictures', and the conversion's is
+                               the list of sets' — drawn at the shared action
                                width at the left of its row rather than
                                stretched to the width the section gives it
                                (`ai/doc.md` §2), and the strings resolved per
@@ -2105,12 +2137,32 @@ lib/
                                  display name, because two items whose names
                                  collide are still two sets, and a set appears
                                  as the scan reads it rather than when the run
-                                 ends. It draws no button: the run that fills it
-                                 is asked for from the Source folder section,
-                                 and it reads the state the whole feature shares
+                                 ends. The run that fills it is asked for from
+                                 the Source folder section, and it reads the
+                                 state the whole feature shares
                                  (`ai/picking.md` §7, `ai/photoset_pack.md` §4).
-                                 Keyed `photosetListSection` and
-                                 `photosetListHeader`, and a line is
+                                 The one control it draws is the Convert row,
+                                 between the row naming its columns and the
+                                 lines, because that is where a pack is read as
+                                 a list of sets and the conversion is the work
+                                 on the whole list (`ai/photoset_pack.md` §11).
+                                 Its label is the words for the direction, which
+                                 is what the entries are on disk rather than a
+                                 rule of the release type, so it is not one of
+                                 the strings resolved per type; a pack with
+                                 nothing on disk draws no row at all, and a pack
+                                 that mixes the two states that there is nothing
+                                 to choose (rule 14). The row is kept for the run
+                                 it started, because that run empties the folder
+                                 the direction is read from, so while it works
+                                 the row draws from what that run was asked for
+                                 (`ai/photoset_pack.md` §11). What a run could
+                                 not do is reported here, by the widget that asked
+                                 for it (rule 13). Keyed `photosetListSection` and
+                                 `photosetListHeader`, the row
+                                 `photosetConvertRow` with its button
+                                 `photosetConvertButton` and its progress row
+                                 `photosetConvertProgress`, and a line is
                                  `('setLine', path)`.
       photoset_scan_action.dart PhotosetScanAction: the action at the end of the
                                 Source folder section for the two photoset
@@ -3506,6 +3558,27 @@ lib/
                                 the reason for that entry, and a file with no
                                 central directory is an empty archive, not a
                                 failure.
+      converter.dart PhotosetConverter: the run that turns a photoset pack
+                                into the other form (`ai/photoset_pack.md`
+                                §11), called only when the user asks. The
+                                direction is read from what each entry is on
+                                disk, not from its name, so the page and the
+                                run cannot disagree about which kind a pack
+                                is: it is the same decision the scan makes
+                                when it chooses a reader. The folder the user
+                                picked is renamed with `_rp_backup`, and a
+                                folder with the original name is created at
+                                the path the app records the source as. The
+                                originals are never modified: every photo is
+                                written as a copy, and the rename is the one
+                                exception to the rule that the app never
+                                alters the user's directories
+                                (`ai/release_structure.md` §2). What a run
+                                could not do travels with the item as data,
+                                so the controller is the place that writes
+                                the log (`ai/photoset_pack.md` §4), and each
+                                item is converted on another isolate, as the
+                                readers are.
       photoset_picker.dart PhotosetPicker: the picking rule (`ai/picking.md`) —
   the count the
                                 popup asked for, the two ways the count is
@@ -4221,7 +4294,9 @@ not treat those rules as describing the code as it is today).
     data directory `settings.json`, `recent_releases.json`, `window_size.txt`
     and the font `FontStore` writes live in, and `flutter_secure_storage` only
     for the OS credential store the Integration values live in, and `archive`
-    only for reading ZIP archives in the photoset scan and for nothing else, and
+    only for reading ZIP archives in the photoset scan and for writing the
+    archives the photoset conversion writes (`ai/photoset_pack.md` §11), and for
+    nothing else, and
     `url_launcher` only for opening a folder in the file manager the OS uses,
     which Flutter cannot do on its own, and only for the link the Torrent
     section shows and the draft link the Upload draft section shows, which the
@@ -5676,7 +5751,25 @@ to the shared `ProgressRow`, which is presentational and resolves nothing itself
 (`ai/picking.md` §7, `ai/image_folder_upload.md` §5). A type whose item is the
 folder it picked has one item, so a row counting items says nothing and its scan
 words are null, and the section draws nothing there. All three take two int
-placeholders and are documented with `@key` in both files. The Video pack family
+placeholders and are documented with `@key` in both files.
+
+The Convert keys (`convertArchivesToFolders`, `convertFoldersToArchives`,
+`convertMixedPack`, `convertProgress`, `convertBackupExists`,
+`convertNotCreated`, `convertNotConverted`, `convertNotWritten`) are in both
+files. The two labels are the words for a direction rather than for a type,
+because the direction is what the entries on disk are and the same words are
+right for both photoset types, so they are not resolved per type, and nothing is
+drawn for a pack that has no direction (rule 14). `convertProgress` takes the
+two numbers and is passed to the shared `ProgressRow`, as the run-progress keys
+above are. The keys naming the cases a run cannot answer for itself — a name
+already taken, a folder that could not be made — are what the page says when
+nothing was written, and the two report keys take the names the run could not
+write, because the page names and the log keeps the reason (rule 13). The three
+of them that take a placeholder are documented with `@key` in both files. A
+source that is not there is the same sentence the photoset family already has
+(`photosetSourceNotFound`), so nothing is written for it again.
+
+The Video pack family
 (`videoFolderLabel`, `videoPackSectionTitle`, `scanVideos`, `noVideos`,
 `videoScanProgress`, `videoSkippedFiles`, `videoUnprobedFiles`,
 `videoEmptyFolders`, `videoUnreadableFolders`, `videoSourceEmpty`,
@@ -7376,6 +7469,13 @@ drawn, or a button that only works after a run gains its action — and the wait
 is on that, or on the state the test then asserts. The end of a run is one
 synchronous block in the widget, so once it is observable, everything the run
 did at its end is there too.
+
+A run whose work is its own rather than a tool call is given a fake that holds
+on the item it is asked for, so the state between two reports is what the test
+sees rather than what it races: the scan does this with a reader that holds, and
+the conversion with a converter that holds, which is what lets a test read the
+row while a run is in flight (`test/photosets_test.dart`, `_SlowReader`,
+`_SlowConverter`).
 
 `test/test_waits.dart` is the one form of this the suite uses: a bounded wait
 on the state a test names, with the words it would use for that state as the

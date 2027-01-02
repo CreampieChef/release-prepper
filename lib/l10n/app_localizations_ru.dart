@@ -399,6 +399,39 @@ class AppLocalizationsRu extends AppLocalizations {
       'Не удалось прочитать выбранную папку.';
 
   @override
+  String get convertArchivesToFolders => 'Преобразовать архивы в папки';
+
+  @override
+  String get convertFoldersToArchives => 'Преобразовать папки в архивы';
+
+  @override
+  String get convertMixedPack =>
+      'Среди фотосетов есть и архивы, и папки, поэтому нет одного направления для преобразования.';
+
+  @override
+  String convertProgress(int done, int total) {
+    return 'Преобразовано фотосетов: $done / $total';
+  }
+
+  @override
+  String get convertBackupExists =>
+      'Папка с оригиналами уже существует, поэтому ничего не записано.';
+
+  @override
+  String get convertNotCreated =>
+      'Не удалось переименовать выбранную папку или создать папку для преобразованных фотосетов, поэтому ничего не записано.';
+
+  @override
+  String convertNotConverted(String names) {
+    return 'Не удалось преобразовать: $names';
+  }
+
+  @override
+  String convertNotWritten(String names) {
+    return 'Не удалось записать: $names';
+  }
+
+  @override
   String get imageFolderSectionTitle => 'Изображения';
 
   @override

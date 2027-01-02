@@ -53,6 +53,15 @@ class ImageRecord {
   /// hosters write to the same record at the same time.
   final Map<String, Map<String, String>> urls;
 
+  /// The same record with a different `item`. A conversion moves an item's
+  /// path, and the path is the ID the records link to, so the records that
+  /// point at an item move with it (`ai/photoset_pack.md` §11). The record's
+  /// own path is not touched, because the run writes nothing inside the release
+  /// — it writes in the source — so the record ID is the same and only the link
+  /// changes.
+  ImageRecord withItem(String? item) =>
+      ImageRecord(item: item, kind: kind, file: file, urls: urls);
+
   Map<String, Object?> toJson() => {
     'item': item,
     'kind': kind.name,

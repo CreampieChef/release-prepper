@@ -190,6 +190,38 @@
     "singlePhotosetSourceEmpty": "Pick the folder with the photos first.",
     "photosetSourceNotFound": "The picked folder was not found.",
     "photosetSourceNotReadable": "Could not read the picked folder.",
+    "convertArchivesToFolders": "Convert archives to folders",
+    "convertFoldersToArchives": "Convert folders to archives",
+    "convertMixedPack": "The pack has both archives and folders, so there is no one direction to convert it in.",
+    "convertProgress": "Photosets converted: {done} / {total}",
+    "@convertProgress": {
+        "placeholders": {
+            "done": {
+                "type": "int"
+            },
+            "total": {
+                "type": "int"
+            }
+        }
+    },
+    "convertBackupExists": "The folder with the originals is already there, so nothing was written.",
+    "convertNotCreated": "The picked folder could not be renamed, or the folder for the converted photosets could not be made, so nothing was written.",
+    "convertNotConverted": "Could not convert: {names}",
+    "@convertNotConverted": {
+        "placeholders": {
+            "names": {
+                "type": "String"
+            }
+        }
+    },
+    "convertNotWritten": "Could not write: {names}",
+    "@convertNotWritten": {
+        "placeholders": {
+            "names": {
+                "type": "String"
+            }
+        }
+    },
     "imageFolderSectionTitle": "Images",
     "imageFolderCount": "{count} images",
     "@imageFolderCount": {

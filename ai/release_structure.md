@@ -61,6 +61,8 @@ Rules:
   in §4.
 - Items reflect real files on disk — videos, directories, archives. The user cannot add or
   remove an item that is not on disk. The app never alters the user's videos or directories.
+  The one exception is the photoset conversion: it renames the folder the user picked, and
+  writes nothing inside it (`ai/photoset_pack.md` §11).
 - A pack does not mix item types. A video pack holds videos; a photo pack holds photosets. A
   structure that mixes them is invalid and is rejected by validation.
 - `type` is **recorded at scan time**, not derived on read. What counts as an item depends on

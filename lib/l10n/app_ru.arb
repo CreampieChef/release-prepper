@@ -190,6 +190,38 @@
     "singlePhotosetSourceEmpty": "Сначала выберите папку с фото.",
     "photosetSourceNotFound": "Выбранная папка не найдена.",
     "photosetSourceNotReadable": "Не удалось прочитать выбранную папку.",
+    "convertArchivesToFolders": "Преобразовать архивы в папки",
+    "convertFoldersToArchives": "Преобразовать папки в архивы",
+    "convertMixedPack": "Среди фотосетов есть и архивы, и папки, поэтому нет одного направления для преобразования.",
+    "convertProgress": "Преобразовано фотосетов: {done} / {total}",
+    "@convertProgress": {
+        "placeholders": {
+            "done": {
+                "type": "int"
+            },
+            "total": {
+                "type": "int"
+            }
+        }
+    },
+    "convertBackupExists": "Папка с оригиналами уже существует, поэтому ничего не записано.",
+    "convertNotCreated": "Не удалось переименовать выбранную папку или создать папку для преобразованных фотосетов, поэтому ничего не записано.",
+    "convertNotConverted": "Не удалось преобразовать: {names}",
+    "@convertNotConverted": {
+        "placeholders": {
+            "names": {
+                "type": "String"
+            }
+        }
+    },
+    "convertNotWritten": "Не удалось записать: {names}",
+    "@convertNotWritten": {
+        "placeholders": {
+            "names": {
+                "type": "String"
+            }
+        }
+    },
     "imageFolderSectionTitle": "Изображения",
     "imageFolderCount": "{count} изображений",
     "@imageFolderCount": {
