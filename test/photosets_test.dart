@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:provider/provider.dart';
 
 import 'package:release_prepper/feature/photosets/photosets_controller.dart';
 import 'package:release_prepper/feature/photosets/photoset_group.dart';
@@ -10,6 +11,8 @@ import 'package:release_prepper/feature/photosets/photoset_list_section.dart';
 import 'package:release_prepper/feature/photosets/photoset_scan_action.dart';
 import 'package:release_prepper/feature/photosets/photoset_section.dart';
 import 'package:release_prepper/feature/progress_row.dart';
+import 'package:release_prepper/feature/progress/progress_controller.dart';
+import 'package:release_prepper/feature/progress/run_kind.dart';
 import 'package:release_prepper/feature/release/release.dart';
 import 'package:release_prepper/feature/release/release_fields.dart';
 import 'package:release_prepper/feature/release/release_store.dart';
@@ -157,6 +160,8 @@ void main() {
     final tabManager = TabManager();
     final tabId = tabManager.addReleaseEditor(release);
 
+    final progress = ProgressController();
+
     final state = PhotosetState(
       controller: testController(
         release,
@@ -167,11 +172,13 @@ void main() {
         ffmpeg: ffmpeg,
         convertService: converter,
       ),
+      progress: progress,
       onApplyValues: onApplyValues,
       onImagesChanged: onImagesChanged,
     );
 
     addTearDown(state.dispose);
+    addTearDown(progress.dispose);
 
     return state;
   }
@@ -191,21 +198,27 @@ void main() {
   Future<void> openPhotosets(WidgetTester tester, PhotosetState state) async {
     final type = state.controller.release.releaseType;
 
+    // The widgets read the runs state for the rows they draw, so it is in the
+    // scope, as it is in the app. It is given as a value: the state owns it, so
+    // the provider must not dispose it.
     await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                PhotosetScanAction(state: state),
-                if (type == ReleaseType.photosetPack) ...[
-                  PhotosetListSection(state: state),
+      ChangeNotifierProvider<ProgressController>.value(
+        value: state.progress,
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  PhotosetScanAction(state: state),
+                  if (type == ReleaseType.photosetPack) ...[
+                    PhotosetListSection(state: state),
+                  ],
+                  PhotosetSection(state: state),
                 ],
-                PhotosetSection(state: state),
-              ],
+              ),
             ),
           ),
         ),
@@ -348,18 +361,20 @@ void main() {
   // The end of a conversion run. A scan's end is Pick gaining its action and a
   // pick's is the values reaching the write path, but a conversion has nothing
   // that appears only at its end: its row is drawn while it goes, and a message
-  // is shown only when the run could not do something. So the end is the state
-  // having no action, which is the state the button is drawn from. The run
-  // writes on another isolate and the fixture is removed at teardown, so a test
-  // that asserts what a run leaves behind has to reach the end first, and all
-  // of this only works inside `runAsync`.
+  // is shown only when the run could not do something. So the end is the runs
+  // state having no entry for it, which is what the row and the button are
+  // drawn from. The run writes on another isolate and the fixture is removed at
+  // teardown, so a test that asserts what a run leaves behind has to reach the
+  // end first, and all of this only works inside `runAsync`.
   Future<void> waitUntilConvertEnd(
     WidgetTester tester,
     PhotosetState state,
   ) async {
     await waitUntil(
       tester,
-      () => state.action == PhotosetRunAction.none,
+      () =>
+          state.progress.entryFor(state.releasePath, RunKind.photosetConvert) ==
+          null,
       'the end of the conversion',
     );
   }

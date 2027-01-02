@@ -205,9 +205,13 @@ A run that finishes in a few milliseconds reports only the final 100, so the bar
 cannot assume the numbers arrive in steps.
 
 The bar is drawn only once a run has started: before a run there is nothing to
-show. The progress and the outcome are widget state, because the app records
-nothing for the torrent file and the section is the only place the run's outcome
-exists.
+show. The numbers are the shared runs state's while the run is going, so the row
+is the same as the panel's block for it and is still there when the tab is
+switched away and back (`ai/progress_runs.md` §4). What the last report said is
+kept as widget state for after the run, because the app records nothing for a
+run's progress and the row stays after the run, as this section has always done.
+The outcome is widget state for the same reason: the app records nothing for the
+torrent file, and the section is the only place the run's outcome exists.
 
 ## The section
 

@@ -5,7 +5,9 @@ import '../../l10n/app_localizations.dart';
 import '../../service/images/masonry.dart';
 import '../../service/photosets/photoset_scanner.dart';
 import '../image_tile.dart';
-import '../photosets/photosets_controller.dart';
+import '../progress/progress_controller.dart';
+import '../progress/run_kind.dart';
+import '../progress/run_result.dart';
 import '../progress_row.dart';
 import '../release/release.dart';
 import '../release/release_store.dart';
@@ -29,11 +31,16 @@ import 'image_folder_controller.dart';
 /// rule the Photoset section applies is not applied to this type, so there is
 /// no count to ask for (`ai/picking.md` §1).
 ///
-/// The widget owns the layout and the widget state — the busy flag, the
-/// progress row, the records the run has written, and the generation counter;
-/// the controller owns the side effects and reports what it copies through the
-/// callback this widget passes. It resolves its dependencies from the provider
-/// scope and builds its own per-widget controller, as the other sections do.
+/// The widget owns the layout and the widget state — the records the run has
+/// written and the generation counter; the controller owns the side effects and
+/// reports what it copies through the callback this widget passes. Whether a
+/// run is going and what it has reached are not the widget's state: they are
+/// read from the state every run reports into, because this widget is the part
+/// that is thrown away when another tab is selected, and a run that is still
+/// going then has no widget that could hold its numbers
+/// (`ai/progress_runs.md` §1, §4). It
+/// resolves its dependencies from the provider scope and builds its own
+/// per-widget controller, as the other sections do.
 ///
 /// The section does not write fields itself: the values the scan counts are
 /// handed to the editor's single write path through `onApplyValues`, so the tab
@@ -59,20 +66,12 @@ class ImageFolderSection extends StatefulWidget {
 class _ImageFolderSectionState extends State<ImageFolderSection> {
   late final ImageFolderController _controller;
 
-  /// Which action is running. Widget state, for the progress indicator on the
-  /// button that is.
-  _Action _action = _Action.none;
-
-  /// What the run going now has copied, as the controller reports it. Widget
-  /// state, for the progress row: it is drawn only while a run is going, so it
-  /// is cleared when one ends, as the Upload section's rows are.
-  CopyProgress? _progress;
-
-  /// The records the run going now has written, as the controller reports them.
-  /// Widget state: the section shows them as they arrive, so a tile appears
-  /// when its file is copied rather than when the run ends. It is cleared when
-  /// the run ends, because from then on the manifest is what the section reads,
-  /// and the run's records are in it.
+  /// What the run going now has written, as the controller reports it. Widget
+  /// state: the row for a run is drawn from the shared state, but the files a
+  /// run has copied are shown as they are written, so the records and the
+  /// generation counter stay here. They are cleared when the run ends, because
+  /// from then on the manifest is what the section reads, and the run's records
+  /// are in it.
   final List<ImageRecord> _running = [];
 
   /// Changes on each run, so an image written under the same name is
@@ -109,7 +108,7 @@ class _ImageFolderSectionState extends State<ImageFolderSection> {
       store: context.read<ImagesStore>(),
       releaseStore: context.read<ReleaseStore>(),
       tabManager: context.read<TabManager>(),
-      tabId: widget.tabId,
+      tabId: widget.release.directoryPath,
     );
   }
 
@@ -122,31 +121,56 @@ class _ImageFolderSectionState extends State<ImageFolderSection> {
   }
 
   Future<void> _scan(AppLocalizations l10n) async {
-    setState(() {
-      _action = _Action.scan;
-      _progress = null;
-      _running.clear();
-    });
+    // The run is recorded in the state every run reports into, at the points
+    // this widget asks for one and at its end, and the end is recorded whatever
+    // the answer was: the widget that showed the row may be gone by then, so
+    // the state is what says whether a run is going (`ai/progress_runs.md` §2).
+    final progress = context.read<ProgressController>();
+    progress.report(widget.release.directoryPath, RunKind.imageCopy);
+
+    setState(() => _running.clear());
 
     final result = await _controller.scan(
-      onProgress: (progress) {
+      onProgress: (report) {
+        progress.report(
+          widget.release.directoryPath,
+          RunKind.imageCopy,
+          done: report.done,
+          total: report.total,
+        );
+
         if (!mounted) return;
 
         // A file the run has just copied is shown as it is written, so its
         // cache entry is dropped and its key changes at that moment: an
         // already-mounted image keeps the stream it resolved the first time
         // (`AGENTS.md` §5).
-        if (progress.record != null) {
-          evictCachedImages([_controller.absolutePath(progress.record!)]);
+        if (report.record != null) {
+          evictCachedImages([_controller.absolutePath(report.record!)]);
 
           setState(() {
-            _running.add(progress.record!);
+            _running.add(report.record!);
             _generation += 1;
           });
         }
-
-        setState(() => _progress = progress);
       },
+    );
+
+    // Recorded whatever the answer was, as the end always is. A run that could
+    // not be done as a whole is a failed one, and so is one that could not read
+    // an image or copy it. The files in the folder that are not images are not
+    // items the run failed, because they were never part of it
+    // (`ai/image_folder_upload.md` §5).
+    final runFailed = switch (result) {
+      ImageFolderFailure() => true,
+      ImageFolderSuccess success =>
+        success.unreadImages.isNotEmpty || success.notCopied.isNotEmpty,
+    };
+
+    progress.end(
+      widget.release.directoryPath,
+      RunKind.imageCopy,
+      result: runFailed ? RunResult.failed : RunResult.completed,
     );
 
     if (!mounted) return;
@@ -185,11 +209,7 @@ class _ImageFolderSectionState extends State<ImageFolderSection> {
     // the manifest — and the row for a run that is not going is not drawn.
     // Whatever the run copied is still shown, because a run that copied most of
     // the folder is not an error.
-    setState(() {
-      _action = _Action.none;
-      _progress = null;
-      _running.clear();
-    });
+    setState(() => _running.clear());
   }
 
   /// What the section shows for an item: the records it has that are on disk,
@@ -283,13 +303,13 @@ class _ImageFolderSectionState extends State<ImageFolderSection> {
     );
   }
 
-  Widget _button(String label, void Function() onPressed) {
+  Widget _button(String label, void Function() onPressed, bool running) {
     final theme = Theme.of(context);
 
     return FilledButton(
       key: const ValueKey('imageFolderScanButton'),
-      onPressed: _action == _Action.none ? onPressed : null,
-      child: _action == _Action.scan
+      onPressed: running ? null : onPressed,
+      child: running
           ? SizedBox(
               width: 16,
               height: 16,
@@ -308,6 +328,16 @@ class _ImageFolderSectionState extends State<ImageFolderSection> {
     final theme = Theme.of(context);
     final items = _controller.imageFolder();
 
+    // The run is read from the state the controller reports into rather than
+    // from this widget's own, so a run that is going while this tab is not the
+    // selected one is still shown when the user comes back
+    // (`ai/progress_runs.md` §1, §4).
+    final progress = context.watch<ProgressController>();
+    final report = progress.entryFor(
+      widget.release.directoryPath,
+      RunKind.imageCopy,
+    );
+
     return Column(
       key: const ValueKey('imageFolderSection'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -317,21 +347,22 @@ class _ImageFolderSectionState extends State<ImageFolderSection> {
         // row above the form; the section does not repeat it.
         SectionTitle(
           title: l10n.imageFolderSectionTitle,
-          action: _button(l10n.scanPhotosets, () => _scan(l10n)),
+          action: _button(
+            l10n.scanPhotosets,
+            () => _scan(l10n),
+            progress.isRunning(widget.release.directoryPath, RunKind.imageCopy),
+          ),
         ),
         const SizedBox(height: 12),
         // Only the copy row, because for this type the item is the folder the
         // user picked: a row counting items would always say 1 / 1
         // (`ai/picking.md` §7). The row is drawn only while the run is going.
-        if (_progress != null)
+        if (report != null && report.done != null && report.total != null)
           ProgressRow(
             key: const ValueKey('imageFolderCopyProgress'),
-            done: _progress!.done,
-            total: _progress!.total,
-            count: l10n.imageFolderCopyProgress(
-              _progress!.done,
-              _progress!.total,
-            ),
+            done: report.done!,
+            total: report.total!,
+            count: l10n.imageFolderCopyProgress(report.done!, report.total!),
           ),
         if (items.isEmpty)
           Text(l10n.imageFolderNoImages, style: theme.textTheme.bodyMedium)
@@ -371,5 +402,3 @@ class _ImageFolderSectionState extends State<ImageFolderSection> {
     );
   }
 }
-
-enum _Action { none, scan }

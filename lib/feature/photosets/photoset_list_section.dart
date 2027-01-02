@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../service/photosets/converter.dart';
 import '../../service/photosets/display_name.dart';
+import '../progress/progress_controller.dart';
+import '../progress/run_kind.dart';
 import '../progress_row.dart';
 import '../section_title.dart';
 import 'photoset_group.dart';
@@ -181,7 +184,10 @@ class _PhotosetListSectionState extends State<PhotosetListSection> {
     AppLocalizations l10n,
     PhotosetState state,
     PackKind kind,
+    ProgressController progress,
   ) {
+    final entry = progress.entryFor(state.releasePath, RunKind.photosetConvert);
+
     if (kind == PackKind.mixed) {
       return Text(
         l10n.convertMixedPack,
@@ -200,26 +206,25 @@ class _PhotosetListSectionState extends State<PhotosetListSection> {
         photosetRunButton(
           context,
           state,
+          progress,
           'photosetConvertButton',
           label,
           true,
-          PhotosetRunAction.convert,
+          RunKind.photosetConvert,
           () => _convert(l10n, kind),
         ),
         // The row for the run going now, below the button that started it, as
         // the scan action and the two other sections draw theirs
-        // (`ai/picking.md` §7, `ai/torrents.md`).
-        if (state.action == PhotosetRunAction.convert &&
-            state.convertProgress != null) ...[
+        // (`ai/picking.md` §7, `ai/torrents.md`). The numbers are the shared
+        // state's, the same as the panel's block for this run
+        // (`ai/progress_runs.md`).
+        if (entry != null && entry.done != null && entry.total != null) ...[
           const SizedBox(height: _titleGap),
           ProgressRow(
             key: const ValueKey('photosetConvertProgress'),
-            done: state.convertProgress!.done,
-            total: state.convertProgress!.total,
-            count: l10n.convertProgress(
-              state.convertProgress!.done,
-              state.convertProgress!.total,
-            ),
+            done: entry.done!,
+            total: entry.total!,
+            count: l10n.convertProgress(entry.done!, entry.total!),
           ),
         ],
       ],
@@ -279,6 +284,7 @@ class _PhotosetListSectionState extends State<PhotosetListSection> {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final state = widget.state;
+    final progress = context.watch<ProgressController>();
     final strings = photosetStrings(state.controller.release.releaseType, l10n);
 
     return AnimatedBuilder(
@@ -313,7 +319,7 @@ class _PhotosetListSectionState extends State<PhotosetListSection> {
               // pack has (`ai/photoset_pack.md` §11).
               if (kind != null) ...[
                 const SizedBox(height: _titleGap),
-                _convertRow(l10n, state, kind),
+                _convertRow(l10n, state, kind, progress),
               ],
               for (final (index, group) in groups.indexed)
                 _line(l10n, state, group, index),

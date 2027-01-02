@@ -226,13 +226,14 @@ drawn for what is null. The section showing the pictures is placed like the othe
 the form at the width the page gives, in the order the page lists its sections, and the list comes
 before it because that is the order the rail lists them.
 The state the three parts read — the controller, the generation the pictures are keyed with, the
-records the run in progress has written, what each run reports, and the scan a pick needs — is the
-object the editor builds and gives to all three (`AGENTS.md` §5). It is observable, because two of
-the three show what one run reports: the button that starts a scan is in one section and the
-pictures the same run wrote are in another, so the state cannot be one widget's own. Rule 3 is not
-broken: the controller still owns no `Listenable` and still reports through a plain callback, and
-the state does no work of its own — every run it holds is the controller's, and it keeps only what
-the controller reports. The values a run counted and the count a pick wrote go through the editor's
+records the run in progress has written, and the scan a pick needs — is the object the editor builds
+and gives to all three (`AGENTS.md` §5). It is observable, because two of the three show what one
+run does: the button that starts a scan is in one section and the pictures the same run wrote are in
+another, so the state cannot be one widget's own. Rule 3 is not broken: the controller still owns no
+`Listenable` and still reports through a plain callback, and the state does no work of its own. What
+each run has reached is not part of it either: that is the shared runs state's, which the rows and
+the panel read (`ai/progress_runs.md` §4), so a row is the same as the panel's block for the same
+run and is still there when the tab is switched away and back. The values a run counted and the count a pick wrote go through the editor's
 single write path at the end of the run, through the callbacks the editor gave the state when it
 built it, rather than through the widget that shows the run (`ai/doc.md` §6). What a run could not
 read is mapped to words by the widget that asked for the run,
@@ -258,7 +259,8 @@ the asking rather than a preview — it decides the number, the method, and the 
 
 - While a run is going its row is drawn below the button that asked for it: the bar and the count
 next to it, with the shared `ProgressRow` (`lib/feature/progress_row.dart`), the same shape as the
-bar the Upload section draws for each hoster (`ai/upload_images.md`). So the scan's row is at the
+bar the Upload section draws for each hoster (`ai/upload_images.md`), and the same numbers the panel
+draws for the same run (`ai/progress_runs.md` §4). So the scan's row is at the
 end of the Source folder section, and the pick's row is below the Pick button, which is the row
 under that section's title. The row is drawn only while a run is going, as the Torrent
 section's progress is (`ai/torrents.md`): before a run there is nothing to show, and after one

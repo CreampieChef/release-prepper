@@ -626,11 +626,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get uploadButton => 'Загрузить';
 
   @override
-  String uploadProgress(int done, int total) {
-    return '$done / $total';
-  }
-
-  @override
   String get uptoodaNotAvailable =>
       'uptooda недоступен. Он входит в состав приложения, поэтому установка неполная.';
 
@@ -917,11 +912,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get torrentButton => 'Создать';
 
   @override
-  String torrentProgress(int percent) {
-    return '$percent%';
-  }
-
-  @override
   String torrentSpeed(String speed) {
     return 'Скорость: $speed';
   }
@@ -1154,6 +1144,62 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get pornolabTimeout => 'Запрос к сайту длился слишком долго.';
+
+  @override
+  String get progressRunPhotosetScan => 'Сканирование фотосетов';
+
+  @override
+  String get progressRunPhotosetPick => 'Отбор фото';
+
+  @override
+  String get progressRunPhotosetConvert => 'Преобразование фотосетов';
+
+  @override
+  String get progressRunImageCopy => 'Копирование изображений';
+
+  @override
+  String get progressRunVideoScan => 'Сканирование видео';
+
+  @override
+  String progressRunUploadTo(String hoster) {
+    return 'Загрузка на $hoster';
+  }
+
+  @override
+  String get progressRunTorrent => 'Торрент';
+
+  @override
+  String progressCounter(int done, int total) {
+    return '$done / $total';
+  }
+
+  @override
+  String progressPercent(int percent) {
+    return '$percent%';
+  }
+
+  @override
+  String progressRunCompleted(String operation) {
+    return 'Выполнено: $operation';
+  }
+
+  @override
+  String progressRunCompletedIn(String operation, String time) {
+    return 'Выполнено за $time: $operation';
+  }
+
+  @override
+  String progressRunFailed(String operation) {
+    return 'Не выполнено: $operation';
+  }
+
+  @override
+  String progressRunFailedIn(String operation, String time) {
+    return 'Не выполнено за $time: $operation';
+  }
+
+  @override
+  String get closeNotification => 'Закрыть это уведомление';
 
   @override
   String get linkOpenFailed => 'Не удалось открыть ссылку в браузере.';

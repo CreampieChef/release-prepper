@@ -11,6 +11,7 @@ import 'package:window_manager/window_manager.dart';
 
 import '../feature/main_menu_controller.dart';
 import '../feature/message/message_store.dart';
+import '../feature/progress/progress_controller.dart';
 import '../feature/recent_releases/recent_releases_controller.dart';
 import '../feature/recent_releases/recent_releases_store.dart';
 import '../feature/release/release_open_controller.dart';
@@ -297,9 +298,18 @@ List<SingleChildWidget> appProviders() => [
   ),
 
   // The tab state. It was the only Listenable in the app; `SettingsController`
-  // is the second and `RecentReleasesController` the third, both recorded as
-  // deviations in `ai/doc.md` §4.
+  // is the second, `RecentReleasesController` the third and
+  // `ProgressController` the fourth, all recorded as deviations in `ai/doc.md`
+  // §4.
   ChangeNotifierProvider<TabManager>(create: (_) => TabManager()),
+
+  // The runs that are going. It is app-level state because the widget that
+  // shows it is not the widget that starts a run: a tab's page is thrown away
+  // when another tab is selected, so progress held by a page would be gone by
+  // the time the user comes back (`ai/doc.md` §2).
+  ChangeNotifierProvider<ProgressController>(
+    create: (_) => ProgressController(),
+  ),
 
   // The recent list. It is app-level state shown in a table, so it notifies —
   // the same reason `SettingsController` does (`ai/recent_releases.md` §7).

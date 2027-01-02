@@ -75,6 +75,13 @@ from that state rather than starting a new count, so a bar never moves
 backwards: a release with 10 of 20 uploaded shows 50% when it is opened, and a
 run that uploads 5 more ends at 75%.
 
+A bar shows the shared runs state while its hoster's part of a run is going, and
+the state read from `images.json` otherwise (`ai/progress_runs.md` §4): the two are
+the same measure, so a bar does not move when a run starts, and a section built
+again while a run it had started is still going shows the same numbers the panel
+shows for the same run. A run with parts is one entry per hoster, because one run
+here is several hosters at once.
+
 The state is read again when something the section shows changes: a generation
 run that adds images, or a poster that is written or removed. The poster is one
 of the release's images and the widget that writes it is not this section, so

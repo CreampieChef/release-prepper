@@ -626,11 +626,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get uploadButton => 'Upload';
 
   @override
-  String uploadProgress(int done, int total) {
-    return '$done / $total';
-  }
-
-  @override
   String get uptoodaNotAvailable =>
       'uptooda is not available. It is part of the app, so the installation is incomplete.';
 
@@ -918,11 +913,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get torrentButton => 'Create';
 
   @override
-  String torrentProgress(int percent) {
-    return '$percent%';
-  }
-
-  @override
   String torrentSpeed(String speed) {
     return 'Speed: $speed';
   }
@@ -1156,6 +1146,62 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pornolabTimeout => 'The request to the site took too long.';
+
+  @override
+  String get progressRunPhotosetScan => 'Photoset scan';
+
+  @override
+  String get progressRunPhotosetPick => 'Photo pick';
+
+  @override
+  String get progressRunPhotosetConvert => 'Photoset conversion';
+
+  @override
+  String get progressRunImageCopy => 'Image copy';
+
+  @override
+  String get progressRunVideoScan => 'Video scan';
+
+  @override
+  String progressRunUploadTo(String hoster) {
+    return 'Upload to $hoster';
+  }
+
+  @override
+  String get progressRunTorrent => 'Torrent';
+
+  @override
+  String progressCounter(int done, int total) {
+    return '$done / $total';
+  }
+
+  @override
+  String progressPercent(int percent) {
+    return '$percent%';
+  }
+
+  @override
+  String progressRunCompleted(String operation) {
+    return '$operation completed';
+  }
+
+  @override
+  String progressRunCompletedIn(String operation, String time) {
+    return '$operation completed in $time';
+  }
+
+  @override
+  String progressRunFailed(String operation) {
+    return '$operation failed';
+  }
+
+  @override
+  String progressRunFailedIn(String operation, String time) {
+    return '$operation failed in $time';
+  }
+
+  @override
+  String get closeNotification => 'Close this notification';
 
   @override
   String get linkOpenFailed => 'Could not open the link in the browser.';

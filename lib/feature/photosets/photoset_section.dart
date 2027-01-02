@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../progress/progress_controller.dart';
+import '../progress/run_kind.dart';
 import '../progress_row.dart';
 import '../section_title.dart';
 import '../../service/photosets/photoset_picker.dart';
@@ -133,11 +136,17 @@ class _PhotosetSectionState extends State<PhotosetSection> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final state = widget.state;
+    final progress = context.watch<ProgressController>();
     final strings = photosetStrings(state.controller.release.releaseType, l10n);
 
     return AnimatedBuilder(
       animation: state,
       builder: (context, _) {
+        final entry = progress.entryFor(
+          state.releasePath,
+          RunKind.photosetPick,
+        );
+
         // The sets the pictures are drawn from, in the order the scan wrote
         // them,
         //
@@ -168,26 +177,26 @@ class _PhotosetSectionState extends State<PhotosetSection> {
             photosetRunButton(
               context,
               state,
+              progress,
               'photosetPickButton',
               l10n.pickPhotosets,
               state.lastScan != null,
-              PhotosetRunAction.pick,
+              RunKind.photosetPick,
               () => _pick(l10n),
             ),
             // The row for the run going now. A row built with a null value is a
             // widget that throws, so this is drawn only for the words the type
-            // has (`ai/picking.md` §7).
-            if (state.action == PhotosetRunAction.pick &&
-                state.pickProgress != null) ...[
+            // has (`ai/picking.md` §7). The two numbers are the shared state's,
+            // so this row and the panel's block for the same run say the same
+            // thing, and are still there when the tab is switched away
+            // (`ai/progress_runs.md`).
+            if (entry != null && entry.done != null && entry.total != null) ...[
               const SizedBox(height: _rowGap),
               ProgressRow(
                 key: const ValueKey('photosetPickProgress'),
-                done: state.pickProgress!.done,
-                total: state.pickProgress!.total,
-                count: strings.pickProgress(
-                  state.pickProgress!.done,
-                  state.pickProgress!.total,
-                ),
+                done: entry.done!,
+                total: entry.total!,
+                count: strings.pickProgress(entry.done!, entry.total!),
               ),
             ],
             const SizedBox(height: _rowGap),

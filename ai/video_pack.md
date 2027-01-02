@@ -252,7 +252,10 @@ probe could not read, the subfolders with no video in them, and the folders the 
 Only the cases where nothing can happen at all — no source, a source that is not there, a source
 that cannot be read — are messages, and those are the same three the photoset feature uses. While a
 scan is going the section draws the shared progress row under its title in the capped controls, as the
-photoset scan action does at the end of the Source folder section (`ai/picking.md` §7), and the
+photoset scan action does at the end of the Source folder section (`ai/picking.md` §7), with the
+numbers the shared runs state has for it (`ai/progress_runs.md` §4). The generation
+run reports nothing, so the panel has nothing to show for it and its busy flag
+stays the widget's own (`ai/progress_runs.md` §5). And the
 placeholder is not drawn while a run is going,
 because the row is what a section shows during a run. The rows are drawn as the scan reports them, so
 a table during a scan is the items read so far: a row appears when its item is reported,

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 
+import 'package:release_prepper/feature/progress/progress_controller.dart';
 import 'package:release_prepper/feature/release/file_size.dart';
 import 'package:release_prepper/feature/release/release.dart';
 import 'package:release_prepper/feature/release/release_fields.dart';
@@ -236,6 +237,9 @@ void main() {
       Provider<Mkbrr>(create: (_) => mkbrr),
       Provider<PathOpener>(create: (_) => opener),
       Provider<TrackerConfigStore>(create: (_) => _FakeStore(rules)),
+      ChangeNotifierProvider<ProgressController>(
+        create: (_) => ProgressController(),
+      ),
     ],
     child: MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -1214,7 +1218,7 @@ void main() {
             .value,
         0.78,
       );
-      expect(find.text(l10n.torrentProgress(78)), findsOneWidget);
+      expect(find.text(l10n.progressPercent(78)), findsOneWidget);
 
       final button = tester.widget<FilledButton>(
         find.widgetWithText(FilledButton, l10n.torrentButton),
@@ -1264,7 +1268,7 @@ void main() {
     await tester.tap(find.text(l10n.torrentButton));
     await tester.pump();
 
-    expect(find.text(l10n.torrentProgress(78)), findsOneWidget);
+    expect(find.text(l10n.progressPercent(78)), findsOneWidget);
     expect(find.text(l10n.torrentSpeed('3.7 GiB/s')), findsOneWidget);
     expect(find.text(l10n.torrentEta('2m 3s')), findsOneWidget);
 
@@ -1303,7 +1307,7 @@ void main() {
     await tester.tap(find.text(l10n.torrentButton));
     await tester.pump();
 
-    expect(find.text(l10n.torrentProgress(40)), findsOneWidget);
+    expect(find.text(l10n.progressPercent(40)), findsOneWidget);
 
     // The lines are built only from a value the segment had, so the English
     // strings the loaded delegate gives appear nowhere.

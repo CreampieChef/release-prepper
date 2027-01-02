@@ -348,7 +348,6 @@
     "uploadNeedsImagesFirst": "Add a poster and generate screenshots first",
     "uploadNeedsScreenlistsFirst": "Add a poster and generate screenlists first",
     "uploadButton": "Upload",
-    "uploadProgress": "{done} / {total}",
     "uptoodaNotAvailable": "uptooda is not available. It is part of the app, so the installation is incomplete.",
     "imagesManifestFailed": "Could not write images.json. Check the path and permissions.",
     "hosterApiKeyRequired": "Set up the API key in Settings → Integration",
@@ -477,16 +476,6 @@
             }
         }
     },
-    "@uploadProgress": {
-        "placeholders": {
-            "done": {
-                "type": "int"
-            },
-            "total": {
-                "type": "int"
-            }
-        }
-    },
     "systemCheck": "System Check",
     "systemCheckToolLabel": "Tool",
     "systemCheckResultLabel": "Result",
@@ -518,14 +507,6 @@
     "torrentPickFileFirst": "Pick a file first",
     "torrentPickFolderFirst": "Pick a folder first",
     "torrentButton": "Create",
-    "torrentProgress": "{percent}%",
-    "@torrentProgress": {
-        "placeholders": {
-            "percent": {
-                "type": "int"
-            }
-        }
-    },
     "torrentSpeed": "Speed: {speed}",
     "@torrentSpeed": {
         "placeholders": {
@@ -728,5 +709,77 @@
     "pornolabBadResponse": "The answer from the site could not be read.",
     "pornolabRequestFailed": "Could not reach the site.",
     "pornolabTimeout": "The request to the site took too long.",
+    "progressRunPhotosetScan": "Photoset scan",
+    "progressRunPhotosetPick": "Photo pick",
+    "progressRunPhotosetConvert": "Photoset conversion",
+    "progressRunImageCopy": "Image copy",
+    "progressRunVideoScan": "Video scan",
+    "progressRunUploadTo": "Upload to {hoster}",
+    "@progressRunUploadTo": {
+        "placeholders": {
+            "hoster": {
+                "type": "String"
+            }
+        }
+    },
+    "progressRunTorrent": "Torrent",
+    "progressCounter": "{done} / {total}",
+    "@progressCounter": {
+        "placeholders": {
+            "done": {
+                "type": "int"
+            },
+            "total": {
+                "type": "int"
+            }
+        }
+    },
+    "progressPercent": "{percent}%",
+    "@progressPercent": {
+        "placeholders": {
+            "percent": {
+                "type": "int"
+            }
+        }
+    },
+    "progressRunCompleted": "{operation} completed",
+    "@progressRunCompleted": {
+        "placeholders": {
+            "operation": {
+                "type": "String"
+            }
+        }
+    },
+    "progressRunCompletedIn": "{operation} completed in {time}",
+    "@progressRunCompletedIn": {
+        "placeholders": {
+            "operation": {
+                "type": "String"
+            },
+            "time": {
+                "type": "String"
+            }
+        }
+    },
+    "progressRunFailed": "{operation} failed",
+    "@progressRunFailed": {
+        "placeholders": {
+            "operation": {
+                "type": "String"
+            }
+        }
+    },
+    "progressRunFailedIn": "{operation} failed in {time}",
+    "@progressRunFailedIn": {
+        "placeholders": {
+            "operation": {
+                "type": "String"
+            },
+            "time": {
+                "type": "String"
+            }
+        }
+    },
+    "closeNotification": "Close this notification",
     "linkOpenFailed": "Could not open the link in the browser."
 }

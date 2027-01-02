@@ -3,6 +3,9 @@ import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../service/native_tools/uptooda.dart';
+import '../progress/progress_controller.dart';
+import '../progress/run_kind.dart';
+import '../progress/run_result.dart';
 import '../release/release.dart';
 import '../release/release_store.dart';
 import '../release/release_type.dart';
@@ -41,6 +44,13 @@ import 'upload_controller.dart';
 /// `images.json`, so it tells the editor when one of its own runs ends; that
 /// notice rebuilds every registered section, this one included. A plain
 /// callback, not a listener (rule 3).
+///
+/// The numbers a row shows are the shared state (`ai/progress_runs.md`) while
+/// that hoster's part of a run is going, and what `images.json` holds
+/// otherwise: the state read at open is the same measure as a report, so a bar
+/// does not start empty for a release that already has images. Reading the
+/// state rather than a field of this widget is what keeps the numbers when the
+/// tab is switched away and comes back.
 class UploadSection extends StatefulWidget {
   const UploadSection({
     required this.release,
@@ -72,19 +82,11 @@ class _UploadSectionState extends State<UploadSection> {
   /// — and the selection is not stored between runs.
   final Set<String> _selected = {for (final hoster in hosters) hoster.name};
 
-  /// What each bar shows, per hoster. Widget state, for the bars. It is the
-  /// state `images.json` holds when the section is opened, and the progress
-  /// reports from a run update the same entries, so a bar does not start empty
-  /// when a release already has images uploaded (`ai/upload_images.md`).
-  late final Map<String, UploadProgress> _progress;
-
   /// Whether the release has the poster and an image of the kind its type
   /// produces. Widget state: it decides whether the section shows the hoster
   /// list or the placeholder saying what has to happen first, and a generation
   /// run changes it, so the rebuild the editor calls reads it again.
   bool _hasImages = false;
-
-  bool _busy = false;
 
   @override
   void initState() {
@@ -97,25 +99,20 @@ class _UploadSectionState extends State<UploadSection> {
       releaseStore: context.read<ReleaseStore>(),
     );
 
-    _progress = _controller.progress();
     _hasImages = _controller.hasUploadableImages();
 
     widget.subscribeImagesChanged(_rebuildCounters);
   }
 
-  /// The counters are read again. They are the state `images.json` holds, so a
-  /// generation run that wrote images changes the total: the editor calls this
-  /// when one ends. The entries are updated rather than replaced, so a bar does
-  /// not move backwards. The same run can be what makes the release have the
-  /// images the placeholder is waiting for, so that is read again too.
+  /// The gate is read again, because a generation run can be what makes the
+  /// release have the images the placeholder is waiting for. The counters are
+  /// not held here: they are read when the rows are built, so a run that
+  /// changed them is what the rows show. The editor calls this when one of its
+  /// runs ends.
   void _rebuildCounters() {
     if (!mounted) return;
 
     setState(() {
-      for (final entry in _controller.progress().entries) {
-        _progress[entry.key] = entry.value;
-      }
-
       _hasImages = _controller.hasUploadableImages();
     });
   }
@@ -155,21 +152,59 @@ class _UploadSectionState extends State<UploadSection> {
           hoster,
     ];
 
-    setState(() => _busy = true);
+    // The run is recorded on the shared state before it starts, so its parts
+    // are shown from the first moment, and each report is recorded as it
+    // arrives (`ai/progress_runs.md`). The state is not read through `context`
+    // after the run, so the recording does not depend on this widget still
+    // being there.
+    final progress = context.read<ProgressController>();
+    final releasePath = widget.release.directoryPath;
+
+    for (final hoster in selected) {
+      progress.report(releasePath, RunKind.upload, hoster: hoster.name);
+    }
 
     final result = await _controller.upload(
       selected: selected,
       secrets: settings.secretValues,
       // The controller reports progress through a plain callback (rule 3); the
-      // widget subscribes to it here and rebuilds the bars. The reports are the
-      // same measure as the state read at open, so they update the entries that
-      // are already there.
-      onProgress: (progress) {
-        if (!mounted) return;
-
-        setState(() => _progress[progress.hoster] = progress);
-      },
+      // widget records what it reports rather than keeping a copy of it.
+      onProgress: (report) => progress.report(
+        releasePath,
+        RunKind.upload,
+        hoster: report.hoster,
+        done: report.done,
+        total: report.total,
+      ),
     );
+
+    // Recorded whatever the answer was, and before the `mounted` checks: the
+    // row for a hoster may be gone when the run finishes, and the end is what
+    // records how it ended for the block that shows it. A run that could not be
+    // done is failed for every hoster in it, and a hoster whose count did not
+    // reach its total is one whose uploads failed — the same measure its bar
+    // shows (`ai/upload_images.md`).
+    for (final hoster in selected) {
+      final entry = progress.entryFor(
+        releasePath,
+        RunKind.upload,
+        hoster: hoster.name,
+      );
+
+      final runFailed =
+          result is UploadFailure ||
+          (entry != null &&
+              entry.done != null &&
+              entry.total != null &&
+              entry.done! < entry.total!);
+
+      progress.end(
+        releasePath,
+        RunKind.upload,
+        hoster: hoster.name,
+        result: runFailed ? RunResult.failed : RunResult.completed,
+      );
+    }
 
     if (!mounted) return;
 
@@ -185,8 +220,6 @@ class _UploadSectionState extends State<UploadSection> {
     // The run wrote `images.json`, so the sections that show what it holds are
     // told: the editor rebuilds every registered one, this section included.
     widget.onImagesChanged();
-
-    setState(() => _busy = false);
   }
 
   /// One hoster: its icon, its checkbox, its name, and its bar. The bar is
@@ -202,8 +235,19 @@ class _UploadSectionState extends State<UploadSection> {
     SettingsController settings,
     AppLocalizations l10n,
     ThemeData theme,
+    ProgressController progress,
   ) {
-    final progress = _progress[hoster.name]!;
+    // The numbers for this hoster: the shared state while its part of the run
+    // is going, otherwise what `images.json` holds for it. Both are the same
+    // measure, so a bar does not move when a run starts.
+    final entry = progress.entryFor(
+      widget.release.directoryPath,
+      RunKind.upload,
+      hoster: hoster.name,
+    );
+    final counters = _controller.progress()[hoster.name]!;
+    final done = entry?.done ?? counters.done;
+    final total = entry?.total ?? counters.total;
     final canRun = _canRun(hoster, settings);
 
     final checkbox = Checkbox(
@@ -237,12 +281,10 @@ class _UploadSectionState extends State<UploadSection> {
             children: [
               Text(hoster.name, style: theme.textTheme.bodyMedium),
               const SizedBox(height: 4),
-              LinearProgressIndicator(
-                value: progress.total == 0 ? 0 : progress.done / progress.total,
-              ),
+              LinearProgressIndicator(value: total == 0 ? 0 : done / total),
               const SizedBox(height: 4),
               Text(
-                l10n.uploadProgress(progress.done, progress.total),
+                l10n.progressCounter(done, total),
                 style: theme.textTheme.bodySmall,
               ),
             ],
@@ -273,8 +315,10 @@ class _UploadSectionState extends State<UploadSection> {
     final theme = Theme.of(context);
     // Watched, not read: the checkbox for a hoster that needs a credential
     // changes when the value changes, and `SettingsController` is the
-    // Listenable that says it did.
+    // Listenable that says it did. The runs state is watched for the same
+    // reason here: the bars show what a run reports.
     final settings = context.watch<SettingsController>();
+    final progress = context.watch<ProgressController>();
 
     return capSectionWidth(
       Column(
@@ -290,7 +334,7 @@ class _UploadSectionState extends State<UploadSection> {
             Text(_placeholderText(l10n), style: theme.textTheme.bodySmall)
           else
             for (final hoster in hosters) ...[
-              _hosterRow(hoster, settings, l10n, theme),
+              _hosterRow(hoster, settings, l10n, theme, progress),
               const SizedBox(height: 8),
             ],
           // The Upload button follows the hoster progress bars. It is not drawn
@@ -299,7 +343,7 @@ class _UploadSectionState extends State<UploadSection> {
             const SizedBox(height: 12),
             Align(
               alignment: Alignment.centerLeft,
-              child: _uploadButton(l10n, settings),
+              child: _uploadButton(l10n, settings, progress),
             ),
           ],
         ],
@@ -307,9 +351,20 @@ class _UploadSectionState extends State<UploadSection> {
     );
   }
 
-  Widget _uploadButton(AppLocalizations l10n, SettingsController settings) {
+  /// Disabled while a run is going, which is the state's answer rather than a
+  /// field of this widget: the run belongs to the release, so a section built
+  /// again while a run it had started is still going says the same thing the
+  /// section that started it says.
+  Widget _uploadButton(
+    AppLocalizations l10n,
+    SettingsController settings,
+    ProgressController progress,
+  ) {
     return FilledButton(
-      onPressed: _busy ? null : () => _upload(l10n, settings),
+      onPressed:
+          progress.isRunning(widget.release.directoryPath, RunKind.upload)
+          ? null
+          : () => _upload(l10n, settings),
       child: Text(l10n.uploadButton),
     );
   }

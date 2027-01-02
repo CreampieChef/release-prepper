@@ -10,6 +10,10 @@ import '../../service/torrent/piece_length.dart';
 import '../../service/torrent/torrent_file.dart';
 import '../../service/tracker/tracker_config.dart';
 import '../../service/tracker/tracker_config_store.dart';
+import '../progress/progress_controller.dart';
+import '../progress/progress_entry.dart';
+import '../progress/run_kind.dart';
+import '../progress/run_result.dart';
 import '../release/file_size.dart';
 import '../release/release.dart';
 import '../release/release_fields.dart';
@@ -180,8 +184,13 @@ class _TorrentSectionState extends State<TorrentSection> {
   /// it is not read back from the release. A create the configuration refused
   /// is recorded too, because the gate and the notice read what was answered;
   /// the words for it are the popup's, so nothing about it is shown after the
-  /// popup is closed.
-  MkbrrProgress? _progress;
+  /// popup is closed. What the last report of a run said, for the row after the
+  /// run: the app records nothing for a run's progress, so the row is drawn
+  /// from what it reported. While the run is going the row reads the shared
+  /// runs state instead, so the numbers are the panel's and are still there
+  /// when the tab is switched away and comes back (`ai/progress_runs.md`,
+  /// `ai/torrents.md`).
+  ProgressEntry? _lastReport;
 
   TorrentResult? _result;
 
@@ -201,10 +210,17 @@ class _TorrentSectionState extends State<TorrentSection> {
   /// made.
   bool? _pending;
 
-  /// Whether a call to the tool is going — a run, or a size check. The tool
-  /// cannot be used twice at the same time, so a check is not started while
-  /// another call is going either, and the rows are inactive for both.
+  /// Whether this widget has a call going — a size check or a flag change. A
+  /// run is not part of it: that is the shared state's answer, so a run this
+  /// section started is still known while the section is not on screen
+  /// (`ai/progress_runs.md`). The tool cannot be used twice at the same time,
+  /// so the rows are inactive while either is going.
   bool _busy = false;
+
+  /// Whether the tool can be used: this widget's call, or a run on the release.
+  bool _toolBusy(ProgressController progress) =>
+      _busy ||
+      progress.isRunning(widget.release.directoryPath, RunKind.torrent);
 
   /// Whether the last attempt to open the folder failed. Widget state, because
   /// nothing is recorded for it either.
@@ -273,7 +289,9 @@ class _TorrentSectionState extends State<TorrentSection> {
   /// files that were walked rather than against whatever the row holds when the
   /// answer arrives.
   Future<void> _check() async {
-    if (!mounted || !_runsCheck() || !_hasSource() || _busy) {
+    final progress = context.read<ProgressController>();
+
+    if (!mounted || !_runsCheck() || !_hasSource() || _toolBusy(progress)) {
       return;
     }
 
@@ -300,6 +318,11 @@ class _TorrentSectionState extends State<TorrentSection> {
   }
 
   Future<void> _create(AppLocalizations l10n) async {
+    // Read before anything is awaited, so the recording does not use `context`
+    // across an async gap.
+    final progress = context.read<ProgressController>();
+    final releasePath = widget.release.directoryPath;
+
     // The run is built from the check's answer for this source. A path typed
     // into the row has no answer, because the check is asked for at a pick and
     // not at every keystroke, so it is asked for here first.
@@ -331,20 +354,43 @@ class _TorrentSectionState extends State<TorrentSection> {
     // A run starts from nothing, so a second run does not show the numbers of
     // the previous one while it works.
     setState(() {
-      _busy = true;
-      _progress = null;
+      _lastReport = null;
       _result = null;
       _openFailed = false;
     });
 
+    progress.report(releasePath, RunKind.torrent);
+
     final result = await _controller.create(
-      onProgress: (progress) {
+      onProgress: (report) {
+        final entry = progress.report(
+          releasePath,
+          RunKind.torrent,
+          percent: report.percent,
+          speed: report.speed,
+          eta: report.eta,
+        );
+
         if (!mounted) return;
 
-        setState(() => _progress = progress);
+        setState(() => _lastReport = entry);
       },
       pieceLengthExponent: exponent,
     );
+
+    // Recorded whatever the answer was, before the `mounted` checks, because
+    // the row may be gone when the run finishes. A run that wrote the file
+    // completed, and one the tool could not is failed. An answer that is not a
+    // tool run is the gate refusing the call before it began, so there is no
+    // outcome for it to have and the entry from its start is what goes — a run
+    // that never began is not shown (rule 14).
+    if (result case ToolAnswer(result: MkbrrCreated() || MkbrrModified())) {
+      progress.end(releasePath, RunKind.torrent, result: RunResult.completed);
+    } else if (result case ToolAnswer()) {
+      progress.end(releasePath, RunKind.torrent, result: RunResult.failed);
+    } else {
+      progress.remove(releasePath, RunKind.torrent);
+    }
 
     if (!mounted) return;
 
@@ -356,7 +402,6 @@ class _TorrentSectionState extends State<TorrentSection> {
     }
 
     setState(() {
-      _busy = false;
       _result = result;
     });
 
@@ -608,6 +653,13 @@ class _TorrentSectionState extends State<TorrentSection> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final progress = context.watch<ProgressController>();
+
+    // What the bar shows: the shared state while the run is going, otherwise
+    // what the last run reported (`ai/progress_runs.md`, `ai/torrents.md`).
+    final entry =
+        progress.entryFor(widget.release.directoryPath, RunKind.torrent) ??
+        _lastReport;
 
     // The file the section is about: what a run wrote, what a flag change
     // answered with, or what was already there when the release was opened.
@@ -654,7 +706,8 @@ class _TorrentSectionState extends State<TorrentSection> {
     // app can act on. A type the check does not run for is not gated by an
     // answer it cannot have.
     final canCreate =
-        !_busy && (!_runsCheck() || answer == null || answer is CheckAccepted);
+        !_toolBusy(progress) &&
+        (!_runsCheck() || answer == null || answer is CheckAccepted);
 
     final checkLine = _checkLine(l10n, answer);
 
@@ -695,7 +748,8 @@ class _TorrentSectionState extends State<TorrentSection> {
               children: [
                 Checkbox(
                   value: shown,
-                  onChanged: _busy || flag is TorrentFlagUnreadable
+                  onChanged:
+                      _toolBusy(progress) || flag is TorrentFlagUnreadable
                       ? null
                       : (value) => _changePrivate(l10n, value ?? shown),
                 ),
@@ -710,25 +764,25 @@ class _TorrentSectionState extends State<TorrentSection> {
               ),
             ],
           ],
-          if (_progress != null) ...[
+          if (entry != null && entry.percent != null) ...[
             const SizedBox(height: 12),
-            LinearProgressIndicator(value: _progress!.percent / 100),
+            LinearProgressIndicator(value: entry.percent! / 100),
             const SizedBox(height: 4),
             Text(
-              l10n.torrentProgress(_progress!.percent),
+              l10n.progressPercent(entry.percent!),
               style: theme.textTheme.bodySmall,
             ),
-            if (_progress!.speed != null) ...[
+            if (entry.speed != null) ...[
               const SizedBox(height: 4),
               Text(
-                l10n.torrentSpeed(_progress!.speed!),
+                l10n.torrentSpeed(entry.speed!),
                 style: theme.textTheme.bodySmall,
               ),
             ],
-            if (_progress!.eta != null) ...[
+            if (entry.eta != null) ...[
               const SizedBox(height: 4),
               Text(
-                l10n.torrentEta(_progress!.eta!),
+                l10n.torrentEta(entry.eta!),
                 style: theme.textTheme.bodySmall,
               ),
             ],

@@ -9,6 +9,7 @@ import 'package:release_prepper/feature/image_folder/image_folder_controller.dar
 import 'package:release_prepper/feature/image_folder/image_folder_section.dart';
 import 'package:release_prepper/feature/photosets/photosets_controller.dart';
 import 'package:release_prepper/feature/progress_row.dart';
+import 'package:release_prepper/feature/progress/progress_controller.dart';
 import 'package:release_prepper/feature/release/release.dart';
 import 'package:release_prepper/feature/release/release_fields.dart';
 import 'package:release_prepper/feature/release/release_store.dart';
@@ -129,6 +130,9 @@ void main() {
     Release release,
     List<Map<String, String>> applied, {
     List<PhotosetReader>? readers,
+    // The runs state the row reads. A test that wants the same one across two
+    // builds of the section gives it; otherwise the section gets its own.
+    ProgressController? progress,
   }) async {
     await tester.pumpWidget(
       MultiProvider(
@@ -141,6 +145,13 @@ void main() {
           ChangeNotifierProvider<TabManager>(create: (_) => TabManager()),
           Provider<ImagesStore>(create: (_) => ImagesStore()),
           Provider<ReleaseStore>(create: (_) => ReleaseStore()),
+          progress == null
+              ? ChangeNotifierProvider<ProgressController>(
+                  create: (_) => ProgressController(),
+                )
+              : ChangeNotifierProvider<ProgressController>.value(
+                  value: progress,
+                ),
         ],
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -449,6 +460,66 @@ void main() {
     expect(find.text('a.png'), findsOneWidget);
     expect(find.text('b.png'), findsOneWidget);
   });
+
+  // The row's numbers are the shared state's, not this widget's: a tab's page
+  // is built only while that tab is the selected one, so a section built again
+  // while its run is going has to show the numbers the run has reached
+  // (`ai/progress_runs.md`). The run here is the first section's; the second
+  // section never started it, and it still shows what it reported.
+  testWidgets(
+    'a section built again while its run is going shows the same count',
+    (tester) async {
+      writePhoto('a.png');
+      writePhoto('b.png');
+
+      final progress = ProgressController();
+      addTearDown(progress.dispose);
+
+      final release = testRelease(pickedDir.path);
+      final applied = <Map<String, String>>[];
+      final reader = _SlowReader(names: ['a.png', 'b.png'], slow: 'b.png');
+
+      await tester.runAsync(() async {
+        await openSection(
+          tester,
+          release,
+          applied,
+          readers: [reader],
+          progress: progress,
+        );
+
+        await tapInView(tester, find.text('Scan'));
+
+        await waitUntilFound(tester, find.text('Images copied: 1 / 2'));
+
+        // The tab is switched away and back, which is what rebuilds the
+        // section.
+        await openSection(
+          tester,
+          release,
+          applied,
+          readers: [reader],
+          progress: progress,
+        );
+
+        expect(find.text('Images copied: 1 / 2'), findsOneWidget);
+
+        // And the button says the run is going, for the same reason.
+        expect(
+          tester
+              .widget<FilledButton>(
+                find.byKey(const ValueKey('imageFolderScanButton')),
+              )
+              .onPressed,
+          isNull,
+        );
+
+        // The run is still the first section's, so it has to be brought to its
+        // end before the fixture is removed at teardown.
+        await waitUntilGone(tester, find.byType(ProgressRow));
+      });
+    },
+  );
 
   // A photo that could not be copied does not move the count the row shows: the
   // number is what the run wrote, not what it tried, as the Upload section's

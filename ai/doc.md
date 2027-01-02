@@ -327,9 +327,23 @@ What is left unfinished is not a compile error but missing behaviour:
   height when the layout is unbounded), and scrolls its own list when the window
   is short or the page is long. The content keeps its existing
   `SingleChildScrollView` and column placement, so the page keyboard controller
-  still moves that content; the rail does not inherit that controller. The image
-  folder is the only type that does not draw the rail, because it is the only
-  type that is not stacked.
+  still moves that content; the rail does not inherit that controller. Every type
+  draws the rail, the image folder included: its page is not stacked, but the panel
+  at the bottom of the rail is where a run is shown and the run this type can be
+  asked for is its copy, so its rail lists the rows its page has — its section,
+  Message, and the draft where the type has one — and its section is keyed for the
+  rail like the sections every other type's rail names.
+- The bottom of the rail holds the panel: one block per run the release the tab
+  shows has, going or ended (`ai/progress_runs.md`). The rows of the rail scroll
+  and the panel does not, so a long rail does not push a run away, and nothing
+  is drawn when the release has no runs (rule 14). A running block is the five
+  rows `ai/progress_runs.md` §3 states, each drawn only when it has a part to
+  draw, and a finished one is its name with the button that closes it and the
+  line saying how the run ended. Only the name is centred, because a block is
+  read as one thing rather than as a row of a form, and the percentage stays at
+  the right edge of its own row. The line at the left border of a block is the
+  colour of the outcome. The rows the sections draw for their own runs keep the
+  words they had and read the same numbers.
 - Single video's Release Info uses a fixed two-column layout. The poster area
   is above the field columns: the existing poster or its placeholder starts
   centered, and the plus button adds a placeholder-only second slot above the
@@ -1642,6 +1656,46 @@ lib/
                               outside. Screenshots caps only its controls;
                               Upload and Torrent cap the whole section.
                               Message is not capped yet.
+    progress/
+      run_kind.dart             The runs that report progress, named by what they do.
+                                The key the state holds a run under and the name the
+                                panel resolves its words from, so nothing here is text
+                                a widget shows (rule 13). The generation runs are not
+                                in it, because they report nothing
+                                (`ai/progress_runs.md` §5).
+      run_result.dart           How a run ended, from what the app knows, and
+                                what the state holds while a run goes. Nothing
+                                here is text a widget shows (rule 13); the words
+                                for a finished run are the panel's keys, and the
+                                colour of a block's line comes from the outcome
+                                (`ai/progress_runs.md` §2, §3).
+      progress_entry.dart        One run as the state holds it: what it is, on
+                                which release, what it has reported, and how it
+                                ended. Only what a run can report is here, so a
+                                field is null when the run has nothing for it
+                                and the drawing shows what exists. Equal to
+                                what the same run reported before, so a report
+                                that says the same numbers is not a change
+                                (`ai/progress_runs.md` §2).
+      progress_controller.dart   The runs the state holds, in the provider
+                                scope. Keyed by the release and the run, plus
+                                the part when a run has several; the order
+                                entries were added in is what the panel draws,
+                                and an entry is kept until the block that shows
+                                it is closed. A `ChangeNotifier`, the fourth
+                                Listenable, for the reason §4 gives; it owns
+                                nothing but the runs and does no work of its
+                                own — every entry is what a feature reported
+                                (`ai/progress_runs.md` §1).
+      progress_panel.dart        ProgressPanel, the block the rail draws at its
+                                bottom: one block per run the release the tab
+                                shows has, the rows `ai/progress_runs.md` §3
+                                states, and nothing drawn when it has none.
+                                Presentational only: no state, so no
+                                controller; it resolves the words for what it
+                                draws, as every widget does (rule 13), and its
+                                close button asks the state to take its entry
+                                out.
     progress_row.dart         ProgressRow, the row a section draws while one of
                               its runs is going: the bar and the count next to
                               it. Shared by the two widgets a photoset run is
@@ -1654,8 +1708,9 @@ lib/
                               results the run produced are what the section
                               shows. The words for the count are per release
                               type, so the caller resolves them and passes what
-                              they say. Presentational only: no state, so no
-                              controller.
+                              they say; the two numbers are the shared runs state's
+                              (`ai/progress_runs.md` §4). Presentational only: no state,
+                              so no controller.
     pornolab_results.dart pornolabResultText, the words for a result the site
   gave. It is the
                               one mapping the settings row and the Upload draft
@@ -4417,6 +4472,24 @@ not treat those rules as describing the code as it is today).
   release is opened while that table is open, so a plain callback controller
   cannot serve it. `RecentReleasesPage` watches it. This is the agreed design
   for the feature (`ai/recent_releases.md` §8), not an accident to fix silently.
+- Rule 3 and rule 7: `ProgressController` in `lib/feature/progress/` is a
+  `ChangeNotifier`, and it is the fourth Listenable in the app, for the same
+  kind of reason: the runs a release has are app-level state, going or ended, and
+  the same state is shown in more than one widget — the panel at the bottom of the
+  rail and the rows the sections draw for their own runs — so a plain callback
+  cannot serve both. The widgets that show it watch it (`ai/progress_runs.md`
+  §1). It is not a controller in the sense rule 2 means: it owns nothing but the
+  runs, builds no dependency, and does no work of its own, because every entry
+  is what a feature reported. Rule 3 stays intact for the features themselves:
+  the controllers still report progress through a plain callback and are not
+  given this state, because a controller building a dependency for a display
+  concern is what rule 4 refuses. The widget that asks for a run records its
+  start, each report and its end; the end is recorded whatever the answer was,
+  and before any `mounted` check, because the widget that showed the row may be
+  gone when the run finishes (`ai/progress_runs.md` §2). A run that has ended
+  stays in the state as its outcome until its block is closed, because that
+  outcome is what the panel shows; the busy flags answer from it rather than
+  from whether an entry exists, since a finished run is not one that is going.
   - Rule 8: `AppRoot` in `app.dart` reads `SettingsController` for the locale,
   which is the one thing `app.dart` reads from the provider scope. It has to be
   its own widget rather than part of `App`, because `App.build` runs above the
@@ -5807,10 +5880,11 @@ reuses the probe and ffmpeg messages. The two button keys are the bare verbs,
 because the section's title already says what the button acts on, and
 `selectVideoFirst` is the placeholder the section shows when there is no item.
 The Upload family (`uploadSectionTitle`, `uploadNeedsImagesFirst`,
-`uploadNeedsScreenlistsFirst`, `uploadButton`, `uploadProgress`,
-`uptoodaNotAvailable`, `imagesManifestFailed`) is in both files and is used by
-`upload_section.dart`. `uploadProgress` is the bar's "{done} / {total}" text
-with two int placeholders. The two placeholder strings are what the section
+`uploadNeedsScreenlistsFirst`, `uploadButton`, `uptoodaNotAvailable`,
+`imagesManifestFailed`) is in both files and is used by `upload_section.dart`.
+Its bar's "{done} / {total}" text is `progressCounter`, the shared key the panel
+draws the same numbers with (`ai/progress_runs.md` §3); it was
+`uploadProgress`, and the rename is what keeps one set of words for a count. The two placeholder strings are what the section
 shows instead of the list until the release has the poster and an image of the
 kind its type produces; the widget picks between them per type, so a pack names
 the screenlists and the other types name the screenshots. Only the cases where
@@ -5819,7 +5893,7 @@ nothing can happen at all get a message — the tool is not in the bundle, or
 by the bar staying below full. `uptoodaNotAvailable` says the installation is
 incomplete rather than "install it", because that tool is part of the app and is
 not something the user installs. The Torrent family (`torrentSectionTitle`,
-`torrentButton`, `torrentProgress`, `torrentSpeed`, `torrentEta`,
+`torrentButton`, `torrentSpeed`, `torrentEta`,
 `torrentCreated`, `torrentAlreadyCreated`, `mkbrrNotAvailable`,
 `mkbrrRunFailed`, `mkbrrRunTimeout`, `mkbrrModifyFailed`, `folderOpenFailed`,
 `torrentPickFileFirst`, `torrentPickFolderFirst`, `torrentPrivateLabel`,
@@ -5827,8 +5901,9 @@ not something the user installs. The Torrent family (`torrentSectionTitle`,
 `torrentPrivateValueNotPrivate`, `torrentPrivateConfirm`,
 `torrentPrivateNotReadable`, `torrentSizeEstimate`, `torrentSizeError`,
 `mkbrrPlanUnreadable`) is in both files and is used by
-`torrent_section.dart`. `torrentProgress` is the bar's "{percent}%" text with
-one int placeholder; `torrentSpeed` and `torrentEta` are the `Label: {value}`
+`torrent_section.dart`. Its bar's "{percent}%" text is `progressPercent`, the
+shared key the panel draws the same number with (`ai/progress_runs.md` §3); it
+was `torrentProgress`. `torrentSpeed` and `torrentEta` are the `Label: {value}`
 lines with one String placeholder each, because what the tool reports is text
 the app cannot format as a number. The path the link shows is data, not a
 string, so it needs no key of its own, and `folderOpenFailed` is the message for
@@ -5965,6 +6040,27 @@ Integration section shows for the site, and `loginButton` and `logoutButton` are
 the button on that row; the other settings keys are not listed here because the
 page resolves them from its own section list. `pornolabCookieLabel` is gone with
 the field it named.
+
+The runs family (`progressRunPhotosetScan`, `progressRunPhotosetPick`,
+`progressRunPhotosetConvert`, `progressRunImageCopy`, `progressRunVideoScan`,
+`progressRunUploadTo`, `progressRunTorrent`, `progressCounter`,
+`progressPercent`, `progressRunCompleted`, `progressRunCompletedIn`,
+`progressRunFailed`, `progressRunFailedIn`, `closeNotification`) is in both
+files and is used by `progress_panel.dart`. The names are what a run is called
+on the panel, and the panel resolves them itself, as every widget does (rule
+13); a run the app has no words for draws no block, which is the rule
+`photosetStrings` already states for the type whose item is one folder
+(`ai/picking.md` §7). `progressRunUploadTo` takes the hoster as a placeholder,
+because a hoster name is data like a tool name and is not a key.
+`progressCounter` and `progressPercent` are the two the section rows use too, so
+a count and a percentage are one set of words; they were `uploadProgress` and
+`torrentProgress`. The four outcome keys take the name the panel resolves for
+the run as their `operation` placeholder, so the finished block names the work
+with the same words its name row does, and the two without a `time` placeholder
+are what a run the app cannot time is said with. Their Russian wordings put the
+outcome first, because the run names differ in gender and a word that agrees
+with one of them cannot stand after all of them. `closeNotification` is the
+tooltip of the button a finished block closes with.
 
 ---
 
@@ -7694,6 +7790,16 @@ From `lib/TODO.MD` (deduplicated) and the gaps in §2:
     tracker. A release big enough to need a piece above the first maximum
     cannot meet both rules, and that is what a run has to say rather than
     attempt.
+
+10. Runs: the state and the panel are implemented (`ai/progress_runs.md`). What is
+    left is what a run reports after it ends while its tab is closed — the
+    message, the lines a table draws, the count handed to the write path — which
+    is shown by the widget that asked for the run and is not built while another
+    tab is selected (`lib/TODO.MD`). The generation runs report nothing, so they
+    are not shown at all; giving them a report of what they write is the other
+    item there. The rows the sections draw for their own runs are left as they
+    are for now; whether they should become the panel's rows is a decision the
+    user has not made.
 
 ---
 

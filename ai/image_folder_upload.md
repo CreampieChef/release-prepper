@@ -140,9 +140,11 @@ a message.
   wording differs: the section title, the count line, the not-images line, and the message for a folder that
   has not been picked.
 
-The widget owns the layout and the widget state — the busy flag, the progress row's count, the records the
-run has written, and the generation counter — and builds its own controller in `initState` from the provider
-scope, as the other sections do. The controller owns the side effects: the scan, the copies, the records, the
+The widget owns the layout and the widget state — the records the run has written and the generation
+counter — and builds its own controller in `initState` from the provider scope, as the other sections do.
+The progress row's count and the busy flag are not its own: they are the shared runs state's, so the row is
+the same as the panel's block for the same run and a section built again while its run is going says the
+same thing (`ai/progress_runs.md` §2, §4). The controller owns the side effects: the scan, the copies, the records, the
 manifest write, the stamp, and the values it returns to the editor's write path, and it reports what it
 copies through a plain callback the widget passes in, as the Upload and Screenshots controllers do (rule 3). Typed result, no listener, no context (rules 3 and 13). No new entry in
 `app_providers.dart`, because the feature adds no dependency of its own; it uses the ones already in the
