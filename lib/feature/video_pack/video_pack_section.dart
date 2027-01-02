@@ -6,6 +6,9 @@ import '../../service/images/masonry.dart';
 import '../../service/videos/image_generator.dart';
 import '../../service/videos/video_scanner.dart';
 import '../image_tile.dart';
+import '../progress/progress_controller.dart';
+import '../progress/run_kind.dart';
+import '../progress/run_result.dart';
 import '../progress_row.dart';
 import '../release/file_size.dart';
 import '../release/release.dart';
@@ -84,16 +87,12 @@ class _VideoPackSectionState extends State<VideoPackSection> {
   /// passed to the controller, which does not hold it.
   int _count = 0;
 
-  /// Which action is running. Widget state, for the progress indicator on the
-  /// button that is.
-  bool _scanning = false;
+  /// Whether the generation run is going, for the spinner on the button that
+  /// asked for it. Widget state, and the only run this section keeps its own
+  /// state for: the generation reports nothing, so there is nothing for the
+  /// shared state to show — see `lib/TODO.MD`. The scan's state is the shared
+  /// one, because that is what the row and the panel draw.
   bool _generating = false;
-
-  /// What the scan last reported, for the row the section draws while a scan is
-  /// going. The controller records each item as the scan reports it, so the
-  /// rows this widget builds are the videos it has read: a row appears as its
-  /// item is reported rather than when the run ends (`ai/video_pack.md` §5).
-  VideoScanProgress? _scanProgress;
 
   /// The last scan and the last generation the section was given. The reports
   /// are what those runs found, so they appear only after one. A scan replaces
@@ -160,17 +159,38 @@ class _VideoPackSectionState extends State<VideoPackSection> {
   }
 
   Future<void> _scan(AppLocalizations l10n) async {
-    setState(() {
-      _scanning = true;
-      _scanProgress = null;
-    });
+    final progress = context.read<ProgressController>();
+    final releasePath = widget.release.directoryPath;
+
+    progress.report(releasePath, RunKind.videoScan);
 
     final result = await _controller.scan(
-      onProgress: (progress) {
-        if (!mounted) return;
+      // Recorded on the shared state rather than kept here, so the row and the
+      // panel show the same numbers and a run that outlives this widget is
+      // still shown when the tab comes back (`ai/progress_runs.md`).
+      onProgress: (report) => progress.report(
+        releasePath,
+        RunKind.videoScan,
+        done: report.done,
+        total: report.total,
+      ),
+    );
 
-        setState(() => _scanProgress = progress);
-      },
+    // Recorded whatever the answer was, as the end always is. A scan that could
+    // not read a folder, or could not probe a video it counted, is a failed
+    // one; the files its extension list does not accept and the subfolders with
+    // nothing in them are what the section reports rather than what it failed
+    // at (`ai/video_pack.md` §4).
+    final runFailed = switch (result) {
+      VideoPackFailure() => true,
+      VideoPackSuccess success =>
+        success.unreadable.isNotEmpty || success.unprobed.isNotEmpty,
+    };
+
+    progress.end(
+      releasePath,
+      RunKind.videoScan,
+      result: runFailed ? RunResult.failed : RunResult.completed,
     );
 
     if (!mounted) return;
@@ -185,7 +205,6 @@ class _VideoPackSectionState extends State<VideoPackSection> {
       setState(() {
         _lastScan = result;
         _lastGeneration = [];
-        _scanning = false;
       });
       return;
     }
@@ -198,9 +217,6 @@ class _VideoPackSectionState extends State<VideoPackSection> {
       VideoPackFailureKind.sourceNotFound => l10n.videoSourceNotFound,
       VideoPackFailureKind.sourceNotReadable => l10n.videoSourceNotReadable,
     });
-
-    if (!mounted) return;
-    setState(() => _scanning = false);
   }
 
   Future<void> _generate(AppLocalizations l10n) async {
@@ -652,14 +668,15 @@ class _VideoPackSectionState extends State<VideoPackSection> {
 
   /// The buttons below the slider. They keep the shape the section had when
   /// they were in its body: the child is replaced by the spinner while the run
-  /// goes.
-  Widget _scanButton(AppLocalizations l10n) {
+  /// goes. The scan's spinner is the shared state's answer, the same as the row
+  /// beside it, so a section built again while its run is going shows it too.
+  Widget _scanButton(AppLocalizations l10n, bool scanning) {
     final theme = Theme.of(context);
 
     return FilledButton(
       key: const ValueKey('videoScanButton'),
-      onPressed: _scanning ? null : () => _scan(l10n),
-      child: _scanning
+      onPressed: scanning ? null : () => _scan(l10n),
+      child: scanning
           ? SizedBox(
               width: 16,
               height: 16,
@@ -705,6 +722,16 @@ class _VideoPackSectionState extends State<VideoPackSection> {
         ? const <String>[]
         : _reportLines(l10n, scan, _lastGeneration);
 
+    final progress = context.watch<ProgressController>();
+    final scanEntry = progress.entryFor(
+      widget.release.directoryPath,
+      RunKind.videoScan,
+    );
+    // A run that has started but has not counted anything yet is still a run,
+    // so the button shows its spinner; the row needs the two numbers it counts,
+    // so it is drawn only when the run has them (`ai/picking.md` §7).
+    final scanning = scanEntry != null;
+
     return Column(
       key: const ValueKey('videoPackSection'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -718,17 +745,20 @@ class _VideoPackSectionState extends State<VideoPackSection> {
             key: const ValueKey('videoPackControls'),
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // The row is drawn only while a scan is going, as the block's is
-              // (`ai/picking.md` §7). It is below the title row because that is
-              // where a section shows what its run is doing.
-              if (_scanning && _scanProgress != null) ...[
+              // The row is drawn only while a scan is going and when it has the
+              // two numbers the row shows (`ai/picking.md` §7). It is below the
+              // title row because that is where a section shows what its run is
+              // doing.
+              if (scanning &&
+                  scanEntry.done != null &&
+                  scanEntry.total != null) ...[
                 ProgressRow(
                   key: const ValueKey('videoScanProgress'),
-                  done: _scanProgress!.done,
-                  total: _scanProgress!.total,
+                  done: scanEntry.done!,
+                  total: scanEntry.total!,
                   count: l10n.videoScanProgress(
-                    _scanProgress!.done,
-                    _scanProgress!.total,
+                    scanEntry.done!,
+                    scanEntry.total!,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -758,7 +788,7 @@ class _VideoPackSectionState extends State<VideoPackSection> {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  _scanButton(l10n),
+                  _scanButton(l10n, scanning),
                   const SizedBox(width: 8),
                   _generateButton(l10n, videos.isNotEmpty),
                 ],
@@ -771,7 +801,7 @@ class _VideoPackSectionState extends State<VideoPackSection> {
         // is what a section shows while its run is going (`ai/picking.md` §7),
         // and a table during a scan is the items read so far rather than the
         // whole result.
-        if (videos.isEmpty && !_scanning)
+        if (videos.isEmpty && !scanning)
           Text(l10n.noVideos, style: theme.textTheme.bodyMedium)
         else if (videos.isNotEmpty) ...[
           _header(l10n),

@@ -28,6 +28,8 @@ import '../photosets/photoset_list_section.dart';
 import '../photosets/photoset_scan_action.dart';
 import '../photosets/photoset_section.dart';
 import '../photosets/photosets_controller.dart';
+import '../progress/progress_panel.dart';
+import '../progress/progress_controller.dart';
 import '../screenshots/images_store.dart';
 import '../screenshots/screenshots_section.dart';
 import '../section_layout.dart';
@@ -76,6 +78,7 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
     'releaseInfo': GlobalKey(debugLabel: 'releaseInfo'),
     'sourceFolder': GlobalKey(debugLabel: 'sourceFolder'),
     'video': GlobalKey(debugLabel: 'video'),
+    'images': GlobalKey(debugLabel: 'images'),
     'screenshots': GlobalKey(debugLabel: 'screenshots'),
     'photosets': GlobalKey(debugLabel: 'photosets'),
     'photosetList': GlobalKey(debugLabel: 'photosetList'),
@@ -496,7 +499,9 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
         // The runs are not inside a widget any more, so the write path and the
         //
         // notice are given to the state the three places the feature draws
-        // read.
+        // read. The runs themselves are recorded on the shared state, which is
+        // what the panel draws.
+        progress: context.read<ProgressController>(),
         onApplyValues: _applyFieldValues,
         onImagesChanged: _imagesChanged,
       );
@@ -598,7 +603,7 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
     ReleaseType.photosetPack ||
     ReleaseType.singlePhotoset => 'photosetNavigation',
     ReleaseType.videoPack => 'videoPackNavigation',
-    ReleaseType.imageFolderUpload => '',
+    ReleaseType.imageFolderUpload => 'imageFolderNavigation',
   };
 
   Widget _navigationRow(String label, String target, String prefix) {
@@ -662,8 +667,15 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
         (l10n.messageSectionTitle, 'message'),
         (l10n.torrentSectionTitle, 'torrent'),
       ],
-      // The image folder has no rail, so this arm is never reached.
-      ReleaseType.imageFolderUpload => const [],
+      // The image folder: its section is a masonry at the whole width below the
+      // form, so the rail names the rows the page has: the section, the Message
+      // section, and the draft where the type has one
+      // (`ai/image_folder_upload.md` §5). The rail is what the page is read by,
+      // and the panel at its bottom shows the run this type can be asked for.
+      ReleaseType.imageFolderUpload => [
+        (l10n.columnTitleImages, 'images'),
+        (l10n.messageSectionTitle, 'message'),
+      ],
     };
 
     return Column(
@@ -2197,11 +2209,10 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
     final hasDraftSection = _hasDraftSection(release);
     final columns = _columns();
 
-    // A keyed SizedBox gives ensureVisible a render object to scroll to. A type
-    // without a rail keeps its widgets as they are.
-    Widget target(String name, Widget child) => stacked
-        ? SizedBox(key: _navigationTargets[name]!, child: child)
-        : child;
+    // A keyed SizedBox gives ensureVisible a render object to scroll to. Every
+    // type has a rail, so every section a rail names is keyed.
+    Widget target(String name, Widget child) =>
+        SizedBox(key: _navigationTargets[name]!, child: child);
 
     final content = SingleChildScrollView(
       key: stacked ? const ValueKey('releaseEditorContent') : null,
@@ -2452,13 +2463,14 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
             // The image folder: the poster column and the column of values,
             // then its section at the whole width below the form, because a
             // masonry is read at the whole width (`ai/image_folder_upload.md`
-            // §5).
+            // §5). The section is keyed for the rail, like the sections every
+            // other type's rail names.
             grid = Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 form,
                 SizedBox(height: _columnGap),
-                _stack([typeSection, upload]),
+                _stack([target('images', typeSection), upload]),
               ],
             );
           }
@@ -2486,10 +2498,6 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
       ),
     );
 
-    if (!stacked) {
-      return Focus(onKeyEvent: _handleKey, child: content);
-    }
-
     return LayoutBuilder(
       builder: (context, constraints) {
         final maxHeight = math.min(
@@ -2509,11 +2517,24 @@ class _ReleaseEditorState extends State<ReleaseEditor> {
                 width: _navigationWidth,
                 child: ConstrainedBox(
                   constraints: BoxConstraints(maxHeight: maxHeight),
-                  child: SingleChildScrollView(
-                    controller: _navigationController,
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: _navigationList(l10n),
+                  // The rail lists the sections, which scroll; the runs are
+                  // shown at the bottom of the rail and do not scroll away with
+                  // the rows, because a run is what the page is read by while
+                  // it is going (`ai/progress_runs.md`, `ai/release_editor.md`
+                  // §2).
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: SingleChildScrollView(
+                            controller: _navigationController,
+                            child: _navigationList(l10n),
+                          ),
+                        ),
+                        ProgressPanel(release: _controller.release),
+                      ],
                     ),
                   ),
                 ),

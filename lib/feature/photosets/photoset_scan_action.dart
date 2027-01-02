@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../progress/progress_controller.dart';
+import '../progress/run_kind.dart';
 import '../progress_row.dart';
 import 'photoset_group.dart';
 import 'photosets_controller.dart';
@@ -31,7 +34,9 @@ import 'photosets_controller.dart';
 /// for the words the type has: the type whose item is one folder has one item,
 /// so
 ///
-/// a row counting items says nothing there and its words are null.
+/// a row counting items says nothing there and its words are null. The two
+/// numbers are the shared runs state's, so this row and the panel's block for
+/// the same run say the same thing (`ai/progress_runs.md`).
 ///
 /// What a run could not read is reported here, by the widget that asked for the
 ///
@@ -111,11 +116,17 @@ class _PhotosetScanActionState extends State<PhotosetScanAction> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final state = widget.state;
+    final progress = context.watch<ProgressController>();
     final strings = photosetStrings(state.controller.release.releaseType, l10n);
 
     return AnimatedBuilder(
       animation: state,
       builder: (context, _) {
+        final entry = progress.entryFor(
+          state.releasePath,
+          RunKind.photosetScan,
+        );
+
         return Column(
           key: const ValueKey('photosetScanAction'),
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -123,10 +134,11 @@ class _PhotosetScanActionState extends State<PhotosetScanAction> {
             photosetRunButton(
               context,
               state,
+              progress,
               'photosetScanButton',
               l10n.scanPhotosets,
               true,
-              PhotosetRunAction.scan,
+              RunKind.photosetScan,
               () => _scan(l10n),
             ),
             // The row for the run going now, below the button that started it,
@@ -136,17 +148,15 @@ class _PhotosetScanActionState extends State<PhotosetScanAction> {
             //
             // is a widget that throws (`ai/picking.md` §7).
             if (strings.scanProgress != null &&
-                state.action == PhotosetRunAction.scan &&
-                state.scanProgress != null) ...[
+                entry != null &&
+                entry.done != null &&
+                entry.total != null) ...[
               const SizedBox(height: _rowGap),
               ProgressRow(
                 key: const ValueKey('photosetScanProgress'),
-                done: state.scanProgress!.scanned,
-                total: state.scanProgress!.total,
-                count: strings.scanProgress!(
-                  state.scanProgress!.scanned,
-                  state.scanProgress!.total,
-                ),
+                done: entry.done!,
+                total: entry.total!,
+                count: strings.scanProgress!(entry.done!, entry.total!),
               ),
             ],
           ],

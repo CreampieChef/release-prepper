@@ -144,7 +144,8 @@ lines keep their existing wording, because they say the same thing for one set a
 words a run's progress is said with are part of the same switch: the pick counts photos, which is
 the same measure for one set as for many, so it is one set of words; the scan counts the sets it
 found, and that reads wrong for one item, so it is null for this type and nothing is drawn
-(`ai/picking.md` §7).
+(`ai/picking.md` §7). The same rule is what the panel follows for this type: a run with no
+words draws no block (`ai/progress_runs.md` §3).
 The title of the section showing the pictures is not part of the switch: it is the shared word the
 app uses for a release's pictures, the same for both photoset types and for single video, and the
 rail rows read that same word for the same sections, so a type's title row and its navigation row

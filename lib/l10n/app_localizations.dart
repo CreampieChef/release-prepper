@@ -1196,12 +1196,6 @@ abstract class AppLocalizations {
   /// **'Upload'**
   String get uploadButton;
 
-  /// No description provided for @uploadProgress.
-  ///
-  /// In en, this message translates to:
-  /// **'{done} / {total}'**
-  String uploadProgress(int done, int total);
-
   /// No description provided for @uptoodaNotAvailable.
   ///
   /// In en, this message translates to:
@@ -1700,12 +1694,6 @@ abstract class AppLocalizations {
   /// **'Create'**
   String get torrentButton;
 
-  /// No description provided for @torrentProgress.
-  ///
-  /// In en, this message translates to:
-  /// **'{percent}%'**
-  String torrentProgress(int percent);
-
   /// No description provided for @torrentSpeed.
   ///
   /// In en, this message translates to:
@@ -2071,6 +2059,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The request to the site took too long.'**
   String get pornolabTimeout;
+
+  /// No description provided for @progressRunPhotosetScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Photoset scan'**
+  String get progressRunPhotosetScan;
+
+  /// No description provided for @progressRunPhotosetPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo pick'**
+  String get progressRunPhotosetPick;
+
+  /// No description provided for @progressRunPhotosetConvert.
+  ///
+  /// In en, this message translates to:
+  /// **'Photoset conversion'**
+  String get progressRunPhotosetConvert;
+
+  /// No description provided for @progressRunImageCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Image copy'**
+  String get progressRunImageCopy;
+
+  /// No description provided for @progressRunVideoScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Video scan'**
+  String get progressRunVideoScan;
+
+  /// No description provided for @progressRunUploadTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload to {hoster}'**
+  String progressRunUploadTo(String hoster);
+
+  /// No description provided for @progressRunTorrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Torrent'**
+  String get progressRunTorrent;
+
+  /// No description provided for @progressCounter.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} / {total}'**
+  String progressCounter(int done, int total);
+
+  /// No description provided for @progressPercent.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}%'**
+  String progressPercent(int percent);
+
+  /// No description provided for @progressRunCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'{operation} completed'**
+  String progressRunCompleted(String operation);
+
+  /// No description provided for @progressRunCompletedIn.
+  ///
+  /// In en, this message translates to:
+  /// **'{operation} completed in {time}'**
+  String progressRunCompletedIn(String operation, String time);
+
+  /// No description provided for @progressRunFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{operation} failed'**
+  String progressRunFailed(String operation);
+
+  /// No description provided for @progressRunFailedIn.
+  ///
+  /// In en, this message translates to:
+  /// **'{operation} failed in {time}'**
+  String progressRunFailedIn(String operation, String time);
+
+  /// No description provided for @closeNotification.
+  ///
+  /// In en, this message translates to:
+  /// **'Close this notification'**
+  String get closeNotification;
 
   /// No description provided for @linkOpenFailed.
   ///

@@ -348,7 +348,6 @@
     "uploadNeedsImagesFirst": "Сначала добавьте постер и создайте скриншоты",
     "uploadNeedsScreenlistsFirst": "Сначала добавьте постер и создайте скринлисты",
     "uploadButton": "Загрузить",
-    "uploadProgress": "{done} / {total}",
     "uptoodaNotAvailable": "uptooda недоступен. Он входит в состав приложения, поэтому установка неполная.",
     "imagesManifestFailed": "Не удалось записать images.json. Проверьте путь и права доступа.",
     "hosterApiKeyRequired": "Укажите API-ключ в разделе «Настройки → Интеграции»",
@@ -508,14 +507,6 @@
     "torrentPickFileFirst": "Сначала выберите файл",
     "torrentPickFolderFirst": "Сначала выберите папку",
     "torrentButton": "Создать",
-    "torrentProgress": "{percent}%",
-    "@torrentProgress": {
-        "placeholders": {
-            "percent": {
-                "type": "int"
-            }
-        }
-    },
     "torrentSpeed": "Скорость: {speed}",
     "@torrentSpeed": {
         "placeholders": {
@@ -718,5 +709,77 @@
     "pornolabBadResponse": "Ответ сайта не удалось прочитать.",
     "pornolabRequestFailed": "Не удалось обратиться к сайту.",
     "pornolabTimeout": "Запрос к сайту длился слишком долго.",
+    "progressRunPhotosetScan": "Сканирование фотосетов",
+    "progressRunPhotosetPick": "Отбор фото",
+    "progressRunPhotosetConvert": "Преобразование фотосетов",
+    "progressRunImageCopy": "Копирование изображений",
+    "progressRunVideoScan": "Сканирование видео",
+    "progressRunUploadTo": "Загрузка на {hoster}",
+    "@progressRunUploadTo": {
+        "placeholders": {
+            "hoster": {
+                "type": "String"
+            }
+        }
+    },
+    "progressRunTorrent": "Торрент",
+    "progressCounter": "{done} / {total}",
+    "@progressCounter": {
+        "placeholders": {
+            "done": {
+                "type": "int"
+            },
+            "total": {
+                "type": "int"
+            }
+        }
+    },
+    "progressPercent": "{percent}%",
+    "@progressPercent": {
+        "placeholders": {
+            "percent": {
+                "type": "int"
+            }
+        }
+    },
+    "progressRunCompleted": "Выполнено: {operation}",
+    "@progressRunCompleted": {
+        "placeholders": {
+            "operation": {
+                "type": "String"
+            }
+        }
+    },
+    "progressRunCompletedIn": "Выполнено за {time}: {operation}",
+    "@progressRunCompletedIn": {
+        "placeholders": {
+            "operation": {
+                "type": "String"
+            },
+            "time": {
+                "type": "String"
+            }
+        }
+    },
+    "progressRunFailed": "Не выполнено: {operation}",
+    "@progressRunFailed": {
+        "placeholders": {
+            "operation": {
+                "type": "String"
+            }
+        }
+    },
+    "progressRunFailedIn": "Не выполнено за {time}: {operation}",
+    "@progressRunFailedIn": {
+        "placeholders": {
+            "operation": {
+                "type": "String"
+            },
+            "time": {
+                "type": "String"
+            }
+        }
+    },
+    "closeNotification": "Закрыть это уведомление",
     "linkOpenFailed": "Не удалось открыть ссылку в браузере."
 }

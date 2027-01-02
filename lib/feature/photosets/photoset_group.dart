@@ -7,6 +7,9 @@ import '../../service/photosets/display_name.dart';
 import '../../service/photosets/photoset_picker.dart';
 import '../../service/photosets/photoset_scanner.dart';
 import '../image_tile.dart';
+import '../progress/progress_controller.dart';
+import '../progress/run_kind.dart';
+import '../progress/run_result.dart';
 import '../release/release.dart';
 import '../release/release_type.dart';
 import '../screenshots/images.dart';
@@ -81,39 +84,49 @@ const photosetLandscapeWidth = 400.0;
 // bounded the same way.
 const photosetColumnMaxWidth = 2 * photosetColumnWidth;
 
-/// Which run the state is in, for the button that shows a spinner while it is
-/// going. The three runs are the three buttons the feature has, and they are in
-/// three different sections now — the scan's is the Source folder section's,
-/// the pick's is the section showing the pictures', the conversion's is the
-/// list of sets' — so the action cannot be one widget's own state.
-enum PhotosetRunAction { none, scan, pick, convert }
-
 /// The state the three places the feature draws read: the controller they all
 /// use, the generation the pictures are keyed with, the records the run in
-/// progress has written, what each run has reported, and the scan a pick needs.
-/// It is not a widget's counter, because the drawing that uses it is the
-/// helpers in this file, the controller comes from the app's dependency
-/// injection, and the runs are shown in more than one section: the button that
-/// starts a scan is the Source folder section's, the pictures the pick wrote
-/// are the Screenshots section's, and a list is a third (`AGENTS.md` §5,
-/// `ai/picking.md` §7).
+/// progress has written, and the scan a pick needs. It is not a widget's
+/// counter, because the drawing that uses it is the helpers in this file, the
+/// controller comes from the app's dependency injection, and the runs are shown
+/// in more than one section: the button that starts a scan is the Source folder
+/// section's, the pictures the pick wrote are the Screenshots section's, and a
+/// list is a third (`AGENTS.md` §5, `ai/picking.md` §7). What a run has reached
+/// is not part of it: that is the shared runs state's, which the rows and the
+/// panel read (`ai/progress_runs.md`).
 ///
-/// It is a `ChangeNotifier` for that same reason: a run reports as it goes, and
-/// the section with the button and the section with the pictures both show what
-/// it reports, so one widget's state cannot serve both. Rule 3 is not broken by
-/// this — the controller still owns no `Listenable` and still reports through a
-/// plain callback, and this object does no work of its own: every run it holds
-/// is the controller's, and it only keeps what the controller reports. What a
-/// run could not read is not here either, because a state object cannot name
-/// it: the widget that asked for the run maps the result to the words it shows.
+/// It is a `ChangeNotifier` for that same reason: the pictures a run writes are
+/// shown by one widget while the run is asked for by another, so one widget's
+/// state cannot serve both. What a run has reached is not part of it, so it is
+/// not told for a report: the shared state notifies for that
+/// (`ai/progress_runs.md` §2). Rule 3 is not broken by this — the controller
+/// still owns no `Listenable` and still reports through a plain callback, and
+/// this object does no work of its own: every run it holds is the controller's.
+/// What a run could not read is not here either, because a state object cannot
+/// name it: the widget that asked for the run maps the result to the words it
+/// shows.
 class PhotosetState extends ChangeNotifier {
   PhotosetState({
     required this.controller,
+    required this.progress,
     required this.onApplyValues,
     required this.onImagesChanged,
   });
 
   final PhotosetController controller;
+
+  /// The state the runs are recorded on, which is what the panel draws. This
+  /// state keeps only what the drawing needs: the generation the pictures are
+  /// keyed with, the records a run has written, the scan a pick needs, and the
+  /// direction a conversion was asked for. What a run has reached is not here,
+  /// because that is the shared state's (`ai/progress_runs.md`), and the rows
+  /// read it from there.
+  final ProgressController progress;
+
+  /// What the shared state keys this feature's runs by: the release the state's
+  /// controller works on, which is the release the tab that shows this feature
+  /// is for (`ai/recent_releases.md` §6).
+  String get releasePath => controller.release.directoryPath;
 
   /// The editor's single write path, for the values the runs counted, and the
   /// notice that a run wrote images. The editor gives both when it builds this
@@ -139,20 +152,6 @@ class PhotosetState extends ChangeNotifier {
   /// then on the manifest is what the two widgets read.
   final List<ImageRecord> running = [];
 
-  /// Which run is going. The button of a run shows a spinner while this is its
-  ///
-  /// run, and a run cannot start while another is going.
-  PhotosetRunAction action = PhotosetRunAction.none;
-
-  /// What the three runs have reported, for the rows that show them. A row is
-  ///
-  /// drawn only while its run is going, so this is what the sections with a
-  ///
-  /// button read, and what a run has reported is cleared when that run starts.
-  ScanProgress? scanProgress;
-  CopyProgress? pickProgress;
-  ConversionProgress? convertProgress;
-
   /// The direction the conversion was asked for, kept while that run is going.
   /// It is not read from the disk while its own run runs, because the run
   /// renames the folder the direction is read from and leaves the new one empty
@@ -168,10 +167,10 @@ class PhotosetState extends ChangeNotifier {
   /// pick, and Pick is disabled until the scan has been.
   ScanSuccess? lastScan;
 
-  /// Runs a scan and keeps what it reports, so the list draws the sets as the
+  /// Runs a scan and records what it reports on the shared state, so the list
   ///
-  /// scan reads them. The values the run counted go through the write path at
-  /// the
+  /// draws the sets as the scan reads them. The values the run counted go
+  /// through the write path at the
   ///
   /// end of the run, because they are what the whole run did, and the result is
   ///
@@ -179,16 +178,32 @@ class PhotosetState extends ChangeNotifier {
   ///
   /// that shows what the run could not read.
   Future<PhotosetResult> scan() async {
-    action = PhotosetRunAction.scan;
-    scanProgress = null;
-    pickProgress = null;
-    notifyListeners();
+    progress.report(releasePath, RunKind.photosetScan);
 
+    // Recorded on the shared state rather than kept here: the panel and the
+    // list read the same numbers, and a run that outlives the widget that asked
+    // for it is still shown when the tab comes back (`ai/progress_runs.md`).
     final result = await controller.scan(
-      onProgress: (progress) {
-        scanProgress = progress;
-        notifyListeners();
-      },
+      onProgress: (report) => progress.report(
+        releasePath,
+        RunKind.photosetScan,
+        done: report.scanned,
+        total: report.total,
+      ),
+    );
+
+    // Recorded whatever the answer was, and before the `mounted` checks, as the
+    // end always is. How a run ended is what its block shows after it, so it is
+    // recorded from the answer here: a scan that could not read a photo is a
+    // failed one, while the entries it excluded because they are not photosets
+    // are not items it failed, because they were never part of the run
+    // (`ai/photoset_pack.md` §4).
+    progress.end(
+      releasePath,
+      RunKind.photosetScan,
+      result: result is PhotosetFailure || result.unreadPhotos.isNotEmpty
+          ? RunResult.failed
+          : RunResult.completed,
     );
 
     onApplyValues(result.values);
@@ -196,9 +211,6 @@ class PhotosetState extends ChangeNotifier {
     if (result is PhotosetSuccess) {
       lastScan = result.scan;
     }
-
-    action = PhotosetRunAction.none;
-    notifyListeners();
 
     return result;
   }
@@ -218,20 +230,26 @@ class PhotosetState extends ChangeNotifier {
   ///
   /// read `images.json` (`ai/upload_images.md`, `ai/picking.md` §7).
   Future<PhotosetPickResult> pick(PickOptions options) async {
-    action = PhotosetRunAction.pick;
-    pickProgress = null;
-    notifyListeners();
+    progress.report(releasePath, RunKind.photosetPick);
 
     final result = await controller.pick(
       lastScan!,
       options,
-      onProgress: (progress) {
-        pickProgress = progress;
+      onProgress: (report) {
+        progress.report(
+          releasePath,
+          RunKind.photosetPick,
+          done: report.done,
+          total: report.total,
+        );
 
-        if (progress.record != null) {
-          recordCopy(progress.record!);
+        if (report.record != null) {
+          recordCopy(report.record!);
         }
 
+        // The records and the generation are this state's, so the widgets that
+        // draw them are told here; the numbers the row shows are the store's
+        // and the store tells its own listeners.
         notifyListeners();
       },
     );
@@ -239,47 +257,74 @@ class PhotosetState extends ChangeNotifier {
     // The run is over, so what the drawing reads is the manifest again.
     endRun();
 
+    // A pick that could not read or write a photo is a failed one; the sets
+    // with no photos contributed nothing to the run, so they are not items it
+    // failed (`ai/picking.md` §2).
+    progress.end(
+      releasePath,
+      RunKind.photosetPick,
+      result: result.notCopied.isEmpty ? RunResult.completed : RunResult.failed,
+    );
+    notifyListeners();
+
     onApplyValues(result.values);
 
     if (result.written.isNotEmpty) {
       onImagesChanged();
     }
 
-    action = PhotosetRunAction.none;
-    notifyListeners();
-
     return result;
   }
 
   /// Runs the conversion for the pack, on the items the controller holds, and
-  /// keeps what it reports so the row under the button shows the count as the
-  /// run goes (`ai/picking.md` §7). The direction the run was asked for is kept
-  /// for the length of the run, because the row cannot read it from the disk
-  /// while the run is emptying the folder it reads (`ai/photoset_pack.md` §11).
-  /// The result is handed back to the widget that asked for the run, because
-  /// that widget is the one that shows what the run could not do (rule 13). The
-  /// item paths and the records that point at them are the controller's writes,
-  /// not this state's, and nothing goes through the write path: a run counts
-  /// the same photos, so there are no values to hand over
-  /// (`ai/photoset_pack.md` §11). The notice that images changed is not called
-  /// either, because this run writes nothing the Upload section counts — the
-  /// records it rewrites are the link from a shown photo to its item, and the
-  /// photo and its count are the same afterwards. What the list draws is read
-  /// again at the end of the run, through this notification.
+  /// records what it reports on the shared state so the row under the button
+  /// and the panel show the count as the run goes (`ai/picking.md` §7,
+  /// `ai/progress_runs.md` §4). The direction the run was asked for is kept for
+  /// the length of the run, because the row cannot read it from the disk while
+  /// the run is emptying the folder it reads (`ai/photoset_pack.md` §11). The
+  /// result is handed back to the widget that asked for the run, because that
+  /// widget is the one that shows what the run could not do (rule 13). The item
+  /// paths and the records that point at them are the controller's writes, not
+  /// this state's, and nothing goes through the write path: a run counts the
+  /// same photos, so there are no values to hand over (`ai/photoset_pack.md`
+  /// §11). The notice that images changed is not called either, because this
+  /// run writes nothing the Upload section counts — the records it rewrites are
+  /// the link from a shown photo to its item, and the photo and its count are
+  /// the same afterwards. What the list draws is read again at the end of the
+  /// run, through this notification.
   Future<ConversionResult> convert(PackKind direction) async {
-    action = PhotosetRunAction.convert;
+    progress.report(releasePath, RunKind.photosetConvert);
+
     convertDirection = direction;
-    convertProgress = null;
-    notifyListeners();
 
     final result = await controller.convert(
-      onProgress: (progress) {
-        convertProgress = progress;
+      onProgress: (report) {
+        progress.report(
+          releasePath,
+          RunKind.photosetConvert,
+          done: report.done,
+          total: report.total,
+        );
+
         notifyListeners();
       },
     );
 
-    action = PhotosetRunAction.none;
+    // A run that could not be done as a whole is a failed one, and so is one
+    // that could not convert an item or write the records it reported for it.
+    // The items it did are not failures (`ai/picking.md` §7).
+    final runFailed = switch (result) {
+      ConversionFailure() => true,
+      ConversionSuccess success => success.items.any(
+        (item) => item.error != null || item.notWritten.isNotEmpty,
+      ),
+    };
+
+    progress.end(
+      releasePath,
+      RunKind.photosetConvert,
+      result: runFailed ? RunResult.failed : RunResult.completed,
+    );
     convertDirection = null;
     notifyListeners();
 
@@ -314,7 +359,9 @@ class PhotosetState extends ChangeNotifier {
 /// here rather than in one widget's own state. Both show a spinner for the run
 /// that is going, and both are disabled while another run is going; Pick is
 /// also disabled until a scan has been, because the rule needs the photo names
-/// the scan read.
+/// the scan read. Which run is going is the shared state's answer, so a section
+/// drawn again while a run it had started is still going shows the same thing,
+/// which is what the panel shows beside it (`ai/progress_runs.md`).
 ///
 /// The button is the width a section action is drawn at
 /// (`SectionTitle.actionMinWidth`, `ai/doc.md` §2), and it is drawn at the left
@@ -325,13 +372,15 @@ class PhotosetState extends ChangeNotifier {
 Widget photosetRunButton(
   BuildContext context,
   PhotosetState state,
+  ProgressController progress,
   String keyName,
   String label,
   bool enabled,
-  PhotosetRunAction running,
+  RunKind kind,
   void Function() onPressed,
 ) {
   final theme = Theme.of(context);
+  final releasePath = state.releasePath;
 
   return Align(
     alignment: Alignment.centerLeft,
@@ -339,10 +388,10 @@ Widget photosetRunButton(
       constraints: BoxConstraints(minWidth: SectionTitle.actionMinWidth),
       child: FilledButton(
         key: ValueKey(keyName),
-        onPressed: enabled && state.action == PhotosetRunAction.none
+        onPressed: enabled && !progress.anyRunning(releasePath)
             ? onPressed
             : null,
-        child: state.action == running
+        child: progress.isRunning(releasePath, kind)
             ? SizedBox(
                 width: 16,
                 height: 16,

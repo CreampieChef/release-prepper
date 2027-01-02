@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 
 import 'package:release_prepper/feature/image_tile.dart';
+import 'package:release_prepper/feature/progress/progress_controller.dart';
 import 'package:release_prepper/feature/release/release.dart';
 import 'package:release_prepper/feature/release/release_fields.dart';
 import 'package:release_prepper/feature/release/release_store.dart';
@@ -639,6 +640,9 @@ void main() {
           Provider<ImagesStore>(create: (_) => ImagesStore()),
           Provider<ReleaseStore>(create: (_) => ReleaseStore()),
           ChangeNotifierProvider<TabManager>(create: (_) => TabManager()),
+          ChangeNotifierProvider<ProgressController>(
+            create: (_) => ProgressController(),
+          ),
         ],
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,

@@ -47,6 +47,18 @@
   at all is the open question `ai/photoset_pack.md` §9 keeps, so the rules about
   files outside the photo list have to be reviewed there before the run says
   something different from the scan.
+* Runs that end while their tab is closed: the numbers of a run in progress, and how
+  it ended, are shown from the shared state (`ai/progress_runs.md`), so they are
+  there when the user comes back to the tab. What a run reports after it ends — the
+  message, the lines a table draws, the count handed to the write path — is shown by
+  the widget that asked for the run, and that widget is not built while another tab
+  is selected. Showing what a finished run reported is what is left: the outcome the
+  run had is in the state, but the results it produced are not.
+* Progress reporting for the generation runs: the Screenshots section and the Video
+  pack section's Generate run write files one at a time but report nothing, so
+  there is nothing for the panel or a row to show (`ai/progress_runs.md` §5). The
+  run needs a report of what it has written against what it was asked to write;
+  the drawing then follows the rule the sections already follow.
 * Window size on macOS: the Linux and Windows runners read `window_size.txt`
   before they create the window, so a run starts at the size the last one had.
   The macOS runner does not read it — `macos/Runner/MainFlutterWindow.swift`

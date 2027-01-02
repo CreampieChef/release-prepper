@@ -12,6 +12,8 @@ import 'package:provider/single_child_widget.dart';
 import 'package:release_prepper/feature/message/message_controller.dart';
 import 'package:release_prepper/feature/message/message_store.dart';
 import 'package:release_prepper/feature/message/screenshot_layout.dart';
+import 'package:release_prepper/feature/progress/progress_controller.dart';
+import 'package:release_prepper/feature/progress/run_kind.dart';
 import 'package:release_prepper/feature/release/release.dart';
 import 'package:release_prepper/feature/release/release_editor.dart';
 import 'package:release_prepper/feature/release/release_editor_controller.dart';
@@ -82,7 +84,20 @@ Finder videoBox(WidgetTester tester) => find.ancestor(
 // shows an empty box: none of these tests reach the Generate button, and the
 // Message behaviour is in `test/message_section_test.dart`. A test that does
 // reach it — the one about the rows a refused generation marks, which this
-// widget draws — gives a bundle with a template.
+// widget draws — gives a bundle with a template. The editor draws the panel at
+// the bottom of the rail and the sections read the runs state for their rows,
+// so every test that builds the editor provides it. None of these tests start a
+// run; the state and the panel are tested in
+// `test/progress_controller_test.dart` and `test/progress_panel_test.dart`. A
+// test that wants the state to hold a run gives the one it reads.
+List<SingleChildWidget> progressProviders([ProgressController? progress]) => [
+  progress == null
+      ? ChangeNotifierProvider<ProgressController>(
+          create: (_) => ProgressController(),
+        )
+      : ChangeNotifierProvider<ProgressController>.value(value: progress),
+];
+
 List<SingleChildWidget> messageProviders([AssetBundle? bundle]) => [
   Provider<TemplateStore>(
     create: (_) => TemplateStore(bundle: bundle ?? _EmptyBundle()),
@@ -356,6 +371,10 @@ void main() {
     // widget is built with, so a test that reads the flag gives the manager it
     // reads.
     TabManager? tabManager,
+    // The runs state the panel and the sections read. A test that wants a run
+    // to be in it gives the one it will read; otherwise the editor gets its
+    // own.
+    ProgressController? progress,
     bool useTabNavigation = false,
   }) async {
     final tabs = tabManager ?? TabManager();
@@ -364,6 +383,7 @@ void main() {
     await tester.pumpWidget(
       MultiProvider(
         providers: [
+          ...progressProviders(progress),
           Provider<ReleaseStore>(create: (_) => ReleaseStore()),
           ChangeNotifierProvider<TabManager>(create: (_) => tabs),
           Provider<ImagesStore>(create: (_) => ImagesStore()),
@@ -491,6 +511,70 @@ void main() {
     expect(find.byKey(const ValueKey('singleVideoNavigation')), findsNothing);
     expect(find.byKey(const ValueKey('releaseEditorContent')), findsOneWidget);
   });
+
+  // The image folder has a rail like the other types, because the panel at the
+  // bottom of the rail is where a run is shown, and the run this type can be
+  // asked for is its copy (`ai/image_folder_upload.md` §5,
+  // `ai/progress_runs.md`). The panel is pinned: the rows of the rail scroll,
+  // the run does not scroll away with them.
+  testWidgets(
+    'the image folder has a rail, with the panel pinned at its bottom',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 2000);
+      tester.view.devicePixelRatio = 1.0;
+
+      final progress = ProgressController();
+      addTearDown(progress.dispose);
+
+      progress.report('/tmp/x', RunKind.imageCopy, done: 1, total: 3);
+
+      await openEditor(
+        tester,
+        testImageFolderRelease('/tmp/x'),
+        progress: progress,
+      );
+
+      final rail = find.byKey(const ValueKey('imageFolderNavigation'));
+
+      expect(rail, findsOneWidget);
+
+      // The rail lists the rows the page has, with the same words the sections
+      // title themselves with (`ai/doc.md` §2).
+      for (final label in ['Images', 'Message']) {
+        expect(
+          find.descendant(of: rail, matching: find.text(label)),
+          findsOneWidget,
+        );
+      }
+
+      final panel = find.descendant(
+        of: rail,
+        matching: find.byKey(const ValueKey('progressPanel')),
+      );
+
+      expect(panel, findsOneWidget);
+      expect(
+        find.descendant(of: panel, matching: find.text('Image copy')),
+        findsOneWidget,
+      );
+
+      // The panel is below the list of rows, and the list is what scrolls, so a
+      // long rail does not push the run off the page.
+      expect(
+        tester.getRect(panel).top,
+        greaterThan(
+          tester
+              .getRect(find.byKey(const ValueKey('imageFolderNavigationList')))
+              .bottom,
+        ),
+      );
+
+      expect(
+        find.descendant(of: rail, matching: find.byType(Scrollable)),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets('video pack sections and navigation use the same order', (
     tester,
@@ -1224,6 +1308,7 @@ void main() {
     await tester.pumpWidget(
       MultiProvider(
         providers: [
+          ...progressProviders(),
           Provider<ReleaseStore>(create: (_) => ReleaseStore()),
           ChangeNotifierProvider<TabManager>(create: (_) => TabManager()),
           Provider<ImagesStore>(create: (_) => ImagesStore()),
@@ -1301,6 +1386,7 @@ void main() {
       await tester.pumpWidget(
         MultiProvider(
           providers: [
+            ...progressProviders(),
             Provider<ReleaseStore>(create: (_) => store),
             ChangeNotifierProvider<TabManager>(create: (_) => tabManager),
             Provider<ImagesStore>(create: (_) => ImagesStore()),
@@ -1416,6 +1502,7 @@ void main() {
     await tester.pumpWidget(
       MultiProvider(
         providers: [
+          ...progressProviders(),
           Provider<ReleaseStore>(create: (_) => store),
           ChangeNotifierProvider<TabManager>(create: (_) => TabManager()),
           Provider<ImagesStore>(create: (_) => ImagesStore()),
@@ -1465,6 +1552,7 @@ void main() {
     await tester.pumpWidget(
       MultiProvider(
         providers: [
+          ...progressProviders(),
           Provider<ReleaseStore>(create: (_) => ReleaseStore()),
           ChangeNotifierProvider<TabManager>(create: (_) => TabManager()),
           Provider<ImagesStore>(create: (_) => ImagesStore()),
@@ -1548,6 +1636,7 @@ void main() {
       await tester.pumpWidget(
         MultiProvider(
           providers: [
+            ...progressProviders(),
             Provider<ReleaseStore>(create: (_) => store),
             ChangeNotifierProvider<TabManager>(create: (_) => tabManager),
             Provider<ImagesStore>(create: (_) => ImagesStore()),
@@ -1624,6 +1713,7 @@ void main() {
       await tester.pumpWidget(
         MultiProvider(
           providers: [
+            ...progressProviders(),
             Provider<ReleaseStore>(create: (_) => ReleaseStore()),
             ChangeNotifierProvider<TabManager>(create: (_) => TabManager()),
             Provider<ImagesStore>(create: (_) => ImagesStore()),
@@ -1687,6 +1777,7 @@ void main() {
     await tester.pumpWidget(
       MultiProvider(
         providers: [
+          ...progressProviders(),
           Provider<ReleaseStore>(create: (_) => ReleaseStore()),
           ChangeNotifierProvider<TabManager>(create: (_) => TabManager()),
           Provider<ImagesStore>(create: (_) => ImagesStore()),
@@ -1850,6 +1941,7 @@ void main() {
     await tester.pumpWidget(
       MultiProvider(
         providers: [
+          ...progressProviders(),
           Provider<ReleaseStore>(create: (_) => ReleaseStore()),
           ChangeNotifierProvider<TabManager>(create: (_) => TabManager()),
           Provider<ImagesStore>(create: (_) => ImagesStore()),
@@ -2021,6 +2113,7 @@ void main() {
     await tester.pumpWidget(
       MultiProvider(
         providers: [
+          ...progressProviders(),
           Provider<ReleaseStore>(create: (_) => ReleaseStore()),
           ChangeNotifierProvider<TabManager>(create: (_) => TabManager()),
           Provider<ImagesStore>(create: (_) => ImagesStore()),
@@ -2079,6 +2172,7 @@ void main() {
     await tester.pumpWidget(
       MultiProvider(
         providers: [
+          ...progressProviders(),
           Provider<ReleaseStore>(create: (_) => ReleaseStore()),
           ChangeNotifierProvider<TabManager>(create: (_) => TabManager()),
           Provider<ImagesStore>(create: (_) => ImagesStore()),
@@ -2202,6 +2296,7 @@ void main() {
     await tester.pumpWidget(
       MultiProvider(
         providers: [
+          ...progressProviders(),
           Provider<ReleaseStore>(create: (_) => ReleaseStore()),
           ChangeNotifierProvider<TabManager>(create: (_) => TabManager()),
           Provider<ImagesStore>(create: (_) => ImagesStore()),
@@ -2523,6 +2618,7 @@ void main() {
       await tester.pumpWidget(
         MultiProvider(
           providers: [
+            ...progressProviders(),
             Provider<ReleaseStore>(create: (_) => ReleaseStore()),
             ChangeNotifierProvider<TabManager>(create: (_) => TabManager()),
             Provider<ImagesStore>(create: (_) => ImagesStore()),
